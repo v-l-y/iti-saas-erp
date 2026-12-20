@@ -4,12 +4,13 @@
 - [x] Multi-tenant SaaS schema (93 tables), checked against DGT, SIDH, NIMS, Affiliation Norms 2025, Bihar rules
 - [x] Database rule tests (`database/tests/run.sh`) and CI on MySQL 8.0 and MariaDB 10.11
 - [x] Regulatory compliance map, DB vs API rules, ER diagrams, open questions
-- [ ] Decide the application stack (backend, frontend, hosting)
+- [x] Application stack: TypeScript end to end (Fastify + Kysely, Vue 3), MySQL 8, VPS hosting
 - [ ] Resolve `OPEN_QUESTIONS.md` items 1 and 3 with Bihar DET / BCECEB
 
 ## Phase 1 — MVP for one ITI
-1. Auth, organizations, institutes, roles and permissions, invitations, audit log
-2. Masters: CTS trades, sessions and intakes, shifts, trade units (ITSU), seat matrix
+1. [x] Auth, organizations, institutes, roles and permissions, invitations, audit log (API)
+2. [x] Masters read API; shifts and trade units (ITSU) — [ ] seat matrix, platform screens to edit masters
+   - [ ] Phase 1B: Vue frontend for login, organization/institute setup, staff, shifts, trade units
 3. Admission and enrollment, document upload, SIDH trainee verification and PRN
 4. Fee: heads, structures (category-wise, normative cap), accounts, payments, receipts,
    cash drawer, waivers, refunds, reversals, ledger reports

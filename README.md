@@ -8,7 +8,9 @@ NIMS and State (Bihar) admission rules.
 
 | Path | Contents |
 |---|---|
+| `backend/` | API server: Node.js 22, TypeScript, Fastify, Kysely (see `backend/README.md`) |
 | `database/schema.sql` | Full MySQL 8 schema: 93 tables, one balance view, verified reference data |
+| `database/seeds/` | Built-in permissions and roles |
 | `database/tests/` | Sample data and 49 rule tests the database must pass |
 | `docs/REGULATORY_COMPLIANCE.md` | Every regulatory rule, its official source, and where it is enforced |
 | `docs/DB_VS_API_RULES.md` | Rules the database enforces vs. rules the API must enforce |
@@ -44,6 +46,16 @@ DB_CLIENT="mysql -uroot -p<password>" database/tests/run.sh
 
 GitHub Actions runs the same tests on MySQL 8.0 and MariaDB 10.11 for every change under `database/`.
 
+## Technology
+
+| Layer | Choice |
+|---|---|
+| Database | MySQL 8 (schema-first; types generated with kysely-codegen) |
+| Backend | Node.js 22, TypeScript, Fastify 5, Kysely, Zod, Argon2id |
+| Frontend | Vue 3 + Vite + TypeScript (Phase 1B) |
+| Hosting | A VPS (API + background workers + MySQL), behind Nginx with HTTPS |
+
 ## Status
 
-Phase 0 (foundation) is done. The application stack is not chosen yet; see `docs/ROADMAP.md`.
+Phase 0 (foundation) and Phase 1A (auth, organizations, institutes, roles, invitations, masters,
+shifts, trade units) are done. See `docs/ROADMAP.md`.

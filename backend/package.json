@@ -1,0 +1,35 @@
+{
+  "name": "iti-saas-erp-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "db:types": "kysely-codegen --dialect mysql --type-mapping '{\"date\":\"string\"}' --out-file src/db/types.ts",
+    "test": "vitest run",
+    "create-platform-admin": "tsx src/cli/create-platform-admin.ts",
+    "db:setup": "node scripts/db-setup.mjs"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "@node-rs/argon2": "^2.2.2",
+    "dotenv": "^18.0.10",
+    "fastify": "^5.12.10",
+    "kysely": "^0.29.10",
+    "mysql2": "^3.27.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "kysely-codegen": "^0.20.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

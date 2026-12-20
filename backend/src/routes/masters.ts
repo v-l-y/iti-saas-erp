@@ -1,0 +1,67 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { requireUser } from '../auth/context.js';
+import { id } from './params.js';
+
+const stateQuery = z.object({ state_id: id.optional() });
+const sessionQuery = z.object({ session_id: id.optional() });
+
+/** Global masters maintained by the platform. Read-only for every signed-in user. */
+export function masterRoutes(app: FastifyInstance) {
+  app.get('/masters/states', async (request) => {
+    requireUser(request);
+    return { states: await app.db.selectFrom('states').select(['id', 'code', 'name']).orderBy('name').execute() };
+  });
+
+  app.get('/masters/districts', async (request) => {
+    requireUser(request);
+    const { state_id } = stateQuery.parse(request.query);
+    let q = app.db.selectFrom('districts').select(['id', 'state_id', 'name']).orderBy('name');
+    if (state_id) q = q.where('state_id', '=', state_id);
+    return { districts: await q.execute() };
+  });
+
+  app.get('/masters/trades', async (request) => {
+    requireUser(request);
+    const trades = await app.db
+      .selectFrom('cts_trades')
+      .select(['id', 'dgt_trade_code', 'name', 'name_hi', 'sector', 'trade_type', 'duration_months', 'course_years', 'min_qualification', 'min_age_years', 'seats_per_unit', 'curriculum_version', 'nsqf_level'])
+      .where('status', '=', 'ACTIVE')
+      .orderBy('name')
+      .execute();
+    return { trades };
+  });
+
+  app.get('/masters/academic-sessions', async (request) => {
+    requireUser(request);
+    return { sessions: await app.db.selectFrom('academic_sessions').selectAll().orderBy('session_year', 'desc').execute() };
+  });
+
+  app.get('/masters/intakes', async (request) => {
+    requireUser(request);
+    const { session_id } = sessionQuery.parse(request.query);
+    let q = app.db
+      .selectFrom('academic_intakes as i')
+      .innerJoin('academic_sessions as s', 's.id', 'i.academic_session_id')
+      .select(['i.id', 'i.academic_session_id', 's.label as session_label', 'i.training_pattern', 'i.admission_start_date', 'i.admission_end_date', 'i.training_start_date', 'i.training_period_end_date', 'i.age_cutoff_date', 'i.prn_cutoff_date', 'i.status', 'i.source_order_reference'])
+      .orderBy('s.session_year', 'desc');
+    if (session_id) q = q.where('i.academic_session_id', '=', session_id);
+    return { intakes: await q.execute() };
+  });
+
+  app.get('/masters/reservation-categories', async (request) => {
+    requireUser(request);
+    const { state_id } = stateQuery.parse(request.query);
+    let q = app.db.selectFrom('reservation_categories').select(['id', 'state_id', 'code', 'name', 'sidh_category']).orderBy('code');
+    if (state_id) q = q.where((eb) => eb.or([eb('state_id', 'is', null), eb('state_id', '=', state_id)]));
+    return { categories: await q.execute() };
+  });
+
+  app.get('/masters/normative-fees', async (request) => {
+    requireUser(request);
+    const { state_id } = stateQuery.parse(request.query);
+    let q = app.db.selectFrom('normative_fee_caps').selectAll().orderBy('effective_from', 'desc');
+    if (state_id) q = q.where((eb) => eb.or([eb('state_id', 'is', null), eb('state_id', '=', state_id)]));
+    return { normativeFees: await q.execute() };
+  });
+}
