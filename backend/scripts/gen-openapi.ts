@@ -78,6 +78,9 @@ const paths: Json = {
     },
     get: { tags: ['Platform'], summary: 'All organizations with plan and subscription status (platform admins)', security: secured, responses: { ...ok('Organizations', listOf('organizations')), ...authErrors } },
   },
+  '/platform/plans': {
+    get: { tags: ['Platform'], summary: 'Active plans for onboarding (platform admins)', security: secured, responses: { ...ok('Plans', listOf('plans')), ...authErrors } },
+  },
   '/orgs/{orgId}': {
     parameters: [org],
     get: { tags: ['Organization'], summary: 'Organization profile and live subscription', description: 'Permission: org.view', security: secured, responses: { ...ok('Organization'), ...authErrors, '404': err(['NOT_FOUND']) } },

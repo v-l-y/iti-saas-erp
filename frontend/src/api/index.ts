@@ -1,6 +1,7 @@
 import { request } from './client';
 import type {
   AcceptInvitationBody,
+  CreateOrgBody,
   District,
   Institute,
   InstituteCreateBody,
@@ -15,6 +16,8 @@ import type {
   OrgUpdateBody,
   PermissionInfo,
   PermissionOverride,
+  PlanSummary,
+  PlatformOrganization,
   RoleBody,
   RoleInfo,
   RoleUpdateBody,
@@ -38,6 +41,16 @@ export const api = {
       method: 'POST',
       body,
       auth: false,
+    }),
+
+  // Platform administration
+  listPlatformOrganizations: () =>
+    request<{ organizations: PlatformOrganization[] }>('/platform/organizations'),
+  listPlans: () => request<{ plans: PlanSummary[] }>('/platform/plans'),
+  createOrganization: (body: CreateOrgBody) =>
+    request<{ organizationId: number; invitation: { invitationId: number; token?: string } }>('/platform/organizations', {
+      method: 'POST',
+      body,
     }),
 
   // Organization

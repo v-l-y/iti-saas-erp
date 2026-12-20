@@ -97,6 +97,19 @@ export function organizationRoutes(app: FastifyInstance, config: Config) {
     return { organizations: rows };
   });
 
+  /** Platform: plans a new customer can be onboarded on (used to fill the onboarding form). */
+  app.get('/platform/plans', async (request) => {
+    requirePlatformAdmin(request);
+    const plans = await app.db
+      .selectFrom('plans')
+      .select(['code', 'name', 'billing_cycle', 'price', 'currency', 'max_institutes', 'max_students', 'max_users', 'trial_days'])
+      .where('status', '=', 'ACTIVE')
+      .orderBy('price')
+      .orderBy('code')
+      .execute();
+    return { plans };
+  });
+
   app.get('/orgs/:orgId', async (request) => {
     const { orgId } = orgParams.parse(request.params);
     await authorize(request, orgId, null, 'org.view');

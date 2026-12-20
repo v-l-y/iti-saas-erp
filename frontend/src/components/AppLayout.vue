@@ -13,6 +13,8 @@ const showOrganization = computed(() => auth.canOrg('org.view'));
 const showStaff = computed(() => auth.canAnywhere('members.view'));
 const showRoles = computed(() => auth.canOrg('members.view'));
 const showSetup = computed(() => auth.canAnywhere('setup.view'));
+const showPlatform = computed(() => auth.user?.userType === 'PLATFORM');
+const hasNav = computed(() => auth.memberships.length > 0 || showPlatform.value);
 
 const roleSummary = computed(() => {
   const codes = [...new Set(auth.activeOrgMemberships.map((m) => t(m.role.name)))];
@@ -86,8 +88,11 @@ async function onLogout(): Promise<void> {
         </div>
       </div>
 
-      <nav v-if="auth.memberships.length > 0" class="app-nav" :aria-label="t('Main navigation')">
-        <RouterLink :to="{ name: 'institutes' }" class="nav-link">{{ t('Institutes') }}</RouterLink>
+      <nav v-if="hasNav" class="app-nav" :aria-label="t('Main navigation')">
+        <RouterLink v-if="showPlatform" :to="{ name: 'platform-organizations' }" class="nav-link">
+          {{ t('All organizations') }}
+        </RouterLink>
+        <RouterLink v-if="auth.memberships.length > 0" :to="{ name: 'institutes' }" class="nav-link">{{ t('Institutes') }}</RouterLink>
         <RouterLink v-if="showOrganization" :to="{ name: 'organization' }" class="nav-link">
           {{ t('Organization') }}
         </RouterLink>
@@ -101,7 +106,7 @@ async function onLogout(): Promise<void> {
     </header>
 
     <main class="app-main">
-      <div v-if="auth.memberships.length === 0" class="card empty-state">
+      <div v-if="auth.memberships.length === 0 && !showPlatform" class="card empty-state">
         <h1>{{ t('No organization access') }}</h1>
         <p>
           {{ t('Your account is not an active member of any organization yet. Ask your organization administrator for an invitation, or contact support.') }}

@@ -97,6 +97,43 @@ export interface Organization {
   updated_at?: string;
 }
 
+export interface PlanSummary {
+  code: string;
+  name: string;
+  billing_cycle: 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
+  price: string;
+  currency: string;
+  max_institutes: number | null;
+  max_students: number | null;
+  max_users: number | null;
+  trial_days: number;
+}
+
+/** A row of GET /platform/organizations (platform administrators only). */
+export interface PlatformOrganization {
+  id: number;
+  code: string;
+  display_name: string;
+  status: OrgStatus;
+  created_at: string;
+  plan_code: string | null;
+  subscription_status: string | null;
+  current_period_end: string | null;
+}
+
+export interface CreateOrgBody {
+  code: string;
+  legal_name: string;
+  display_name: string;
+  org_type: OrgType;
+  plan_code: string;
+  registration_no?: string | null;
+  contact_name?: string | null;
+  contact_mobile?: string | null;
+  contact_email?: string | null;
+  admin: { email?: string | null; mobile?: string | null };
+}
+
 export interface Subscription {
   status: string;
   billing_cycle: string;

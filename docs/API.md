@@ -108,6 +108,9 @@ invitation. Response `201 { "organizationId": 2, "invitation": { "invitationId":
 ### GET /platform/organizations
 All organizations with plan and subscription status.
 
+### GET /platform/plans
+Active plans with billing cycle, price, limits and trial days. The onboarding form reads this list.
+
 ## Organization
 
 | Method | Path | Permission | Body / notes |

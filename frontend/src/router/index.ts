@@ -9,6 +9,8 @@ import InstitutesView from '../views/InstitutesView.vue';
 import LoginView from '../views/LoginView.vue';
 import MemberPermissionsView from '../views/MemberPermissionsView.vue';
 import OrganizationView from '../views/OrganizationView.vue';
+import PlatformOrganizationNewView from '../views/PlatformOrganizationNewView.vue';
+import PlatformOrganizationsView from '../views/PlatformOrganizationsView.vue';
 import RolesView from '../views/RolesView.vue';
 import ShiftsView from '../views/ShiftsView.vue';
 import StaffView from '../views/StaffView.vue';
@@ -89,6 +91,18 @@ export const router = createRouter({
           component: TradeUnitsView,
           meta: { title: 'Trade units (ITSU)' },
         },
+        {
+          path: 'platform/organizations',
+          name: 'platform-organizations',
+          component: PlatformOrganizationsView,
+          meta: { title: 'All organizations', platform: true },
+        },
+        {
+          path: 'platform/organizations/new',
+          name: 'platform-organization-new',
+          component: PlatformOrganizationNewView,
+          meta: { title: 'New organization', platform: true },
+        },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/institutes' },
@@ -124,6 +138,14 @@ router.beforeEach(async (to) => {
   }
   if (!auth.isAuthenticated) {
     return { name: 'login', query: { redirect: to.fullPath } };
+  }
+  const platform = auth.user?.userType === 'PLATFORM';
+  if (to.meta.platform && !platform) {
+    return { name: 'institutes' };
+  }
+  // A platform administrator usually belongs to no organization; send them to the customer list.
+  if (to.name === 'institutes' && platform && auth.memberships.length === 0) {
+    return { name: 'platform-organizations' };
   }
   return true;
 });

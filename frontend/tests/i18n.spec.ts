@@ -27,7 +27,7 @@ describe('Hindi translation', () => {
     const dynamic = ['Organization administrator', 'Organization viewer', 'Principal', 'Accountant', 'Office clerk', 'Instructor',
       'org', 'institute', 'members', 'setup', 'admission', 'fees', 'training', 'exam', 'compliance', 'reports', 'audit',
       'ENGINEERING', 'NON_ENGINEERING', 'TRIAL', 'ACTIVE', 'SUSPENDED', 'CANCELLED', 'INACTIVE', 'REVOKED', 'DE_AFFILIATED',
-      'TRIALING', 'PAST_DUE', 'EXPIRED', 'INVITED'];
+      'TRIALING', 'PAST_DUE', 'EXPIRED', 'INVITED', 'MONTHLY', 'QUARTERLY', 'YEARLY'];
     const keys = [...usedKeys(), ...dynamic, ...Object.values(CODE_MESSAGES), ...Object.values(CONSTRAINT_MESSAGES), ...Object.values(KEY_MESSAGES)];
     expect(missingHindi(keys)).toEqual([]);
   });

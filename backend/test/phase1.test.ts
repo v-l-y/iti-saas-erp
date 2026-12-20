@@ -86,6 +86,17 @@ describe('onboarding and invitations', () => {
     expect(res.statusCode).toBe(403);
   });
 
+  it('lists active plans for platform admins only', async () => {
+    const own = await app.inject({ method: 'GET', url: '/platform/plans', headers: auth(platformToken) });
+    expect(own.statusCode, own.body).toBe(200);
+    const plans = own.json().plans as { code: string; trial_days: number }[];
+    expect(plans.map((p) => p.code)).toContain('TRIAL');
+    expect(plans.every((p) => typeof p.trial_days === 'number')).toBe(true);
+
+    const { token } = await onboard();
+    expect((await app.inject({ method: 'GET', url: '/platform/plans', headers: auth(token) })).statusCode).toBe(403);
+  });
+
   it('creates a trial subscription for a trial plan', async () => {
     const { orgId, token } = await onboard('TRIAL');
     const res = await app.inject({ method: 'GET', url: `/orgs/${orgId}`, headers: auth(token) });

@@ -13,7 +13,7 @@ interface IdRow {
 }
 
 test('login → create institute', async ({ page, request }) => {
-  // Onboard the customer organization through the platform API (there are no platform-admin screens yet).
+  // Onboard the customer organization through the platform API to keep this test focused on the organization side.
   const platformLogin = await request.post(`${apiUrl}/auth/login`, {
     data: { login: platformEmail, password: platformPassword },
   });
