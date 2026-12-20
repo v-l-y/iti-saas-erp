@@ -319,14 +319,14 @@ onMounted(() => {
       <FormAlert :error="error" />
       <div v-if="success" class="alert alert-success" role="status">{{ success }}</div>
 
-      <div class="tabs" role="tablist" :aria-label="t('Masters')" data-testid="master-tabs">
+      <div class="form-actions" role="tablist" :aria-label="t('Masters')" data-testid="master-tabs">
         <button
           v-for="item in TABS"
           :key="item.key"
           type="button"
           role="tab"
-          class="tab"
-          :class="{ 'tab-active': tab === item.key }"
+          class="btn btn-small"
+          :class="tab === item.key ? 'btn-primary' : 'btn-secondary'"
           :aria-selected="tab === item.key"
           :data-testid="`tab-${item.key}`"
           @click="selectTab(item.key)"
@@ -383,7 +383,7 @@ onMounted(() => {
 
       <template v-else-if="tab === 'trades'">
         <div class="card">
-          <div class="card-head">
+          <div class="section-head">
             <h2>{{ t('Trades') }}</h2>
             <button
               type="button"
@@ -415,7 +415,7 @@ onMounted(() => {
                   <td>{{ trade.duration_months }}</td>
                   <td>{{ trade.seats_per_unit }}</td>
                   <td>{{ trade.nsqf_level ?? '—' }}</td>
-                  <td class="row-actions">
+                  <td class="actions">
                     <button type="button" class="btn btn-secondary btn-small" @click="showSubjects(trade)">
                       {{ t('View subjects') }}
                     </button>
@@ -435,7 +435,7 @@ onMounted(() => {
         </div>
 
         <div v-if="selectedTrade" class="card">
-          <div class="card-head">
+          <div class="section-head">
             <h2>{{ t('Subjects of {trade}', { trade: selectedTrade.name }) }}</h2>
             <button
               type="button"
@@ -469,7 +469,7 @@ onMounted(() => {
                   <td>{{ subject.assessment_type }}</td>
                   <td>{{ subject.pass_marks }} / {{ subject.max_marks }}</td>
                   <td>{{ t(subject.status) }}</td>
-                  <td class="row-actions">
+                  <td class="actions">
                     <button
                       type="button"
                       class="btn btn-secondary btn-small"
@@ -488,7 +488,7 @@ onMounted(() => {
 
       <template v-else-if="tab === 'sessions'">
         <div class="card">
-          <div class="card-head">
+          <div class="section-head">
             <h2>{{ t('Academic sessions') }}</h2>
             <button type="button" class="btn btn-primary btn-small" data-testid="add-session" @click="openCreate('sessions')">
               {{ t('Add academic session') }}
@@ -509,7 +509,7 @@ onMounted(() => {
                   <td>{{ session.session_year }}</td>
                   <td><code>{{ session.session_code }}</code></td>
                   <td>{{ session.label }}</td>
-                  <td class="row-actions">
+                  <td class="actions">
                     <button
                       type="button"
                       class="btn btn-secondary btn-small"
@@ -556,7 +556,7 @@ onMounted(() => {
       </template>
 
       <div v-else class="card">
-        <div class="card-head">
+        <div class="section-head">
           <h2>{{ t('Exam cycles') }}</h2>
           <button
             type="button"
@@ -593,7 +593,7 @@ onMounted(() => {
                 <td>{{ cycle.min_attendance_pct }}%</td>
                 <td>{{ cycle.min_fa_pct }}%</td>
                 <td>{{ cycle.cbt_fee_per_trainee ?? '—' }}</td>
-                <td class="row-actions">
+                <td class="actions">
                   <button
                     type="button"
                     class="btn btn-secondary btn-small"
