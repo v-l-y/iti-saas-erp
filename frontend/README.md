@@ -38,10 +38,18 @@ OpenAPI response schemas are intentionally loose.
 
 - The bearer token is kept in memory and mirrored to sessionStorage; it is never stored in
   localStorage. Any 401 response clears the session and returns to sign-in.
-- Buttons and pages are shown or hidden by role using the built-in matrix in
-  `docs/ROLES_AND_PERMISSIONS.md`; the API remains the authority for every permission check.
+- Buttons and pages are shown or hidden from the effective permissions that `/auth/me` returns
+  for each membership (built-in or custom role, plus per-person overrides); the API remains the
+  authority for every permission check.
 - API errors show a plain message mapped from the constraint, unique key or error code, plus the
   technical code and constraint/key for support.
+
+## Language (English / हिंदी)
+
+Every screen calls `t('English text')` from `src/i18n.ts`; the Hindi text is in
+`src/locales/hi.ts`, keyed by the English text. Only UI text is translated, never data from the
+API. `tests/i18n.spec.ts` fails if a string used in the app has no Hindi entry, so add the Hindi
+line with every new label. The choice is kept in localStorage (`iti-saas-erp.locale`).
 
 ## End-to-end test
 

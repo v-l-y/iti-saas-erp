@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n';
 import { computed } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
@@ -14,7 +15,7 @@ const showRoles = computed(() => auth.canOrg('members.view'));
 const showSetup = computed(() => auth.canAnywhere('setup.view'));
 
 const roleSummary = computed(() => {
-  const codes = [...new Set(auth.activeOrgMemberships.map((m) => m.role.name))];
+  const codes = [...new Set(auth.activeOrgMemberships.map((m) => t(m.role.name)))];
   return codes.join(', ');
 });
 
@@ -53,9 +54,9 @@ async function onLogout(): Promise<void> {
 
         <div class="header-controls">
           <label v-if="auth.organizations.length > 0" class="switcher">
-            <span>Organization</span>
+            <span>{{ t('Organization') }}</span>
             <select
-              aria-label="Organization"
+              :aria-label="t('Organization')"
               :value="auth.activeOrgId ?? ''"
               :disabled="auth.organizations.length < 2"
               @change="onOrganizationChange"
@@ -67,8 +68,8 @@ async function onLogout(): Promise<void> {
           </label>
 
           <label v-if="auth.institutes.length > 0" class="switcher">
-            <span>Institute</span>
-            <select aria-label="Institute" :value="auth.activeInstituteId ?? ''" @change="onInstituteChange">
+            <span>{{ t('Institute') }}</span>
+            <select :aria-label="t('Institute')" :value="auth.activeInstituteId ?? ''" @change="onInstituteChange">
               <option v-for="inst in auth.institutes" :key="inst.id" :value="inst.id">
                 {{ inst.official_name }}
               </option>
@@ -81,32 +82,31 @@ async function onLogout(): Promise<void> {
           </div>
 
           <LanguageToggle />
-          <button type="button" class="btn btn-secondary btn-small" @click="onLogout">Log out</button>
+          <button type="button" class="btn btn-secondary btn-small" @click="onLogout">{{ t('Log out') }}</button>
         </div>
       </div>
 
-      <nav v-if="auth.memberships.length > 0" class="app-nav" aria-label="Main navigation">
-        <RouterLink :to="{ name: 'institutes' }" class="nav-link">Institutes</RouterLink>
+      <nav v-if="auth.memberships.length > 0" class="app-nav" :aria-label="t('Main navigation')">
+        <RouterLink :to="{ name: 'institutes' }" class="nav-link">{{ t('Institutes') }}</RouterLink>
         <RouterLink v-if="showOrganization" :to="{ name: 'organization' }" class="nav-link">
-          Organization
+          {{ t('Organization') }}
         </RouterLink>
-        <RouterLink v-if="showStaff" :to="{ name: 'staff' }" class="nav-link">Staff</RouterLink>
-        <RouterLink v-if="showRoles" :to="{ name: 'roles' }" class="nav-link">Roles</RouterLink>
+        <RouterLink v-if="showStaff" :to="{ name: 'staff' }" class="nav-link">{{ t('Staff') }}</RouterLink>
+        <RouterLink v-if="showRoles" :to="{ name: 'roles' }" class="nav-link">{{ t('Roles') }}</RouterLink>
         <template v-if="showSetup">
-          <RouterLink :to="{ name: 'shifts' }" class="nav-link">Shifts</RouterLink>
-          <RouterLink :to="{ name: 'trade-units' }" class="nav-link">Trade units (ITSU)</RouterLink>
+          <RouterLink :to="{ name: 'shifts' }" class="nav-link">{{ t('Shifts') }}</RouterLink>
+          <RouterLink :to="{ name: 'trade-units' }" class="nav-link">{{ t('Trade units (ITSU)') }}</RouterLink>
         </template>
       </nav>
     </header>
 
     <main class="app-main">
       <div v-if="auth.memberships.length === 0" class="card empty-state">
-        <h1>No organization access</h1>
+        <h1>{{ t('No organization access') }}</h1>
         <p>
-          Your account is not an active member of any organization yet. Ask your organization
-          administrator for an invitation, or contact support.
+          {{ t('Your account is not an active member of any organization yet. Ask your organization administrator for an invitation, or contact support.') }}
         </p>
-        <button type="button" class="btn btn-primary" @click="onLogout">Log out</button>
+        <button type="button" class="btn btn-primary" @click="onLogout">{{ t('Log out') }}</button>
       </div>
 
       <template v-else>
@@ -117,8 +117,7 @@ async function onLogout(): Promise<void> {
           data-testid="read-only-banner"
         >
           <p class="alert-message">
-            This organization is {{ auth.activeOrganization?.status?.toLowerCase() }}. Data is
-            read-only; changes are not allowed.
+            {{ t('This organization is {status}. Data is read-only; changes are not allowed.', { status: t(auth.activeOrganization?.status ?? '') }) }}
           </p>
         </div>
         <RouterView />

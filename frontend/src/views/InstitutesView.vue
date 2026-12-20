@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n';
 import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { api } from '../api';
@@ -17,8 +18,8 @@ const error = ref<unknown>(null);
 
 const canManage = computed(() => auth.canOrg('institute.manage'));
 const successMessage = computed(() => {
-  if (route.query.created === '1') return 'Institute created.';
-  if (route.query.saved === '1') return 'Institute saved.';
+  if (route.query.created === '1') return t('Institute created.');
+  if (route.query.saved === '1') return t('Institute saved.');
   return '';
 });
 
@@ -66,11 +67,11 @@ watch(
   <section class="page">
     <div class="page-head">
       <div>
-        <h1>Institutes</h1>
-        <p class="muted">आपके संगठन के ITI · Industrial Training Institutes</p>
+        <h1>{{ t('Institutes') }}</h1>
+        <p class="muted">{{ t('Industrial Training Institutes') }}</p>
       </div>
       <RouterLink v-if="canManage" :to="{ name: 'institute-new' }" class="btn btn-primary">
-        Add institute
+        {{ t('Add institute') }}
       </RouterLink>
     </div>
 
@@ -78,11 +79,11 @@ watch(
     <FormAlert :error="error" />
 
     <div class="card">
-      <div v-if="loading && institutes.length === 0" class="muted">Loading institutes…</div>
+      <div v-if="loading && institutes.length === 0" class="muted">{{ t('Loading institutes…') }}</div>
       <div v-else-if="institutes.length === 0" class="empty-state">
-        <p>No institutes yet.</p>
+        <p>{{ t('No institutes yet.') }}</p>
         <RouterLink v-if="canManage" :to="{ name: 'institute-new' }" class="btn btn-primary">
-          Add the first institute
+          {{ t('Add the first institute') }}
         </RouterLink>
       </div>
 
@@ -90,13 +91,13 @@ watch(
         <table class="data-table">
           <thead>
             <tr>
-              <th>Institute</th>
-              <th>MIS code</th>
-              <th>Ownership</th>
-              <th>Location</th>
-              <th>Status</th>
-              <th>Affiliation valid until</th>
-              <th v-if="canManage">Actions</th>
+              <th>{{ t('Institute') }}</th>
+              <th>{{ t('MIS code') }}</th>
+              <th>{{ t('Ownership') }}</th>
+              <th>{{ t('Location') }}</th>
+              <th>{{ t('Status') }}</th>
+              <th>{{ t('Affiliation valid until') }}</th>
+              <th v-if="canManage">{{ t('Actions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -106,20 +107,20 @@ watch(
                 <div v-if="inst.short_name" class="muted small">{{ inst.short_name }}</div>
               </td>
               <td><code>{{ inst.mis_code }}</code></td>
-              <td>{{ inst.ownership === 'GOVT' ? 'Government' : 'Private' }}</td>
+              <td>{{ inst.ownership === 'GOVT' ? t('Government') : t('Private') }}</td>
               <td>
                 {{ inst.village_city }}
                 <div class="muted small">{{ districtName(inst.district_id) }}, {{ stateName(inst.state_id) }}</div>
               </td>
               <td>
                 <span class="badge" :class="inst.status === 'ACTIVE' ? 'badge-active' : 'badge-inactive'">
-                  {{ inst.status }}
+                  {{ t(inst.status) }}
                 </span>
               </td>
               <td>{{ inst.affiliation_valid_until ?? '—' }}</td>
               <td v-if="canManage">
                 <RouterLink :to="{ name: 'institute-edit', params: { id: inst.id } }" class="btn btn-secondary btn-small">
-                  Edit
+                  {{ t('Edit') }}
                 </RouterLink>
               </td>
             </tr>

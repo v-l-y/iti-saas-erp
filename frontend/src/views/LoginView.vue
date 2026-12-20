@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n';
 import { safeRedirect } from '../auth/redirect';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -22,7 +23,7 @@ const redirectTarget = computed(() => safeRedirect(route.query.redirect));
 async function onSubmit(): Promise<void> {
   error.value = null;
   if (!loginId.value.trim() || !password.value) {
-    error.value = new Error('Enter your email or mobile number and your password.');
+    error.value = new Error(t('Enter your email or mobile number and your password.'));
     return;
   }
   busy.value = true;
@@ -43,22 +44,22 @@ async function onSubmit(): Promise<void> {
       <div class="auth-brand">
         <span class="brand-mark" aria-hidden="true">ITI</span>
         <div>
-          <h1>Sign in</h1>
-          <p class="muted">ITI SaaS ERP · साइन इन करें</p>
+          <h1>{{ t('Sign in') }}</h1>
+          <p class="muted">{{ t('ITI SaaS ERP') }}</p>
         </div>
       </div>
 
       <div class="auth-lang"><LanguageToggle /></div>
 
       <div v-if="sessionExpired" class="alert alert-warning" role="status">
-        <p class="alert-message">Your session has expired. Please sign in again.</p>
+        <p class="alert-message">{{ t('Your session has expired. Please sign in again.') }}</p>
       </div>
 
       <FormAlert :error="error" />
 
       <form class="form-stack" novalidate @submit.prevent="onSubmit">
         <div class="field">
-          <label for="login-id">Email or mobile</label>
+          <label for="login-id">{{ t('Email or mobile') }}</label>
           <input
             id="login-id"
             v-model="loginId"
@@ -68,11 +69,11 @@ async function onSubmit(): Promise<void> {
             placeholder="you@example.in or 9876543210"
             required
           />
-          <p class="hint">Use your email or 10-digit mobile number · ईमेल या 10 अंकों का मोबाइल नंबर</p>
+          <p class="hint">{{ t('Use your email or 10-digit mobile number') }}</p>
         </div>
 
         <div class="field">
-          <label for="login-password">Password</label>
+          <label for="login-password">{{ t('Password') }}</label>
           <input
             id="login-password"
             v-model="password"
@@ -84,13 +85,12 @@ async function onSubmit(): Promise<void> {
         </div>
 
         <button type="submit" class="btn btn-primary btn-block" :disabled="busy">
-          {{ busy ? 'Signing in…' : 'Sign in' }}
+          {{ busy ? t('Signing in…') : t('Sign in') }}
         </button>
       </form>
 
       <p class="auth-help">
-        Received a staff invitation? Open the invitation link from your email or SMS to set your
-        password.
+        {{ t('Received a staff invitation? Open the invitation link from your email or SMS to set your password.') }}
       </p>
     </div>
   </div>

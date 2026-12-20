@@ -21,6 +21,5 @@ setUnauthorizedHandler(() => {
   }
 });
 
-app.config.globalProperties.t = t;
 app.use(router);
 app.mount('#app');

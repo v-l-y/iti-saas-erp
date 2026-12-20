@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-20 (roles, Hindi, platform screens, E2E)
+
+### Added
+- Custom roles (Roles page; `GET/POST/PATCH/DELETE /orgs/:orgId/roles`) and per-person permission
+  overrides (`GET/PUT /orgs/:orgId/members/:membershipId/permissions`, Permissions page).
+- `/auth/me` returns each membership's effective permissions; the web app uses them.
+- Full Hindi interface: a language switch on every page (choice remembered on the device). All labels,
+  hints, rule warnings and error messages have Hindi text; names and other data stay as entered.
+  A test fails if any UI string lacks Hindi.
+
+### Security
+- Nobody can give a permission they do not hold (invites, custom roles, overrides): `CANNOT_GRANT`.
+- Built-in role codes are reserved; no overrides on yourself or on ORG_ADMIN.
+- Invitation token is removed from the address bar after reading; `no-referrer`.
+- Post-login redirect accepts only in-app paths.
+- Deployment guide adds CSP and other security headers and the web app build step.
+
 ## 2026-12-20 (Phase 1B frontend)
 
 ### Added
@@ -13,7 +30,7 @@
 - Role-based UI visibility from the built-in role matrix, org-wide vs institute scope, and a
   read-only banner for suspended/cancelled organizations. The API still enforces permissions.
 - Token kept in memory and sessionStorage only; any 401 clears the session and returns to sign-in.
-- Mobile-friendly responsive layout; English labels with Hindi hints where useful.
+- Mobile-friendly responsive layout.
 - Vitest unit/component tests and a Playwright end-to-end test (login then create institute),
   run by `npm run test:e2e` against a fresh e2e database, real backend and built frontend.
 

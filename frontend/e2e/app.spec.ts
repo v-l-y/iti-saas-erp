@@ -66,10 +66,10 @@ test('login → create institute', async ({ page, request }) => {
   // The token lives in sessionStorage only, never localStorage.
   const storage = await page.evaluate(() => ({
     session: sessionStorage.getItem('iti-saas-erp.token'),
-    localKeys: Object.keys(localStorage),
+    localToken: Object.keys(localStorage).filter((k) => k.includes('token')),
   }));
   expect(storage.session).toBeTruthy();
-  expect(storage.localKeys).toHaveLength(0);
+  expect(storage.localToken).toHaveLength(0);
 
   // Create the first institute through the form.
   await page.getByRole('link', { name: 'Add institute' }).click();
@@ -88,4 +88,14 @@ test('login → create institute', async ({ page, request }) => {
   await expect(page.getByText('Institute created.')).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Govt ITI E2E Patna' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'GR10009999' })).toBeVisible();
+
+  // Hindi: labels change, data entered by people does not.
+  await page.getByTestId('language-toggle').click();
+  await expect(page.getByRole('heading', { name: 'संस्थान' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Govt ITI E2E Patna' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/institutes-hi.png', fullPage: true });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'संस्थान' })).toBeVisible();
+  await page.getByTestId('language-toggle').click();
+  await expect(page.getByRole('heading', { name: 'Institutes' })).toBeVisible();
 });

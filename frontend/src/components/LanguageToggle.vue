@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { locale, toggleLocale } from '../i18n';
+import { locale, t, toggleLocale } from '../i18n';
 
 function onToggle(): void {
   toggleLocale();
@@ -11,7 +11,7 @@ function onToggle(): void {
     type="button"
     class="btn btn-secondary btn-small lang-toggle"
     data-testid="language-toggle"
-    :aria-label="locale === 'en' ? 'Switch to Hindi' : 'Switch to English'"
+    :aria-label="locale === 'en' ? t('Switch to Hindi') : t('Switch to English')"
     @click="onToggle"
   >
     {{ locale === 'en' ? 'हिंदी' : 'English' }}

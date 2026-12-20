@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n';
 import { onMounted, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { api } from '../api';
@@ -26,11 +27,11 @@ const accepted = ref(false);
 async function onSubmit(): Promise<void> {
   error.value = null;
   if (!token.value) {
-    error.value = new Error('This invitation link is missing its token. Open the link from your invitation message.');
+    error.value = new Error(t('This invitation link is missing its token. Open the link from your invitation message.'));
     return;
   }
   if (name.value.trim().length < 2 || !password.value) {
-    error.value = new Error('Enter your full name and a password.');
+    error.value = new Error(t('Enter your full name and a password.'));
     return;
   }
   busy.value = true;
@@ -55,24 +56,21 @@ async function onSubmit(): Promise<void> {
       <div class="auth-brand">
         <span class="brand-mark" aria-hidden="true">ITI</span>
         <div>
-          <h1>Accept invitation</h1>
-          <p class="muted">निमंत्रण स्वीकार करें</p>
+          <h1>{{ t('Accept invitation') }}</h1>
         </div>
       </div>
 
       <div v-if="accepted" class="alert alert-success" role="status" data-testid="invitation-accepted">
         <p class="alert-message">
-          Invitation accepted. Your account is ready — please sign in with your email or mobile
-          number and the password you set.
+          {{ t('Invitation accepted. Your account is ready — please sign in with your email or mobile number and the password you set.') }}
         </p>
-        <RouterLink :to="{ name: 'login' }" class="btn btn-primary">Go to sign in</RouterLink>
+        <RouterLink :to="{ name: 'login' }" class="btn btn-primary">{{ t('Go to sign in') }}</RouterLink>
       </div>
 
       <template v-else>
         <div v-if="!token" class="alert alert-warning" role="status">
           <p class="alert-message">
-            This page needs an invitation link. Please open the link from your invitation email or
-            SMS.
+            {{ t('This page needs an invitation link. Please open the link from your invitation email or SMS.') }}
           </p>
         </div>
 
@@ -80,7 +78,7 @@ async function onSubmit(): Promise<void> {
 
         <form v-if="token" class="form-stack" novalidate @submit.prevent="onSubmit">
           <div class="field">
-            <label for="invite-name">Full name</label>
+            <label for="invite-name">{{ t('Full name') }}</label>
             <input
               id="invite-name"
               v-model="name"
@@ -92,7 +90,7 @@ async function onSubmit(): Promise<void> {
           </div>
 
           <div class="field">
-            <label for="invite-password">Password</label>
+            <label for="invite-password">{{ t('Password') }}</label>
             <input
               id="invite-password"
               v-model="password"
@@ -102,18 +100,17 @@ async function onSubmit(): Promise<void> {
               required
             />
             <p class="hint">
-              At least 10 characters with a letter and a digit. If you already have an account,
-              enter its current password. · कम से कम 10 अक्षर, एक अक्षर और एक अंक
+              {{ t('At least 10 characters with a letter and a digit. If you already have an account, enter its current password.') }}
             </p>
           </div>
 
           <button type="submit" class="btn btn-primary btn-block" :disabled="busy">
-            {{ busy ? 'Accepting…' : 'Accept invitation' }}
+            {{ busy ? t('Accepting…') : t('Accept invitation') }}
           </button>
         </form>
 
         <p class="auth-help">
-          Already accepted? <RouterLink :to="{ name: 'login' }">Sign in</RouterLink>
+          {{ t('Already accepted?') }} <RouterLink :to="{ name: 'login' }">{{ t('Sign in') }}</RouterLink>
         </p>
       </template>
     </div>

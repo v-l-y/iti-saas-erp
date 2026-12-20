@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '../i18n';
 import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { api } from '../api';
@@ -61,7 +62,7 @@ async function addShift(): Promise<void> {
   if (!auth.activeOrgId || instituteId.value === null) return;
   formError.value = null;
   if (!code.value.trim() || !name.value.trim() || !startTime.value || !endTime.value) {
-    formError.value = new Error('Enter shift code, name, start time and end time.');
+    formError.value = new Error(t('Enter shift code, name, start time and end time.'));
     return;
   }
   saving.value = true;
@@ -74,7 +75,7 @@ async function addShift(): Promise<void> {
     };
     await api.createShift(auth.activeOrgId, instituteId.value, body);
     resetForm();
-    success.value = 'Shift added.';
+    success.value = t('Shift added.');
     await load();
   } catch (err) {
     formError.value = err;
@@ -101,22 +102,22 @@ watch(
   <section class="page">
     <div class="page-head">
       <div>
-        <h1>Shifts</h1>
+        <h1>{{ t('Shifts') }}</h1>
         <p class="muted">
-          {{ auth.activeInstitute?.official_name ?? 'No institute selected' }} · शिफ्ट समय
+          {{ auth.activeInstitute?.official_name ?? t('No institute selected') }}
         </p>
       </div>
     </div>
 
     <div v-if="instituteId === null" class="card empty-state">
-      <p>Select an institute in the header to manage shifts.</p>
+      <p>{{ t('Select an institute in the header to manage shifts.') }}</p>
       <RouterLink v-if="auth.canOrg('institute.manage')" :to="{ name: 'institute-new' }" class="btn btn-primary">
-        Add institute
+        {{ t('Add institute') }}
       </RouterLink>
     </div>
 
     <div v-else-if="!canView" class="card">
-      <p>You do not have permission to view shifts for this institute.</p>
+      <p>{{ t('You do not have permission to view shifts for this institute.') }}</p>
     </div>
 
     <template v-else>
@@ -124,47 +125,47 @@ watch(
       <FormAlert :error="error" />
 
       <div v-if="canManage" class="card">
-        <h2>Add shift</h2>
+        <h2>{{ t('Add shift') }}</h2>
         <FormAlert :error="formError" />
         <form class="form-grid" novalidate @submit.prevent="addShift">
           <div class="field">
-            <label for="shift-code">Shift code *</label>
+            <label for="shift-code">{{ t('Shift code *') }}</label>
             <input id="shift-code" v-model="code" type="text" required maxlength="20" placeholder="S1" />
-            <p class="hint">Example: S1, S2 · उदाहरण: S1, S2</p>
+            <p class="hint">{{ t('Example: S1, S2') }}</p>
           </div>
           <div class="field">
-            <label for="shift-name">Shift name *</label>
-            <input id="shift-name" v-model="name" type="text" required maxlength="60" placeholder="Shift 1" />
+            <label for="shift-name">{{ t('Shift name *') }}</label>
+            <input id="shift-name" v-model="name" type="text" required maxlength="60" :placeholder="t('Shift 1')" />
           </div>
           <div class="field">
-            <label for="shift-start">Start time *</label>
+            <label for="shift-start">{{ t('Start time *') }}</label>
             <input id="shift-start" v-model="startTime" type="time" required />
           </div>
           <div class="field">
-            <label for="shift-end">End time *</label>
+            <label for="shift-end">{{ t('End time *') }}</label>
             <input id="shift-end" v-model="endTime" type="time" required />
-            <p class="hint">End time must be after start time. · समाप्ति समय प्रारंभ समय के बाद होना चाहिए।</p>
+            <p class="hint">{{ t('End time must be after start time.') }}</p>
           </div>
           <div class="form-actions field-wide">
             <button type="submit" class="btn btn-primary" :disabled="saving">
-              {{ saving ? 'Adding…' : 'Add shift' }}
+              {{ saving ? t('Adding…') : t('Add shift') }}
             </button>
           </div>
         </form>
       </div>
 
       <div class="card">
-        <h2>Institute shifts</h2>
-        <div v-if="loading && shifts.length === 0" class="muted">Loading shifts…</div>
-        <p v-else-if="shifts.length === 0" class="muted">No shifts added yet.</p>
+        <h2>{{ t('Institute shifts') }}</h2>
+        <div v-if="loading && shifts.length === 0" class="muted">{{ t('Loading shifts…') }}</div>
+        <p v-else-if="shifts.length === 0" class="muted">{{ t('No shifts added yet.') }}</p>
         <div v-else class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Start time</th>
-                <th>End time</th>
+                <th>{{ t('Code') }}</th>
+                <th>{{ t('Name') }}</th>
+                <th>{{ t('Start time') }}</th>
+                <th>{{ t('End time') }}</th>
               </tr>
             </thead>
             <tbody>

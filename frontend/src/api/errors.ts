@@ -82,10 +82,17 @@ export const CODE_MESSAGES: Record<string, string> = {
   NOTHING_TO_UPDATE: 'Nothing has changed',
   TOO_MANY_ATTEMPTS: 'Too many failed attempts. Try again later.',
   NETWORK_ERROR: 'Could not reach the server. Check your connection and try again.',
+  CANNOT_GRANT: 'You cannot give a permission that you do not have yourself',
+  ROLE_IN_USE: 'This role is given to staff or has pending invitations, so it cannot be deleted',
+  ADMIN_OVERRIDE: 'Organization administrators have every permission; give another role instead',
+  UNKNOWN_PERMISSION: 'Unknown permission',
+  DUPLICATE_OVERRIDE: 'A permission is listed twice',
 };
 
 export interface DescribedError {
   message: string;
+  /** API error code, if the error came from the API. */
+  code: string | null;
   /** The machine-readable code and constraint/key, shown in small text so support can trace it. */
   technical: string | null;
 }
@@ -93,7 +100,7 @@ export interface DescribedError {
 export function describeError(error: unknown): DescribedError {
   if (!(error instanceof ApiError)) {
     const message = error instanceof Error && error.message ? error.message : 'Something went wrong';
-    return { message, technical: null };
+    return { message, code: null, technical: null };
   }
 
   const details =
@@ -132,5 +139,5 @@ export function describeError(error: unknown): DescribedError {
     .filter(Boolean)
     .join(' · ');
 
-  return { message, technical };
+  return { message, code: error.code, technical };
 }

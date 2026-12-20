@@ -2,7 +2,7 @@ import { ref } from 'vue';
 import { hi } from './locales/hi';
 
 /**
- * UI language. Templates call t('English text'); the English text is the key, so a string without
+ * UI language. Templates call t("English text"); the English text is the key, so a string without
  * a Hindi entry simply stays in English. Only UI labels are translated, never data from the API
  * (names of people, institutes, trades stay exactly as entered).
  */
