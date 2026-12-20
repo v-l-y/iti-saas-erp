@@ -32,6 +32,8 @@ import type {
   RoleBody,
   RoleInfo,
   RoleUpdateBody,
+  SeatMatrixBody,
+  SeatMatrixRow,
   Shift,
   ShiftBody,
   State,
@@ -127,6 +129,14 @@ export const api = {
       method: 'PATCH',
       body,
     }),
+
+  // Institute setup: SIDH seat matrix
+  listSeatMatrix: (orgId: number, instId: number, sessionId?: number) =>
+    request<{ seatMatrix: SeatMatrixRow[] }>(
+      `/orgs/${orgId}/institutes/${instId}/seat-matrix${sessionId !== undefined ? `?session_id=${sessionId}` : ''}`,
+    ),
+  saveSeatMatrix: (orgId: number, instId: number, body: SeatMatrixBody) =>
+    request<{ ok: true; saved: number }>(`/orgs/${orgId}/institutes/${instId}/seat-matrix`, { method: 'PUT', body }),
 
   // Roles and permission overrides
   listRoles: (orgId: number, instituteId?: number) =>

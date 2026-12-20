@@ -12,6 +12,89 @@ interface IdRow {
   name?: string;
 }
 
+test('seat matrix: save seats and instructors of a trade unit', async ({ page, request }) => {
+  const seatAdminEmail = 'seat-admin@e2e.test';
+  const seatAdminPassword = 'Admin-pass-2026';
+
+  const platformLogin = await request.post(`${apiUrl}/auth/login`, { data: { login: platformEmail, password: platformPassword } });
+  expect(platformLogin.ok()).toBeTruthy();
+  const platformHeaders = { authorization: `Bearer ${(await platformLogin.json()).token as string}` };
+
+  const states = (await (await request.get(`${apiUrl}/masters/states`, { headers: platformHeaders })).json()).states as IdRow[];
+  const bihar = states.find((s) => s.code === 'BR')!;
+  const districts = (await (await request.get(`${apiUrl}/masters/districts?state_id=${bihar.id}`, { headers: platformHeaders })).json()).districts as IdRow[];
+  const patna = districts.find((d) => d.name === 'Patna')!;
+
+  const onboard = await request.post(`${apiUrl}/platform/organizations`, {
+    headers: platformHeaders,
+    data: {
+      code: 'e2e-seat-society', legal_name: 'E2E Seat Society', display_name: 'E2E Seat Society',
+      org_type: 'SOCIETY', state_id: bihar.id, district_id: patna.id, pin_code: '800001',
+      plan_code: 'TRIAL', admin: { email: seatAdminEmail },
+    },
+  });
+  expect(onboard.status()).toBe(201);
+  const org = (await onboard.json()) as { organizationId: number; invitation: { token?: string } };
+  const accept = await request.post(`${apiUrl}/auth/invitations/accept`, {
+    data: { token: org.invitation.token, name: 'Seat Admin', password: seatAdminPassword },
+  });
+  expect(accept.ok()).toBeTruthy();
+  const adminToken = (await (await request.post(`${apiUrl}/auth/login`, { data: { login: seatAdminEmail, password: seatAdminPassword } })).json()).token as string;
+  const adminHeaders = { authorization: `Bearer ${adminToken}` };
+
+  const institute = await request.post(`${apiUrl}/orgs/${org.organizationId}/institutes`, {
+    headers: adminHeaders,
+    data: {
+      official_name: 'Govt ITI E2E Seat', mis_code: 'GR10008888', ownership: 'GOVT', address_line: 'Main Road',
+      village_city: 'Patna', district_id: patna.id, state_id: bihar.id, pin_code: '800001',
+    },
+  });
+  expect(institute.status()).toBe(201);
+  const instituteId = ((await institute.json()) as { instituteId: number }).instituteId;
+  const base = `${apiUrl}/orgs/${org.organizationId}/institutes/${instituteId}`;
+
+  const shift = await request.post(`${base}/shifts`, {
+    headers: adminHeaders, data: { code: 'S1', name: 'Shift 1', start_time: '08:00', end_time: '13:00' },
+  });
+  expect(shift.status()).toBe(201);
+  const trades = (await (await request.get(`${apiUrl}/masters/trades`, { headers: adminHeaders })).json()).trades as { id: number; dgt_trade_code: string }[];
+  const electrician = trades.find((t) => t.dgt_trade_code === 'ELEC')!;
+  const unit = await request.post(`${base}/trade-units`, {
+    headers: adminHeaders,
+    data: {
+      cts_trade_id: electrician.id, shift_id: ((await shift.json()) as { shiftId: number }).shiftId,
+      sidh_shift_no: 1, unit_no: 1, affiliation_body: 'NCVT', sanctioned_seats: 20,
+    },
+  });
+  expect(unit.status()).toBe(201);
+  const unitId = ((await unit.json()) as { tradeUnitId: number }).tradeUnitId;
+
+  const session = await request.post(`${apiUrl}/platform/academic-sessions`, {
+    headers: platformHeaders, data: { session_year: 2031, session_code: 'E2E31', label: '2031-32' },
+  });
+  expect(session.status()).toBe(201);
+
+  await page.goto('/login');
+  await page.getByLabel('Email or mobile').fill(seatAdminEmail);
+  await page.getByLabel('Password').fill(seatAdminPassword);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('link', { name: 'Seat matrix' }).click();
+  await expect(page).toHaveURL(/\/seat-matrix$/);
+  await expect(page.getByRole('heading', { name: 'Seat matrix' })).toBeVisible();
+
+  await page.getByTestId(`seat-seats-${unitId}`).fill('18');
+  await page.getByTestId(`seat-instructors-${unitId}`).fill('2');
+  await page.getByTestId('seat-matrix-save').click();
+  await expect(page.getByText('Seat matrix saved.')).toBeVisible();
+  await expect(page.getByText('Total seats in the matrix: 18')).toBeVisible();
+  await page.screenshot({ path: 'test-results/seat-matrix.png', fullPage: true });
+
+  // A reload keeps the saved row.
+  await page.reload();
+  await expect(page.getByTestId(`seat-seats-${unitId}`)).toHaveValue('18');
+  await expect(page.getByTestId(`seat-instructors-${unitId}`)).toHaveValue('2');
+});
+
 test('login → create institute', async ({ page, request }) => {
   // Onboard the customer organization through the platform API to keep this test focused on the organization side.
   const platformLogin = await request.post(`${apiUrl}/auth/login`, {

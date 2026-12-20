@@ -2035,6 +2035,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/institutes/{instId}/seat-matrix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: number;
+                instId: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * SIDH seat matrix (seats and approved instructors per trade unit)
+         * @description Permission: setup.view
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only this academic session */
+                    session_id?: number;
+                };
+                header?: never;
+                path: {
+                    orgId: number;
+                    instId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seat matrix */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            seatMatrix?: Record<string, never>[];
+                        };
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /**
+         * Replace the seat matrix of one academic session
+         * @description Permission: setup.manage. Refused: a unit of another institute (UNKNOWN_TRADE_UNIT), two rows for one unit (DUPLICATE_UNIT), seats above the sanctioned seats (MATRIX_ABOVE_SANCTIONED), seats without an approved instructor (MATRIX_NO_INSTRUCTOR).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: number;
+                    instId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "academic_session_id": 1,
+                     *       "rows": [
+                     *         {
+                     *           "trade_unit_id": 1,
+                     *           "seats_in_matrix": 20,
+                     *           "mapped_instructors": 2
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": {
+                        academic_session_id: number;
+                        rows: {
+                            trade_unit_id: number;
+                            seats_in_matrix: number;
+                            mapped_instructors: number;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ok?: boolean;
+                            saved?: number;
+                        };
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (DUPLICATE) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (VALIDATION, UNKNOWN_SESSION, UNKNOWN_TRADE_UNIT, DUPLICATE_UNIT, MATRIX_ABOVE_SANCTIONED, MATRIX_NO_INSTRUCTOR) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/institutes/{instId}/trade-units/{unitId}": {
         parameters: {
             query?: never;

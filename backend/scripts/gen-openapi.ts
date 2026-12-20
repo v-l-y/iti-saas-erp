@@ -13,7 +13,7 @@ import { inviteBody } from '../src/routes/members.js';
 import { createOrg, updateOrg } from '../src/routes/organizations.js';
 import { cycleBody, cycleUpdate, sessionBody, sessionUpdate, subjectBody, subjectUpdate, tradeBody, tradeUpdate } from '../src/routes/platform-masters.js';
 import { overrideBody, roleBody, roleUpdateBody } from '../src/routes/roles.js';
-import { shiftBody, unitBody, unitUpdate } from '../src/routes/setup.js';
+import { seatMatrixBody, shiftBody, unitBody, unitUpdate } from '../src/routes/setup.js';
 
 type Json = Record<string, unknown>;
 
@@ -152,6 +152,17 @@ const paths: Json = {
       tags: ['Institute setup'], summary: 'Add an affiliated trade unit', description: 'Permission: setup.manage. Third shift only in DST; SIDH shift 1/2/3 or 6/7/8 (6/7/8 only for 6-month trades); unit 1–40.', security: secured,
       requestBody: body(unitBody, { cts_trade_id: 1, shift_id: 1, sidh_shift_no: 1, unit_no: 1, affiliation_body: 'NCVT', training_mode: 'REGULAR', sanctioned_seats: 20 }),
       responses: { ...ok('Created', { type: 'object', properties: { tradeUnitId: { type: 'integer' } } }, '201'), ...writeErrors, '422': err(['VALIDATION', 'RULE_VIOLATION', 'UNKNOWN_TRADE', 'SHIFT_NOT_ALLOWED', 'THIRD_SHIFT_DST_ONLY']) },
+    },
+  },
+  '/orgs/{orgId}/institutes/{instId}/seat-matrix': {
+    parameters: [org, inst],
+    get: { tags: ['Institute setup'], summary: 'SIDH seat matrix (seats and approved instructors per trade unit)', description: 'Permission: setup.view', security: secured, parameters: [intQuery('session_id', 'Only this academic session')], responses: { ...ok('Seat matrix', listOf('seatMatrix')), ...authErrors } },
+    put: {
+      tags: ['Institute setup'], summary: 'Replace the seat matrix of one academic session',
+      description: 'Permission: setup.manage. Refused: a unit of another institute (UNKNOWN_TRADE_UNIT), two rows for one unit (DUPLICATE_UNIT), seats above the sanctioned seats (MATRIX_ABOVE_SANCTIONED), seats without an approved instructor (MATRIX_NO_INSTRUCTOR).',
+      security: secured,
+      requestBody: body(seatMatrixBody, { academic_session_id: 1, rows: [{ trade_unit_id: 1, seats_in_matrix: 20, mapped_instructors: 2 }] }),
+      responses: { ...ok('Saved', { type: 'object', properties: { ok: { type: 'boolean' }, saved: { type: 'integer' } } }), ...writeErrors, '422': err(['VALIDATION', 'UNKNOWN_SESSION', 'UNKNOWN_TRADE_UNIT', 'DUPLICATE_UNIT', 'MATRIX_ABOVE_SANCTIONED', 'MATRIX_NO_INSTRUCTOR']) },
     },
   },
   '/orgs/{orgId}/institutes/{instId}/trade-units/{unitId}': {

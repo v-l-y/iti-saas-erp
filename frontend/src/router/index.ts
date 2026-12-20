@@ -13,6 +13,7 @@ import PlatformOrganizationNewView from '../views/PlatformOrganizationNewView.vu
 import PlatformMastersView from '../views/PlatformMastersView.vue';
 import PlatformOrganizationsView from '../views/PlatformOrganizationsView.vue';
 import RolesView from '../views/RolesView.vue';
+import SeatMatrixView from '../views/SeatMatrixView.vue';
 import ShiftsView from '../views/ShiftsView.vue';
 import StaffView from '../views/StaffView.vue';
 import TradeUnitsView from '../views/TradeUnitsView.vue';
@@ -91,6 +92,12 @@ export const router = createRouter({
           name: 'trade-units',
           component: TradeUnitsView,
           meta: { title: 'Trade units (ITSU)' },
+        },
+        {
+          path: 'seat-matrix',
+          name: 'seat-matrix',
+          component: SeatMatrixView,
+          meta: { title: 'Seat matrix' },
         },
         {
           path: 'platform/organizations',

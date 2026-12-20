@@ -29,7 +29,7 @@ async function onOrganizationChange(event: Event): Promise<void> {
     void router.replace({ name: 'institutes' });
   } else if (route.name === 'staff' && !auth.canAnywhere('members.view')) {
     void router.replace({ name: 'institutes' });
-  } else if ((route.name === 'shifts' || route.name === 'trade-units') && !auth.canAnywhere('setup.view')) {
+  } else if ((route.name === 'shifts' || route.name === 'trade-units' || route.name === 'seat-matrix') && !auth.canAnywhere('setup.view')) {
     void router.replace({ name: 'institutes' });
   }
 }
@@ -104,6 +104,7 @@ async function onLogout(): Promise<void> {
         <template v-if="showSetup">
           <RouterLink :to="{ name: 'shifts' }" class="nav-link">{{ t('Shifts') }}</RouterLink>
           <RouterLink :to="{ name: 'trade-units' }" class="nav-link">{{ t('Trade units (ITSU)') }}</RouterLink>
+          <RouterLink :to="{ name: 'seat-matrix' }" class="nav-link">{{ t('Seat matrix') }}</RouterLink>
         </template>
       </nav>
     </header>

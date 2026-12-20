@@ -156,6 +156,7 @@ district must belong to that state, otherwise `422 INVALID_REFERENCE` with const
 | GET / POST | `/orgs/:orgId/institutes/:instId/shifts` | `setup.view` / `setup.manage` |
 | GET / POST | `/orgs/:orgId/institutes/:instId/trade-units` | `setup.view` / `setup.manage` |
 | PATCH | `/orgs/:orgId/institutes/:instId/trade-units/:unitId` | `setup.manage` |
+| GET / PUT | `/orgs/:orgId/institutes/:instId/seat-matrix` | `setup.view` / `setup.manage` |
 
 Shift: `{ "code": "S1", "name": "Shift 1", "start_time": "08:00", "end_time": "13:00" }`
 
@@ -172,6 +173,19 @@ The same rules apply on create and PATCH. Refused by the API: shift 6/7/8 on a n
 `THIRD_SHIFT_SIDH_CODES`, default 3 and 8), reviving a de-affiliated unit (`UNIT_DE_AFFILIATED`). Refused by the
 database as a backstop: shift 3 outside DST (`chk_tu_third_shift_dst`), unit outside 1–40, seats outside 1–60.
 `mis_code` and `cts_trade_id` cannot be changed; unknown fields are refused.
+
+Seat matrix (SIDH seats and approved instructors per trade unit, one academic session):
+```json
+{
+  "academic_session_id": 1,
+  "rows": [{ "trade_unit_id": 1, "seats_in_matrix": 20, "mapped_instructors": 2 }]
+}
+```
+PUT replaces the matrix of that session (rows left out are removed). Refused: a unit of another
+institute (`UNKNOWN_TRADE_UNIT`), two rows for one unit (`DUPLICATE_UNIT`), seats above the
+sanctioned seats (`MATRIX_ABOVE_SANCTIONED`), seats without an approved instructor
+(`MATRIX_NO_INSTRUCTOR`), an unknown session (`UNKNOWN_SESSION`). Each save is audited
+(`SEAT_MATRIX_SAVED`).
 
 ## Masters (any signed-in user)
 

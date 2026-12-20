@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { sql } from 'kysely';
 import type { Config } from '../config.js';
 import type { Database } from '../db/index.js';
 import { z } from 'zod';
@@ -38,6 +39,22 @@ export const unitUpdate = z
   .strict();
 
 const unitParams = z.object({ orgId: id, instId: id, unitId: id });
+
+/** SIDH seat matrix of one academic session: seats and approved instructors for each trade unit. */
+export const seatMatrixBody = z.object({
+  academic_session_id: id,
+  rows: z
+    .array(
+      z.object({
+        trade_unit_id: id,
+        seats_in_matrix: z.number().int().min(0).max(60),
+        mapped_instructors: z.number().int().min(0).max(20),
+      }),
+    )
+    .max(200),
+});
+
+const sessionQuery = z.object({ session_id: id.optional() });
 
 type UnitState = {
   cts_trade_id: number;
@@ -122,6 +139,91 @@ export function setupRoutes(app: FastifyInstance, config: Config) {
       return newId;
     });
     return reply.status(201).send({ tradeUnitId: unitId });
+  });
+
+  app.get('/orgs/:orgId/institutes/:instId/seat-matrix', async (request) => {
+    const { orgId, instId } = instParams.parse(request.params);
+    await authorize(request, orgId, instId, 'setup.view');
+    const { session_id } = sessionQuery.parse(request.query);
+    let q = app.db
+      .selectFrom('trade_unit_seat_matrix as m')
+      .innerJoin('trade_units as u', 'u.id', 'm.trade_unit_id')
+      .innerJoin('cts_trades as t', 't.id', 'u.cts_trade_id')
+      .innerJoin('shifts as s', 's.id', 'u.shift_id')
+      .select([
+        'm.id', 'm.trade_unit_id', 'm.academic_session_id', 'm.seats_in_matrix', 'm.mapped_instructors',
+        'm.source', 'm.captured_at', 't.name as trade_name', 'u.unit_no', 'u.sidh_shift_no',
+        'u.sanctioned_seats', 's.name as shift_name',
+      ])
+      .where('m.institute_id', '=', instId)
+      .orderBy('t.name')
+      .orderBy('u.sidh_shift_no')
+      .orderBy('u.unit_no');
+    if (session_id) q = q.where('m.academic_session_id', '=', session_id);
+    return { seatMatrix: await q.execute() };
+  });
+
+  /**
+   * Replace the seat matrix of one session. The API refuses a unit of another institute, two rows for
+   * one unit, seats above the sanctioned seats, and seats without an approved instructor.
+   */
+  app.put('/orgs/:orgId/institutes/:instId/seat-matrix', async (request) => {
+    const { orgId, instId } = instParams.parse(request.params);
+    const { user } = await authorize(request, orgId, instId, 'setup.manage');
+    const body = seatMatrixBody.parse(request.body);
+    const session = await app.db
+      .selectFrom('academic_sessions')
+      .select('id')
+      .where('id', '=', body.academic_session_id)
+      .executeTakeFirst();
+    if (!session) throw new AppError(422, 'UNKNOWN_SESSION', 'Academic session not found');
+
+    const units = await app.db.selectFrom('trade_units').select(['id', 'sanctioned_seats']).where('institute_id', '=', instId).execute();
+    const sanctioned = new Map(units.map((u) => [Number(u.id), u.sanctioned_seats]));
+    const seen = new Set<number>();
+    for (const row of body.rows) {
+      if (seen.has(row.trade_unit_id)) throw new AppError(422, 'DUPLICATE_UNIT', 'One row for each trade unit');
+      seen.add(row.trade_unit_id);
+      const seats = sanctioned.get(row.trade_unit_id);
+      if (seats === undefined) throw new AppError(422, 'UNKNOWN_TRADE_UNIT', 'Trade unit not found in this institute');
+      if (row.seats_in_matrix > seats) {
+        throw new AppError(422, 'MATRIX_ABOVE_SANCTIONED', 'Seats in the matrix cannot be more than the sanctioned seats', { sanctioned_seats: seats });
+      }
+      if (row.seats_in_matrix > 0 && row.mapped_instructors < 1) {
+        throw new AppError(422, 'MATRIX_NO_INSTRUCTOR', 'Seats in the matrix need at least one approved instructor');
+      }
+    }
+
+    await inTransaction(app.db, async (tx) => {
+      await tx
+        .deleteFrom('trade_unit_seat_matrix')
+        .where('institute_id', '=', instId)
+        .where('academic_session_id', '=', body.academic_session_id)
+        .execute();
+      if (body.rows.length > 0) {
+        await tx
+          .insertInto('trade_unit_seat_matrix')
+          .values(
+            body.rows.map((row) => ({
+              organization_id: orgId,
+              institute_id: instId,
+              trade_unit_id: row.trade_unit_id,
+              academic_session_id: body.academic_session_id,
+              seats_in_matrix: row.seats_in_matrix,
+              mapped_instructors: row.mapped_instructors,
+              source: 'MANUAL_ENTRY' as const,
+              captured_at: sql<Date>`UTC_TIMESTAMP()`,
+              captured_by: user.id,
+            })),
+          )
+          .execute();
+      }
+      await audit(tx, request, {
+        organizationId: orgId, instituteId: instId, action: 'SEAT_MATRIX_SAVED',
+        entityType: 'trade_unit_seat_matrix', newData: body,
+      });
+    });
+    return { ok: true, saved: body.rows.length };
   });
 
   app.patch('/orgs/:orgId/institutes/:instId/trade-units/:unitId', async (request) => {

@@ -10,7 +10,7 @@
 ## Phase 1 — MVP for one ITI
 1. [x] Auth, organizations, institutes, roles and permissions, invitations, audit log (API)
    - [x] Platform admin screens: customer list and onboarding (organization, subscription, first administrator invitation)
-2. [x] Masters read API; shifts and trade units (ITSU) — [ ] seat matrix, platform screens to edit masters
+2. [x] Masters read API; shifts and trade units (ITSU); seat matrix (SIDH seats and approved instructors per trade unit and session)
    - [x] Platform masters screens (read-only): plans, trades and subjects, sessions and intakes, exam cycles
    - [x] Platform masters editing (create and change trades, subjects, sessions, exam cycles)
    - [ ] Change intakes (keeps a source-order date history) and plans

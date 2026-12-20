@@ -16,6 +16,7 @@ export type MasterSubjectBody = paths['/platform/trade-subjects']['post']['reque
 export type MasterSubjectUpdateBody = paths['/platform/trade-subjects/{subjectId}']['patch']['requestBody']['content']['application/json'];
 export type MasterSessionBody = paths['/platform/academic-sessions']['post']['requestBody']['content']['application/json'];
 export type MasterSessionUpdateBody = paths['/platform/academic-sessions/{sessionId}']['patch']['requestBody']['content']['application/json'];
+export type SeatMatrixBody = paths['/orgs/{orgId}/institutes/{instId}/seat-matrix']['put']['requestBody']['content']['application/json'];
 export type MasterCycleBody = paths['/platform/exam-cycles']['post']['requestBody']['content']['application/json'];
 export type MasterCycleUpdateBody = paths['/platform/exam-cycles/{cycleId}']['patch']['requestBody']['content']['application/json'];
 
@@ -222,6 +223,21 @@ export interface TradeUnit {
   affiliated_to: string | null;
   sanctioned_seats: number;
   status: TradeUnitStatus;
+}
+
+export interface SeatMatrixRow {
+  id: number;
+  trade_unit_id: number;
+  academic_session_id: number;
+  seats_in_matrix: number;
+  mapped_instructors: number;
+  source: 'SIDH_SYNC' | 'MANUAL_ENTRY';
+  captured_at: string;
+  trade_name: string;
+  unit_no: number;
+  sidh_shift_no: number;
+  sanctioned_seats: number;
+  shift_name: string;
 }
 
 export interface State {

@@ -42,6 +42,7 @@ export async function createTestContext(
       { path: '/staff', name: 'staff', component: Stub },
       { path: '/shifts', name: 'shifts', component: Stub },
       { path: '/trade-units', name: 'trade-units', component: Stub },
+      { path: '/seat-matrix', name: 'seat-matrix', component: Stub },
       { path: '/roles', name: 'roles', component: Stub },
       { path: '/staff/:membershipId/permissions', name: 'member-permissions', component: Stub },
       { path: '/platform/organizations', name: 'platform-organizations', component: Stub },

@@ -379,6 +379,79 @@ describe('platform masters editing', () => {
   });
 });
 
+describe('seat matrix', () => {
+  // The session year is unique, so each test takes the next free year.
+  let nextYear = 2049;
+
+  async function setup() {
+    const { orgId, token } = await onboard('TRIAL');
+    const instId = (await app.inject({ method: 'POST', url: `/orgs/${orgId}/institutes`, headers: auth(token), payload: institutePayload() })).json().instituteId as number;
+    const base = `/orgs/${orgId}/institutes/${instId}`;
+    const shiftId = (await app.inject({ method: 'POST', url: `${base}/shifts`, headers: auth(token), payload: { code: 'S1', name: 'Shift 1', start_time: '08:00', end_time: '13:00' } })).json().shiftId;
+    const unitId = (await app.inject({
+      method: 'POST', url: `${base}/trade-units`, headers: auth(token),
+      payload: { cts_trade_id: m.trade2y, shift_id: shiftId, sidh_shift_no: 1, unit_no: 1, affiliation_body: 'NCVT', sanctioned_seats: 20 },
+    })).json().tradeUnitId as number;
+    const sessionId = (await app.inject({
+      method: 'POST', url: '/platform/academic-sessions', headers: auth(platformToken),
+      payload: { session_year: nextYear++, session_code: `S${uniq().slice(-6)}`, label: 'Session' },
+    })).json().sessionId as number;
+    return { orgId, token, instId, base, unitId, sessionId };
+  }
+
+  const put = (base: string, token: string, payload: object) =>
+    app.inject({ method: 'PUT', url: `${base}/seat-matrix`, headers: auth(token), payload });
+
+  it('saves seats and approved instructors for a session', async () => {
+    const { orgId, token, instId, base, unitId, sessionId } = await setup();
+    const saved = await put(base, token, { academic_session_id: sessionId, rows: [{ trade_unit_id: unitId, seats_in_matrix: 18, mapped_instructors: 2 }] });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json().saved).toBe(1);
+
+    const list = (await app.inject({ method: 'GET', url: `${base}/seat-matrix?session_id=${sessionId}`, headers: auth(token) })).json().seatMatrix;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ trade_unit_id: unitId, seats_in_matrix: 18, mapped_instructors: 2, trade_name: 'Electrician', sanctioned_seats: 20, source: 'MANUAL_ENTRY' });
+
+    // A save replaces the earlier rows of that session instead of adding to them.
+    expect((await put(base, token, { academic_session_id: sessionId, rows: [{ trade_unit_id: unitId, seats_in_matrix: 0, mapped_instructors: 0 }] })).statusCode).toBe(200);
+    const replaced = (await app.inject({ method: 'GET', url: `${base}/seat-matrix?session_id=${sessionId}`, headers: auth(token) })).json().seatMatrix;
+    expect(replaced).toHaveLength(1);
+    expect(replaced[0].seats_in_matrix).toBe(0);
+
+    const audit = await app.db.selectFrom('audit_logs').select('action').where('institute_id', '=', instId).where('action', '=', 'SEAT_MATRIX_SAVED').execute();
+    expect(audit).toHaveLength(2);
+    expect(orgId).toBeGreaterThan(0);
+  });
+
+  it('refuses a matrix that breaks the rules', async () => {
+    const { token, base, unitId, sessionId } = await setup();
+    const above = await put(base, token, { academic_session_id: sessionId, rows: [{ trade_unit_id: unitId, seats_in_matrix: 21, mapped_instructors: 2 }] });
+    expect(above.statusCode).toBe(422);
+    expect(above.json().error.code).toBe('MATRIX_ABOVE_SANCTIONED');
+
+    const noInstructor = await put(base, token, { academic_session_id: sessionId, rows: [{ trade_unit_id: unitId, seats_in_matrix: 5, mapped_instructors: 0 }] });
+    expect(noInstructor.json().error.code).toBe('MATRIX_NO_INSTRUCTOR');
+
+    const twice = await put(base, token, {
+      academic_session_id: sessionId,
+      rows: [{ trade_unit_id: unitId, seats_in_matrix: 10, mapped_instructors: 1 }, { trade_unit_id: unitId, seats_in_matrix: 10, mapped_instructors: 1 }],
+    });
+    expect(twice.json().error.code).toBe('DUPLICATE_UNIT');
+
+    expect((await put(base, token, { academic_session_id: sessionId, rows: [{ trade_unit_id: 99999999, seats_in_matrix: 10, mapped_instructors: 1 }] })).json().error.code).toBe('UNKNOWN_TRADE_UNIT');
+    expect((await put(base, token, { academic_session_id: 99999999, rows: [] })).json().error.code).toBe('UNKNOWN_SESSION');
+    expect((await put(base, token, { academic_session_id: sessionId, rows: [{ trade_unit_id: unitId, seats_in_matrix: -1, mapped_instructors: 1 }] })).statusCode).toBe(422);
+  });
+
+  it('lets a clerk read the matrix but not change it', async () => {
+    const { orgId, token, instId, base, unitId, sessionId } = await setup();
+    const clerk = await inviteAndAccept(orgId, token, 'CLERK', instId);
+    expect((await put(base, token, { academic_session_id: sessionId, rows: [{ trade_unit_id: unitId, seats_in_matrix: 16, mapped_instructors: 1 }] })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: `${base}/seat-matrix?session_id=${sessionId}`, headers: auth(clerk) })).statusCode).toBe(200);
+    expect((await put(base, clerk, { academic_session_id: sessionId, rows: [] })).statusCode).toBe(403);
+  });
+});
+
 describe('reference seeds', () => {
   it('loads states, Bihar districts and the 2026 reservation split', async () => {
     const states = await app.db.selectFrom('states').select(({ fn }) => fn.countAll<number>().as('n')).executeTakeFirstOrThrow();
