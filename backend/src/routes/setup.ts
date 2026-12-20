@@ -8,7 +8,7 @@ import { defined, id, instParams, isoDate } from './params.js';
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM');
 
-const shiftBody = z.object({
+export const shiftBody = z.object({
   code: z.string().trim().min(1).max(20),
   name: z.string().trim().min(1).max(60),
   start_time: time,
@@ -28,8 +28,8 @@ const unitFields = {
   affiliated_to: isoDate.nullish(),
   sanctioned_seats: z.number().int().min(1).max(60),
 };
-const unitBody = z.object(unitFields);
-const unitUpdate = z
+export const unitBody = z.object(unitFields);
+export const unitUpdate = z
   .object({ ...unitFields, status: z.enum(['ACTIVE', 'SUSPENDED', 'DE_AFFILIATED']) })
   .omit({ cts_trade_id: true })
   .partial();

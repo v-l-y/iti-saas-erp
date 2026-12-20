@@ -9,7 +9,7 @@ import { AppError, forbidden, notFound } from '../errors.js';
 import { createInvitation, findRole } from './invitations.js';
 import { id, mobile, orgParams } from './params.js';
 
-const inviteBody = z
+export const inviteBody = z
   .object({
     email: z.email().max(191).nullish(),
     mobile: mobile.nullish(),

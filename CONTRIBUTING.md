@@ -42,7 +42,8 @@ The schema is the contract for every module, so changes follow this order:
 - Let database refusals surface (the error handler maps them); add API checks only for rules the
   database cannot express.
 - Add integration tests for the allowed path, the permission refusal and the cross-organization case.
-- Document it in `docs/API.md`.
+- Document it in `docs/API.md`, export its body schema and add it to `scripts/gen-openapi.ts`, then
+  run `npm run docs:openapi:check` (CI fails if `docs/openapi.json` is stale).
 
 ## Commits
 

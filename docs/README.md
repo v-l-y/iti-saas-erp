@@ -20,8 +20,10 @@
 
 ## Technical
 - [API.md](API.md) — endpoints, request/response examples, error codes
+- [openapi.json](openapi.json) — OpenAPI 3.1 spec generated from the validation schemas (import into Swagger UI, Postman, Insomnia)
 - [ER_DIAGRAM.md](ER_DIAGRAM.md) — generated entity-relationship diagrams
 - [DEPLOYMENT.md](DEPLOYMENT.md) — VPS setup, service, Nginx/HTTPS, backups, updates
 - [SECURITY.md](SECURITY.md) — controls in place and to build
+- [RUNBOOK.md](RUNBOOK.md) — what to do when something goes wrong: outages, sign-in problems, mistaken changes, restores, incidents
 - [../CONTRIBUTING.md](../CONTRIBUTING.md) — development workflow and schema-change process
 - [../backend/README.md](../backend/README.md) — running and testing the API

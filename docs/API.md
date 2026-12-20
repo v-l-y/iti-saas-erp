@@ -1,5 +1,8 @@
 # API reference (Phase 1)
 
+Machine-readable spec: [openapi.json](openapi.json) (OpenAPI 3.1, generated from the request validation
+schemas by `npm run docs:openapi`).
+
 Base URL: `https://<host>/api` in production (Nginx forwards `/api` to the API), `http://localhost:3000` locally.
 All bodies are JSON. Authenticated calls send `Authorization: Bearer <token>`.
 

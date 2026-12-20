@@ -25,14 +25,14 @@ const orgFields = {
   contact_email: z.email().max(191).nullish(),
 };
 
-const createOrg = z.object({
+export const createOrg = z.object({
   code: z.string().regex(/^[a-z0-9-]{2,40}$/, 'Lowercase letters, digits and hyphens only'),
   ...orgFields,
   plan_code: z.string().min(1).max(40),
   admin: z.object({ email: z.email().max(191).nullish(), mobile: mobile.nullish() }).refine((a) => a.email || a.mobile, 'Email or mobile required'),
 });
 
-const updateOrg = z.object(orgFields).partial();
+export const updateOrg = z.object(orgFields).partial();
 
 const PERIOD_MONTHS = { MONTHLY: 1, QUARTERLY: 3, YEARLY: 12 } as const;
 

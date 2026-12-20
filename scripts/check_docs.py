@@ -5,7 +5,8 @@
 
 Checks:
   1. Every `backticked` table, table.column or constraint name in docs exists in database/schema.sql.
-  2. Every API path in docs/API.md and backend/README.md is a registered route, and every route is documented.
+  2. Every API path in docs/API.md and backend/README.md is a registered route, and every route is documented;
+     docs/openapi.json lists exactly the registered method + path pairs.
   3. Every error code in docs/API.md is raised by the code, and every code raised is documented.
   4. The permission matrix in docs/ROLES_AND_PERMISSIONS.md matches database/seeds/001_permissions_roles.sql.
   5. Counts stated in README/CHANGELOG (tables, rule tests, backend tests) match reality.
@@ -89,6 +90,19 @@ for p in sorted(expanded):
 for p in sorted(route_paths):
     if p not in expanded:
         problems.append(f"API docs: route {p} is not documented")
+
+# ---------- 2b. OpenAPI covers exactly the registered routes ----------
+import json
+spec = json.loads((ROOT / "docs/openapi.json").read_text())
+spec_routes = set()
+for path, item in spec["paths"].items():
+    for method in ("get", "post", "patch", "put", "delete"):
+        if method in item:
+            spec_routes.add((method.upper(), re.sub(r"\{(\w+)\}", r":\1", path)))
+for r in sorted(routes - spec_routes):
+    problems.append(f"docs/openapi.json: route {r[0]} {r[1]} missing (run npm run docs:openapi)")
+for r in sorted(spec_routes - routes):
+    problems.append(f"docs/openapi.json: {r[0]} {r[1]} is not a registered route")
 
 # ---------- 3. error codes ----------
 code_src = "\n".join(f.read_text() for f in (ROOT / "backend/src").rglob("*.ts"))

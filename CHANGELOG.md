@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-20 (OpenAPI and runbook)
+
+### Added
+- `docs/openapi.json` (OpenAPI 3.1, 22 paths) generated from the Zod request schemas by
+  `npm run docs:openapi`; validated with swagger-parser; CI fails when stale; the docs checker
+  confirms it lists exactly the registered routes.
+- `docs/RUNBOOK.md`: health checks, outages, database problems, sign-in issues, invitations,
+  mistaken changes, roll back, restore, suspend/reactivate, security incidents, certificates,
+  routine checks. All 12 SQL statements run on MySQL 8.
+- Operator commands `npm run ops -- reset-password | revoke-sessions | unlock-login | set-org-status`,
+  each audited; tested end to end against a live server.
+
+
 ## 2026-12-20 (documentation verification)
 
 ### Added

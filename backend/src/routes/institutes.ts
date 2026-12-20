@@ -23,8 +23,8 @@ const fields = {
   affiliation_granted_on: isoDate.nullish(),
   affiliation_valid_until: isoDate.nullish(),
 };
-const createBody = z.object(fields);
-const updateBody = z.object({ ...fields, status: z.enum(['ACTIVE', 'INACTIVE']) }).omit({ mis_code: true }).partial();
+export const createInstitute = z.object(fields);
+export const updateInstitute = z.object({ ...fields, status: z.enum(['ACTIVE', 'INACTIVE']) }).omit({ mis_code: true }).partial();
 
 export function instituteRoutes(app: FastifyInstance) {
   app.get('/orgs/:orgId/institutes', async (request) => {
@@ -45,7 +45,7 @@ export function instituteRoutes(app: FastifyInstance) {
   app.post('/orgs/:orgId/institutes', async (request, reply) => {
     const { orgId } = orgParams.parse(request.params);
     await authorize(request, orgId, null, 'institute.manage');
-    const body = createBody.parse(request.body);
+    const body = createInstitute.parse(request.body);
 
     const instituteId = await inTransaction(app.db, async (tx) => {
       // Plan limit, checked under a lock on the subscription row so two requests cannot both pass.
@@ -85,7 +85,7 @@ export function instituteRoutes(app: FastifyInstance) {
   app.patch('/orgs/:orgId/institutes/:instId', async (request) => {
     const { orgId, instId } = instParams.parse(request.params);
     await authorize(request, orgId, instId, 'institute.manage');
-    const changes = defined(updateBody.parse(request.body));
+    const changes = defined(updateInstitute.parse(request.body));
     if (Object.keys(changes).length === 0) throw new AppError(422, 'NOTHING_TO_UPDATE', 'No fields to update');
     await inTransaction(app.db, async (tx) => {
       const before = await tx.selectFrom('institutes').selectAll().where('id', '=', instId).where('organization_id', '=', orgId).forUpdate().executeTakeFirst();

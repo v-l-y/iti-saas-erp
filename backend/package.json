@@ -14,7 +14,10 @@
     "db:types": "kysely-codegen --dialect mysql --type-mapping '{\"date\":\"string\"}' --out-file src/db/types.ts",
     "test": "vitest run",
     "create-platform-admin": "tsx src/cli/create-platform-admin.ts",
-    "db:setup": "node scripts/db-setup.mjs"
+    "db:setup": "node scripts/db-setup.mjs",
+    "docs:openapi": "tsx scripts/gen-openapi.ts",
+    "docs:openapi:check": "tsx scripts/gen-openapi.ts && node scripts/validate-openapi.mjs",
+    "ops": "tsx src/cli/ops.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
@@ -26,6 +29,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.1.0",
     "@types/node": "^26.6.12",
     "kysely-codegen": "^0.20.0",
     "tsx": "^4.23.16",

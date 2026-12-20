@@ -8,12 +8,12 @@ import { AppError } from '../errors.js';
 import { requireUser } from './context.js';
 import { hashPassword, newToken, passwordProblem, sha256, verifyPassword } from './crypto.js';
 
-const loginBody = z.object({
+export const loginBody = z.object({
   login: z.string().trim().min(3).max(191), // email or 10-digit mobile
   password: z.string().min(1).max(200),
 });
 
-const acceptBody = z.object({
+export const acceptBody = z.object({
   token: z.string().min(20).max(200),
   name: z.string().trim().min(2).max(150),
   password: z.string().min(1).max(200),

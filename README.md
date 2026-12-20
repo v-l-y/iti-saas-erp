@@ -17,6 +17,8 @@ Everything is indexed in [docs/README.md](docs/README.md). Most used:
 | [docs/modules/](docs/modules/) | Admission, fee, training & exam, compliance, SaaS workflows |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | VPS deployment, backups, updates |
 | [docs/SECURITY.md](docs/SECURITY.md) | Security and data-protection controls |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operations: outages, sign-in problems, restores, incidents |
+| [docs/openapi.json](docs/openapi.json) | OpenAPI 3.1 spec for Swagger UI / Postman |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development workflow and schema-change process |
 
 ## Repository layout

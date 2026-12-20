@@ -2,9 +2,9 @@ name: Backend
 
 on:
   push:
-    paths: ["backend/**", "database/**", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "database/**", "docs/openapi.json", ".github/workflows/backend.yml"]
   pull_request:
-    paths: ["backend/**", "database/**", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "database/**", "docs/openapi.json", ".github/workflows/backend.yml"]
   workflow_dispatch:
 
 jobs:
@@ -32,6 +32,8 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - name: OpenAPI spec is valid and up to date
+        run: npm run docs:openapi:check && git diff --exit-code ../docs/openapi.json
       - name: Integration tests
         env:
           TEST_DATABASE_URL: mysql://root:root@127.0.0.1:3306

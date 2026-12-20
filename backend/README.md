@@ -16,6 +16,10 @@ npm run dev                       # http://localhost:3000
 
 On a server with MySQL 8, set `DATABASE_SOCKET=/var/run/mysqld/mysqld.sock` (see docs/DEPLOYMENT.md).
 
+Operator commands (see docs/RUNBOOK.md): `npm run ops -- reset-password | revoke-sessions | unlock-login | set-org-status`.
+
+After an API change: `npm run docs:openapi:check` regenerates and validates `docs/openapi.json`.
+
 After a schema change: load it into a dev database, then `DATABASE_URL=... npm run db:types`.
 
 ## Tests
