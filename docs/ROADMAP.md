@@ -1,0 +1,30 @@
+# Roadmap
+
+## Phase 0 — Foundation (this commit)
+- [x] Multi-tenant SaaS schema (93 tables), checked against DGT, SIDH, NIMS, Affiliation Norms 2025, Bihar rules
+- [x] Database rule tests (`database/tests/run.sh`) and CI on MySQL 8.0 and MariaDB 10.11
+- [x] Regulatory compliance map, DB vs API rules, ER diagrams, open questions
+- [ ] Decide the application stack (backend, frontend, hosting)
+- [ ] Resolve `OPEN_QUESTIONS.md` items 1 and 3 with Bihar DET / BCECEB
+
+## Phase 1 — MVP for one ITI
+1. Auth, organizations, institutes, roles and permissions, invitations, audit log
+2. Masters: CTS trades, sessions and intakes, shifts, trade units (ITSU), seat matrix
+3. Admission and enrollment, document upload, SIDH trainee verification and PRN
+4. Fee: heads, structures (category-wise, normative cap), accounts, payments, receipts,
+   cash drawer, waivers, refunds, reversals, ledger reports
+
+## Phase 2 — Training and examination
+5. Working days, attendance (daily and monthly), makeup
+6. Formative assessment, exam cycles, exam fee, hall-ticket eligibility, SIDH upload
+7. Exam results, supplementary attempts, marksheets and NTC tracking
+
+## Phase 3 — Compliance and SaaS
+8. Instructors and NIMS mapping, DST MoUs, affiliation events, compliance records, grading
+9. SaaS billing: plans, subscriptions, GST invoices, usage limits
+10. Notifications (SMS/WhatsApp/email), organization-wide dashboards
+
+## Phase 4 — Pilot
+- Automated end-to-end cases: admission → NTC, transfer between ITIs, Year 2 fee, waiver,
+  cheque bounce, makeup eligibility, PRN cut-off
+- Pilot at one ITI for 1–2 months, then roll out to the remaining ITIs
