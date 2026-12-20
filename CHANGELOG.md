@@ -1,0 +1,19 @@
+# Changelog
+
+## 2026-12-20
+
+### Added
+- Multi-institute SaaS schema (93 tables) for MySQL 8, checked against DGT AITT 2026 guidelines,
+  SIDH trainee upload rules, NIMS orders, Affiliation Norms 2025, DGT normative fee order
+  (06.04.2022) and Bihar ITICAT/DET rules.
+- Database rule tests (49) with sample data; CI workflows for MySQL 8.0 and MariaDB 10.11.
+- Backend Phase 1A (Node.js 22, TypeScript, Fastify, Kysely): login with lockout, sessions,
+  membership-based tenancy and permissions, built-in roles, platform onboarding with subscription,
+  institutes with plan limit, staff invitations and revocation, masters, shifts, trade units, audit
+  trail. 15 integration tests.
+- Documentation: architecture, API reference, roles and permissions, deployment, security, module
+  workflows, regulatory compliance map, DB vs API rules, ER diagrams, glossary, roadmap, open
+  questions, contributing guide.
+
+### Verified
+- Schema tests 49/49 and backend tests 15/15 on MySQL 8.0.46 and MariaDB 10.11.14.

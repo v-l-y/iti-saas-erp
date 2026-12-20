@@ -4,19 +4,30 @@ Multi-institute ERP for Industrial Training Institutes, offered as SaaS to socie
 that run one or more ITIs. Built around DGT / NCVET rules, the Skill India Digital Hub (SIDH),
 NIMS and State (Bihar) admission rules.
 
-## What is here
+## Documentation
+
+Everything is indexed in [docs/README.md](docs/README.md). Most used:
+
+| Document | Contents |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System overview, multi-tenancy, request flow, where rules live |
+| [docs/API.md](docs/API.md) | Endpoints with examples and error codes |
+| [docs/REGULATORY_COMPLIANCE.md](docs/REGULATORY_COMPLIANCE.md) | Every regulatory rule, its official source, where it is enforced |
+| [docs/ROLES_AND_PERMISSIONS.md](docs/ROLES_AND_PERMISSIONS.md) | Built-in roles and permission matrix |
+| [docs/modules/](docs/modules/) | Admission, fee, training & exam, compliance, SaaS workflows |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | VPS deployment, backups, updates |
+| [docs/SECURITY.md](docs/SECURITY.md) | Security and data-protection controls |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Development workflow and schema-change process |
+
+## Repository layout
 
 | Path | Contents |
 |---|---|
-| `backend/` | API server: Node.js 22, TypeScript, Fastify, Kysely (see `backend/README.md`) |
+| `backend/` | API server: Node.js 22, TypeScript, Fastify, Kysely |
 | `database/schema.sql` | Full MySQL 8 schema: 93 tables, one balance view, verified reference data |
 | `database/seeds/` | Built-in permissions and roles |
 | `database/tests/` | Sample data and 49 rule tests the database must pass |
-| `docs/REGULATORY_COMPLIANCE.md` | Every regulatory rule, its official source, and where it is enforced |
-| `docs/DB_VS_API_RULES.md` | Rules the database enforces vs. rules the API must enforce |
-| `docs/ER_DIAGRAM.md` | Mermaid ER diagrams per module (generated) |
-| `docs/OPEN_QUESTIONS.md` | Points no public document answers yet |
-| `docs/ROADMAP.md` | Build order from MVP to pilot |
+| `docs/` | All documentation |
 | `scripts/gen_er.py` | Regenerates the ER diagrams from the schema |
 
 ## Schema at a glance

@@ -1,0 +1,119 @@
+# Architecture
+
+## Overview
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    W[Web app - Vue 3]:::c
+    M[Mobile browser]:::c
+  end
+  subgraph VPS
+    N[Nginx - HTTPS, static files]
+    A[API - Node.js 22, Fastify]
+    J[Workers - outbox, SIDH sync, reminders]
+    D[(MySQL 8)]
+    F[(Object storage - files)]
+  end
+  S[SIDH / NIMS portals]
+  G[SMS / WhatsApp / Email]
+  W --> N --> A --> D
+  M --> N
+  A --> F
+  J --> D
+  J --> G
+  J -. future API .-> S
+  classDef c fill:#eef,stroke:#88a
+```
+
+| Part | Responsibility |
+|---|---|
+| Web app | Screens for platform, organization, institute and trainee users (Phase 1B onward) |
+| API | Authentication, tenancy, permissions, business rules, transactions, audit |
+| Workers | Send queued messages (`notification_outbox`), SIDH sync, due-date and compliance reminders |
+| MySQL 8 | Single shared database for all customers, isolated by `organization_id` |
+| Object storage | Uploaded documents and photos; the database stores only `files.storage_key` |
+
+## Multi-tenancy
+
+One database, shared tables. Isolation works in three layers:
+
+1. **Schema.** Every customer table has `organization_id`; institute tables also have
+   `institute_id`. Foreign keys are composite, for example
+   `FOREIGN KEY (organization_id, institute_id) REFERENCES institutes(organization_id, id)`,
+   so a row can never reference another organization's data even if the API has a bug.
+2. **API.** Every route under `/orgs/:orgId/...` calls `authorize()`, which loads the caller's
+   ACTIVE memberships in that organization and checks the permission. Queries always filter by
+   the organization (and institute) from the URL.
+3. **Tests.** `backend/test/phase1.test.ts` and `database/tests/run.sh` include cross-organization
+   attempts that must fail.
+
+```mermaid
+erDiagram
+  organizations ||--o{ institutes : runs
+  organizations ||--o{ memberships : grants
+  users ||--o{ memberships : holds
+  roles ||--o{ memberships : "as role"
+  institutes ||--o{ memberships : "scoped to (optional)"
+  roles ||--o{ role_permissions : has
+  permissions ||--o{ role_permissions : in
+```
+
+A membership with `institute_id = NULL` covers every institute of the organization; one with an
+institute covers only that institute. Permissions are the union of the applicable memberships'
+roles, plus GRANT overrides, minus DENY overrides.
+
+## Request lifecycle
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as API
+  participant D as MySQL
+  C->>A: Request + Bearer token
+  A->>D: Look up session by SHA-256(token)
+  A->>A: Validate input (Zod)
+  A->>D: Load memberships, roles, overrides (authorize)
+  A->>D: BEGIN; change rows; write audit_logs; COMMIT
+  D-->>A: CHECK / unique / FK refusal (if any)
+  A-->>C: JSON, or error {code, message, details}
+```
+
+## Where rules live
+
+| Kind of rule | Layer | Example |
+|---|---|---|
+| Value sets and single-row conditions | Database CHECK | SIDH gender values, third shift only in DST |
+| Uniqueness and one-live-row rules | Database unique keys (incl. generated columns) | one live enrollment per student |
+| Tenant boundaries | Database composite foreign keys | fee payment of ITI 2 against an account of ITI 1 |
+| Rules needing other rows, sums or settings | API, in a transaction | plan limits, normative fee cap, attendance % |
+| Who may do what | API (`authorize`) | principal cannot create institutes |
+
+Full list: [DB_VS_API_RULES.md](DB_VS_API_RULES.md). Regulatory sources: [REGULATORY_COMPLIANCE.md](REGULATORY_COMPLIANCE.md).
+
+## Code layout (backend)
+
+```
+backend/src/
+  app.ts                 build the Fastify app, register routes
+  server.ts              start listening
+  config.ts              environment validation
+  errors.ts              AppError, database-error mapping, error handler
+  audit.ts               audit_logs writer
+  db/index.ts            Kysely + mysql2 pool, transactions
+  db/types.ts            generated from the schema (do not edit)
+  auth/crypto.ts         Argon2id, tokens, password policy
+  auth/context.ts        session lookup, loadAccess, authorize
+  auth/routes.ts         login, logout, me, accept invitation
+  routes/*.ts            one file per area (organizations, institutes, members, masters, setup)
+  cli/                   operator commands (create platform admin)
+```
+
+## Data conventions
+
+- Primary keys `BIGINT UNSIGNED`; money `DECIMAL(12,2)` handled as strings; dates `DATE` as
+  `YYYY-MM-DD`; timestamps UTC.
+- Posted financial rows are never edited or deleted: corrections are adjustments or reversals.
+- Every change writes `audit_logs` in the same transaction.
+- Numbers shown to people (receipt, payment, waiver ...) come from `document_sequences`, gap-free
+  per institute and period.

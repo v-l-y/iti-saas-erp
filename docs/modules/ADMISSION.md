@@ -1,0 +1,59 @@
+# Module: Admission and enrollment
+
+Status: schema ready and tested; API planned for Phase 1 (step 3).
+
+## Actors
+
+Clerk (enters), Principal (approves), trainee (portal, later), State systems (ITICAT allotment, SIDH).
+
+## Flow
+
+```mermaid
+flowchart TD
+  A[Applicant / allotment] --> B[Student record<br/>students]
+  B --> C[Admission DRAFT]
+  C --> D[SUBMITTED / UNDER_REVIEW]
+  D -->|returned| C
+  D -->|rejected| X[REJECTED]
+  D -->|approved: admission_date set,<br/>medical fitness for Bihar Govt ITI| E[APPROVED]
+  E --> F[Enrollment PROVISIONAL]
+  F --> G[SIDH trainee verification<br/>Aadhaar / APAAR / Non-Aadhaar at Nodal ITI]
+  G -->|PRN issued| H[Enrollment ACTIVE]
+  G -->|no PRN by prn_cutoff_date| Y[DEACTIVATED]
+  H --> I[COMPLETED / WITHDRAWN / TRANSFERRED_OUT]
+```
+
+## Steps and rules
+
+1. **Student record** (`students`) — one per person per organization, so a transfer between the
+   organization's ITIs keeps one record. SIDH value sets enforced by the database: gender
+   (Male/Female/Others), SIDH highest qualification, PwD category, mobile format and uniqueness,
+   names under 100 characters. Aadhaar only as vault reference + last 4 digits.
+2. **Eligibility (API)** — age on `academic_intakes.age_cutoff_date` (2026: 17-08-2026) above the
+   trade minimum, or the state override in `state_trade_eligibility` (Bihar: 17 for MMV and Mechanic
+   Tractor); minimum qualification; admission date within the intake window; seat available in
+   `trade_unit_seat_matrix`.
+3. **Admission** (`admissions`) — mode: MERIT, ITICAT, COUNSELLING, DIRECTORATE_ENROLLMENT (Bihar
+   private ITIs), DIRECT, MANAGEMENT. ITICAT/counselling admissions need the counselling round and
+   seat pool (DISTRICT seats need the district). Seat category and optional horizontal quota checked
+   against `state_reservation_rules`. State registration number alphanumeric and unique.
+4. **Approval** — Principal (`admission.approve`). The database requires `admission_date` and the
+   reviewer for APPROVED. Every status change goes to `admission_status_history`.
+5. **Enrollment** (`enrollments`) — created from the approved admission; one live enrollment per
+   student across the platform. Opening the fee account happens here (see [FEE.md](FEE.md)).
+6. **SIDH verification** (`trainee_verifications`) — consent required before Aadhaar e-KYC; Non-Aadhaar
+   needs the Nodal ITI MIS code and reason; VERIFIED needs the PRN. ACTIVE enrollment needs the PRN.
+7. **Cut-off** — after `prn_cutoff_date`, enrollments without PRN become DEACTIVATED.
+8. **End states** — completion, withdrawal, cancellation, transfer (new enrollment with
+   `transferred_from_enrollment_id`). Withdrawal while admissions are open releases the seat.
+
+## Tables
+
+`students`, `student_qualifications`, `student_documents`, `files`, `admissions`,
+`admission_status_history`, `enrollments`, `enrollment_status_history`, `trainee_verifications`,
+`sidh_sync_log`, `horizontal_quotas`, `state_reservation_rules`, `state_trade_eligibility`.
+
+## Planned API
+
+`/orgs/:orgId/students`, `/orgs/:orgId/institutes/:instId/admissions` (+ `/submit`, `/approve`,
+`/reject`, `/return`), `/enrollments` (+ `/verification`, `/withdraw`, `/transfer`).
