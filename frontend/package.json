@@ -1,0 +1,39 @@
+{
+  "name": "iti-saas-erp-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "npm run build && node e2e/run.mjs",
+    "gen:api": "openapi-typescript ../docs/openapi.json -o src/api/schema.d.ts",
+    "gen:api:check": "openapi-typescript ../docs/openapi.json -o src/api/schema.d.ts && git diff --exit-code src/api/schema.d.ts"
+  },
+  "dependencies": {
+    "pinia": "^4.1.1",
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.6"
+  },
+  "devDependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/test-utils": "^2.6.0",
+    "jsdom": "^31.3.0",
+    "mysql2": "^3.27.0",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.3"
+  }
+}

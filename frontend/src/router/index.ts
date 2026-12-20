@@ -1,0 +1,120 @@
+import { createRouter, createWebHistory } from 'vue-router';
+import { getToken } from '../auth/token';
+import { useAuthStore } from '../stores/auth';
+import AppLayout from '../components/AppLayout.vue';
+import AcceptInvitationView from '../views/AcceptInvitationView.vue';
+import InstituteFormView from '../views/InstituteFormView.vue';
+import InstitutesView from '../views/InstitutesView.vue';
+import LoginView from '../views/LoginView.vue';
+import OrganizationView from '../views/OrganizationView.vue';
+import ShiftsView from '../views/ShiftsView.vue';
+import StaffView from '../views/StaffView.vue';
+import TradeUnitsView from '../views/TradeUnitsView.vue';
+
+export const router = createRouter({
+  history: createWebHistory(),
+  scrollBehavior: () => ({ top: 0 }),
+  routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: LoginView,
+      meta: { public: true, title: 'Sign in' },
+    },
+    {
+      path: '/accept-invitation',
+      name: 'accept-invitation',
+      component: AcceptInvitationView,
+      meta: { public: true, title: 'Accept invitation' },
+    },
+    {
+      path: '/',
+      component: AppLayout,
+      children: [
+        { path: '', redirect: '/institutes' },
+        {
+          path: 'organization',
+          name: 'organization',
+          component: OrganizationView,
+          meta: { title: 'Organization profile' },
+        },
+        {
+          path: 'institutes',
+          name: 'institutes',
+          component: InstitutesView,
+          meta: { title: 'Institutes' },
+        },
+        {
+          path: 'institutes/new',
+          name: 'institute-new',
+          component: InstituteFormView,
+          meta: { title: 'Add institute' },
+        },
+        {
+          path: 'institutes/:id/edit',
+          name: 'institute-edit',
+          component: InstituteFormView,
+          meta: { title: 'Edit institute' },
+        },
+        {
+          path: 'staff',
+          name: 'staff',
+          component: StaffView,
+          meta: { title: 'Staff' },
+        },
+        {
+          path: 'shifts',
+          name: 'shifts',
+          component: ShiftsView,
+          meta: { title: 'Shifts' },
+        },
+        {
+          path: 'trade-units',
+          name: 'trade-units',
+          component: TradeUnitsView,
+          meta: { title: 'Trade units (ITSU)' },
+        },
+      ],
+    },
+    { path: '/:pathMatch(.*)*', redirect: '/institutes' },
+  ],
+});
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore();
+
+  if (to.meta.public) {
+    if (to.name === 'login' && getToken() && !auth.initialized) {
+      try {
+        await auth.restore();
+      } catch {
+        // The stored session is no longer valid; stay on the login page.
+      }
+    }
+    if (to.name === 'login' && auth.isAuthenticated) {
+      const redirect = typeof to.query.redirect === 'string' && to.query.redirect.startsWith('/') ? to.query.redirect : '/institutes';
+      return redirect;
+    }
+    return true;
+  }
+
+  if (!getToken()) {
+    return { name: 'login', query: { redirect: to.fullPath } };
+  }
+  if (!auth.initialized) {
+    try {
+      await auth.restore();
+    } catch {
+      return { name: 'login', query: { redirect: to.fullPath } };
+    }
+  }
+  if (!auth.isAuthenticated) {
+    return { name: 'login', query: { redirect: to.fullPath } };
+  }
+  return true;
+});
+
+router.afterEach((to) => {
+  const title = to.meta.title ? `${to.meta.title} · ITI SaaS ERP` : 'ITI SaaS ERP';
+  document.title = title;
+});
