@@ -122,6 +122,14 @@ describe('institutes, roles and tenant isolation', () => {
     expect(second.json().error.code).toBe('PLAN_LIMIT');
   });
 
+  it('refuses a district from another state', async () => {
+    const { orgId, token } = await onboard('TRIAL');
+    const other = await app.db.selectFrom('states').select('id').where('code', '=', 'UP').executeTakeFirstOrThrow();
+    const res = await app.inject({ method: 'POST', url: `/orgs/${orgId}/institutes`, headers: auth(token), payload: { ...institutePayload(), state_id: Number(other.id) } });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.details.constraint).toBe('fk_inst_district');
+  });
+
   it('keeps organizations apart', async () => {
     const a = await onboard('TRIAL');
     const b = await onboard('TRIAL');

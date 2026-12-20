@@ -52,6 +52,7 @@ settings that change per circular belong to the API, inside a transaction.
 ## The database enforces (tested)
 
 See `database/tests/run.sh` for the full list. Highlights: composite tenant foreign keys,
+district belongs to the state on the same row,
 one live enrollment per student, one live subscription per organization, SIDH value sets, PRN
 before ACTIVE, consent before Aadhaar verification, third shift only in DST, DST MoU length,
 approvals need orders, IPRN before NIMS approval, attendance only on working days, makeup needs

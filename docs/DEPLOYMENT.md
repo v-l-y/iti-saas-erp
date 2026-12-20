@@ -132,8 +132,12 @@ sudo apt install -y certbot python3-certbot-nginx && sudo certbot --nginx -d app
 Daily logical backup kept 30 days, copied off the server:
 ```bash
 # /etc/cron.d/iti-backup  (runs 02:30 IST = 21:00 UTC)
-0 21 * * * erp mysqldump --defaults-extra-file=/srv/iti/.my.cnf --single-transaction --routines --set-gtid-purged=OFF iti_erp | gzip > /srv/iti/backups/iti_erp_$(date +\%F).sql.gz && find /srv/iti/backups -name '*.sql.gz' -mtime +30 -delete
+0 21 * * * erp mysqldump --defaults-extra-file=/srv/iti/.my.cnf --single-transaction --no-tablespaces --routines --set-gtid-purged=OFF iti_erp | gzip > /srv/iti/backups/iti_erp_$(date +\%F).sql.gz && find /srv/iti/backups -name '*.sql.gz' -mtime +30 -delete
 ```
+`--no-tablespaces` is needed because the `erp` user has no PROCESS privilege (MySQL 8 otherwise
+prints an access-denied error every night). To restore: create an empty database and
+`zcat file.sql.gz | mysql <database>`.
+
 Copy `/srv/iti/backups` to off-site storage (another region or provider) daily, and test a restore
 every month into a scratch database.
 
@@ -143,7 +147,10 @@ every month into a scratch database.
 cd /srv/iti/app && sudo -u erp git pull
 cd backend && sudo -u erp npm ci && sudo -u erp npm run build && sudo systemctl restart iti-api
 ```
-Schema changes ship as migration scripts (see [../CONTRIBUTING.md](../CONTRIBUTING.md)); take a backup before applying one.
+Schema changes ship as migration scripts in `database/migrations/` (see [../CONTRIBUTING.md](../CONTRIBUTING.md)).
+Take a backup, check `SELECT name FROM schema_migrations`, run the queries in the migration's header
+comment to find rows that would break, then apply each new file in order:
+`mysql --defaults-extra-file=/srv/iti/.my.cnf iti_erp < database/migrations/NNNN_....sql`.
 
 ## 8. Monitoring
 

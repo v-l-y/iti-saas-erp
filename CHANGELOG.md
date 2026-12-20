@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-20 (documentation verification)
+
+### Added
+- `scripts/check_docs.py`: checks that every table, column and constraint named in the docs exists,
+  that API paths and error codes match the code both ways, that the permission matrix matches the
+  seed, and that stated counts are right. Runs in CI (`docs` workflow).
+
+### Fixed
+- An institute (and organization, student, DST industry) could name a district of another state.
+  The district must now belong to the row's state (composite foreign keys; migration `0001`;
+  rule test and API test added). Found by running the API.md example verbatim.
+- Backup command printed an access-denied error each night (needs `--no-tablespaces`).
+- A sequence diagram in ARCHITECTURE.md did not render (semicolons in a message).
+- API.md examples now use matching Bihar state and district ids.
+
+### Verified
+- Schema rule tests 50/50 and backend tests 17/17 on MySQL 8.0.46; all 20 Mermaid diagrams parse;
+  deployment steps (socket connection, db-setup with seeds, platform admin, production build,
+  onboarding), backup and restore, and migration 0001 run as documented.
+
+
 ## 2026-12-20 (documentation review)
 
 ### Fixed

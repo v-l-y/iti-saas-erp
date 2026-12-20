@@ -77,7 +77,7 @@ given) and activates the membership. Response `{ "userId": 9, "organizationId": 
 {
   "code": "shiksha-society",
   "legal_name": "Shiksha Seva Society", "display_name": "Shiksha Society", "org_type": "SOCIETY",
-  "pan": "ABCDE1234F", "state_id": 1, "contact_mobile": "9876543210",
+  "pan": "ABCDE1234F", "state_id": 4, "contact_mobile": "9876543210",
   "plan_code": "TRIAL",
   "admin": { "email": "admin@shiksha.in" }
 }
@@ -108,11 +108,12 @@ All organizations with plan and subscription status.
 | GET | `/orgs/:orgId/institutes/:instId` | `institute.view` |
 | PATCH | `/orgs/:orgId/institutes/:instId` | `institute.manage` |
 
-Create body:
+Create body (`state_id` and `district_id` come from `/masters/states` and `/masters/districts`; the
+district must belong to that state, otherwise `422 INVALID_REFERENCE` with constraint `fk_inst_district`):
 ```json
 {
   "official_name": "Govt ITI Patna", "mis_code": "GR10000032", "ownership": "GOVT",
-  "address_line": "Main Road", "village_city": "Patna", "district_id": 1, "state_id": 1, "pin_code": "800001",
+  "address_line": "Main Road", "village_city": "Patna", "district_id": 26, "state_id": 4, "pin_code": "800001",
   "affiliation_granted_on": "2022-08-01", "affiliation_valid_until": "2028-07-31"
 }
 ```

@@ -74,7 +74,7 @@ sequenceDiagram
   A->>D: Look up session by SHA-256(token)
   A->>A: Validate input (Zod)
   A->>D: Load memberships, roles, overrides (authorize)
-  A->>D: BEGIN; change rows; write audit_logs; COMMIT
+  A->>D: Transaction: change rows + write audit_logs, then commit
   D-->>A: CHECK / unique / FK refusal (if any)
   A-->>C: JSON, or error {code, message, details}
 ```

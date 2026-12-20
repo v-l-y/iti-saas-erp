@@ -62,7 +62,7 @@ erDiagram
   plans ||--o{ plan_features : "plan_id"
   states ||--o{ districts : "state_id"
   states ||--o{ organizations : "state_id"
-  districts ||--o{ organizations : "district_id"
+  districts ||--o{ organizations : "state_id,district_id"
   organizations ||--o{ organization_settings : "organization_id"
   organizations ||--o{ subscriptions : "organization_id"
   plans ||--o{ subscriptions : "plan_id"
@@ -259,7 +259,7 @@ erDiagram
     bigint changed_by FK
   }
   organizations ||--o{ institutes : "organization_id"
-  districts ||--o{ institutes : "district_id"
+  districts ||--o{ institutes : "state_id,district_id"
   states ||--o{ institutes : "state_id"
   organizations ||--o{ memberships : "organization_id"
   institutes ||--o{ memberships : "organization_id,institute_id"
@@ -397,7 +397,7 @@ erDiagram
   trade_units ||--o{ instructor_assignments : "institute_id,trade_unit_id"
   institutes ||--o{ dst_mous : "organization_id,institute_id"
   trade_units ||--o{ dst_mous : "institute_id,trade_unit_id"
-  districts ||--o{ dst_mous : "industry_district_id"
+  districts ||--o{ dst_mous : "industry_state_id,industry_district_id"
   states ||--o{ dst_mous : "industry_state_id"
   institutes ||--o{ institute_affiliation_events : "organization_id,institute_id"
   trade_units ||--o{ institute_affiliation_events : "institute_id,trade_unit_id"
@@ -489,7 +489,7 @@ erDiagram
   }
   institutes ||--o{ students : "organization_id,home_institute_id"
   reservation_categories ||--o{ students : "reservation_category_id"
-  districts ||--o{ students : "district_id"
+  districts ||--o{ students : "state_id,district_id"
   states ||--o{ students : "state_id"
   states ||--o{ students : "domicile_state_id"
   students ||--o{ student_qualifications : "organization_id,student_id"

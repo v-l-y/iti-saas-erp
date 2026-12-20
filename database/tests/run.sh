@@ -52,6 +52,9 @@ reject "payment of ITI 2 against a fee account of ITI 1" \
 reject "staff of org 2 in an ITI of org 1" \
   "INSERT INTO staff_members(organization_id,institute_id,employee_code,full_name,mobile,staff_type,designation,employment_type,joining_date) VALUES(2,1,'E9','X','9','OFFICE','Clerk','REGULAR','2020-01-01')"
 
+reject "institute whose district belongs to another state" \
+  "INSERT INTO states(code,name) VALUES('ZZ','Test State'); INSERT INTO institutes(organization_id,official_name,mis_code,ownership,address_line,village_city,district_id,state_id,pin_code) VALUES(1,'ITI X','PR19999999','PRIVATE','Rd','X',1,LAST_INSERT_ID(),'800001')"
+
 echo "== SaaS"
 reject "second live subscription for one organization" \
   "INSERT INTO subscriptions(organization_id,plan_id,status,price,billing_cycle,current_period_start,current_period_end) VALUES(1,1,'ACTIVE',1,'YEARLY','2026-04-01','2027-03-31')"

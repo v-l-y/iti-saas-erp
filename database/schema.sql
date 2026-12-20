@@ -91,6 +91,8 @@ CREATE TABLE districts (
   state_id         SMALLINT UNSIGNED NOT NULL,
   name             VARCHAR(100) NOT NULL,
   UNIQUE KEY uq_district (state_id, name),
+  -- lets other tables require that a district belongs to the state they name
+  UNIQUE KEY uq_district_state (state_id, id),
   CONSTRAINT fk_district_state FOREIGN KEY (state_id) REFERENCES states(id)
 );
 
@@ -117,7 +119,8 @@ CREATE TABLE organizations (
   updated_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_org_code (code),
   CONSTRAINT fk_org_state    FOREIGN KEY (state_id)    REFERENCES states(id),
-  CONSTRAINT fk_org_district FOREIGN KEY (district_id) REFERENCES districts(id),
+  CONSTRAINT fk_org_district FOREIGN KEY (state_id, district_id) REFERENCES districts(state_id, id),
+  CONSTRAINT chk_org_district_state CHECK (district_id IS NULL OR state_id IS NOT NULL),
   CONSTRAINT chk_org_pin CHECK (pin_code IS NULL OR pin_code REGEXP '^[0-9]{6}$')
 );
 
@@ -534,7 +537,7 @@ CREATE TABLE institutes (
   UNIQUE KEY uq_institute_mis (mis_code),
   UNIQUE KEY uq_institute_tenant (organization_id, id),
   CONSTRAINT fk_inst_org      FOREIGN KEY (organization_id) REFERENCES organizations(id),
-  CONSTRAINT fk_inst_district FOREIGN KEY (district_id) REFERENCES districts(id),
+  CONSTRAINT fk_inst_district FOREIGN KEY (state_id, district_id) REFERENCES districts(state_id, id),
   CONSTRAINT fk_inst_state    FOREIGN KEY (state_id) REFERENCES states(id),
   CONSTRAINT chk_inst_pin CHECK (pin_code REGEXP '^[0-9]{6}$')
 );
@@ -925,7 +928,7 @@ CREATE TABLE dst_mous (
   KEY idx_dst_unit (institute_id, trade_unit_id, status),
   CONSTRAINT fk_dst_inst     FOREIGN KEY (organization_id, institute_id) REFERENCES institutes(organization_id, id),
   CONSTRAINT fk_dst_unit     FOREIGN KEY (institute_id, trade_unit_id) REFERENCES trade_units(institute_id, id),
-  CONSTRAINT fk_dst_district FOREIGN KEY (industry_district_id) REFERENCES districts(id),
+  CONSTRAINT fk_dst_district FOREIGN KEY (industry_state_id, industry_district_id) REFERENCES districts(state_id, id),
   CONSTRAINT fk_dst_state    FOREIGN KEY (industry_state_id) REFERENCES states(id),
   CONSTRAINT fk_dst_file     FOREIGN KEY (organization_id, mou_file_id) REFERENCES files(organization_id, id),
   CONSTRAINT fk_dst_by       FOREIGN KEY (created_by) REFERENCES users(id),
@@ -1068,7 +1071,7 @@ CREATE TABLE students (
   UNIQUE KEY uq_student_email (organization_id, email),
   CONSTRAINT fk_student_inst     FOREIGN KEY (organization_id, home_institute_id) REFERENCES institutes(organization_id, id),
   CONSTRAINT fk_student_category FOREIGN KEY (reservation_category_id) REFERENCES reservation_categories(id),
-  CONSTRAINT fk_student_district FOREIGN KEY (district_id) REFERENCES districts(id),
+  CONSTRAINT fk_student_district FOREIGN KEY (state_id, district_id) REFERENCES districts(state_id, id),
   CONSTRAINT fk_student_state    FOREIGN KEY (state_id) REFERENCES states(id),
   CONSTRAINT fk_student_domicile FOREIGN KEY (domicile_state_id) REFERENCES states(id),
   CONSTRAINT fk_student_photo    FOREIGN KEY (organization_id, photo_file_id) REFERENCES files(organization_id, id),

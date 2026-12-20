@@ -14,6 +14,7 @@ npm run dev
 ```bash
 cd backend && npm run typecheck && TEST_DATABASE_URL=mysql://user:pass@127.0.0.1:3306 npm test
 cd .. && DB_CLIENT="mysql -uuser -ppass" database/tests/run.sh
+python3 scripts/check_docs.py          # docs still match code and schema
 ```
 Both must pass on MySQL 8.0.
 
@@ -28,7 +29,7 @@ The schema is the contract for every module, so changes follow this order:
 3. Add or update cases in `database/tests/run.sh` (a `reject` case for each new rule, an `accept`
    case for the valid path) and fixtures if needed.
 4. Regenerate types: load the schema into a dev database, then `cd backend && npm run db:types`.
-5. Regenerate diagrams: `python3 scripts/gen_er.py`.
+5. Regenerate diagrams: `python3 scripts/gen_er.py` (CI fails if `docs/ER_DIAGRAM.md` is stale).
 6. If the change comes from a circular or order, update `docs/REGULATORY_COMPLIANCE.md` with the
    source, and `docs/OPEN_QUESTIONS.md` if it resolves or raises a question.
 

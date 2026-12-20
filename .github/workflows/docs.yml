@@ -1,0 +1,21 @@
+name: Docs
+
+on:
+  push:
+    paths: ["docs/**", "**/*.md", "database/**", "backend/src/**", "scripts/check_docs.py", ".github/workflows/docs.yml"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: Docs match code and schema
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check docs
+        run: python3 scripts/check_docs.py
+      - name: ER diagrams are up to date
+        run: python3 scripts/gen_er.py && git diff --exit-code docs/ER_DIAGRAM.md
