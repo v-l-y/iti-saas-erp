@@ -9,9 +9,12 @@ Node.js 22 + TypeScript, Fastify 5, Kysely on MySQL 8. The database schema in
 cp .env.example .env              # set DATABASE_URL
 npm install
 npm run db:setup                  # creates the database from schema.sql + seeds (refuses a non-empty DB)
+                                  # seeds: roles, states, Bihar districts and reservation, TRIAL plan
 PLATFORM_ADMIN_PASSWORD='...' npm run create-platform-admin -- --email you@example.in
 npm run dev                       # http://localhost:3000
 ```
+
+On a server with MySQL 8, set `DATABASE_SOCKET=/var/run/mysqld/mysqld.sock` (see docs/DEPLOYMENT.md).
 
 After a schema change: load it into a dev database, then `DATABASE_URL=... npm run db:types`.
 
@@ -23,7 +26,7 @@ TEST_DATABASE_URL=mysql://user:pass@127.0.0.1:3306 npm test
 
 The tests create a fresh `iti_erp_test` database from the real schema and seeds, then drive
 the API end to end: login and lockout, onboarding, invitations, role scopes, plan limits,
-tenant isolation, revocation, SIDH/affiliation rules on trade units, audit trail.
+tenant isolation, revocation, SIDH/affiliation rules on trade units, audit trail, reference seeds.
 
 ## Design
 

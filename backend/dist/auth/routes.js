@@ -1,0 +1,197 @@
+import { sql } from 'kysely';
+import { z } from 'zod';
+import { audit } from '../audit.js';
+import { inTransaction, insertedId } from '../db/index.js';
+import { AppError } from '../errors.js';
+import { requireUser } from './context.js';
+import { hashPassword, newToken, passwordProblem, sha256, verifyPassword } from './crypto.js';
+const loginBody = z.object({
+    login: z.string().trim().min(3).max(191), // email or 10-digit mobile
+    password: z.string().min(1).max(200),
+});
+const acceptBody = z.object({
+    token: z.string().min(20).max(200),
+    name: z.string().trim().min(2).max(150),
+    password: z.string().min(1).max(200),
+});
+const invalidLogin = () => new AppError(401, 'INVALID_LOGIN', 'Wrong login or password');
+export function authRoutes(app, config) {
+    app.post('/auth/login', async (request, reply) => {
+        const body = loginBody.parse(request.body);
+        const login = body.login.toLowerCase();
+        // Lock a login identifier after too many recent failures.
+        const failures = await app.db
+            .selectFrom('login_attempts')
+            .select(({ fn }) => fn.countAll().as('n'))
+            .where('login_identifier', '=', login)
+            .where('succeeded', '=', 0)
+            .where('attempted_at', '>', sql `UTC_TIMESTAMP() - INTERVAL ${config.LOGIN_WINDOW_MINUTES} MINUTE`)
+            .executeTakeFirstOrThrow();
+        if (Number(failures.n) >= config.LOGIN_MAX_FAILURES) {
+            throw new AppError(429, 'TOO_MANY_ATTEMPTS', `Too many failed attempts. Try again in ${config.LOGIN_WINDOW_MINUTES} minutes.`);
+        }
+        const user = await app.db
+            .selectFrom('users')
+            .select(['id', 'name', 'password_hash', 'status', 'user_type'])
+            .where((eb) => eb.or([eb('email', '=', login), eb('mobile', '=', login)]))
+            .executeTakeFirst();
+        const ok = !!user && user.status === 'ACTIVE' && (await verifyPassword(user.password_hash, body.password));
+        await app.db
+            .insertInto('login_attempts')
+            .values({
+            login_identifier: login,
+            user_id: user ? user.id : null,
+            ip_address: request.ip.slice(0, 45),
+            succeeded: ok ? 1 : 0,
+            failure_reason: ok ? null : !user ? 'UNKNOWN_USER' : user.status !== 'ACTIVE' ? 'USER_NOT_ACTIVE' : 'WRONG_PASSWORD',
+        })
+            .execute();
+        if (!ok || !user)
+            throw invalidLogin();
+        const { token, hash } = newToken();
+        await app.db
+            .insertInto('auth_sessions')
+            .values({
+            user_id: user.id,
+            token_hash: hash,
+            ip_address: request.ip.slice(0, 45),
+            user_agent: request.headers['user-agent']?.slice(0, 255) ?? null,
+            expires_at: sql `UTC_TIMESTAMP() + INTERVAL ${config.SESSION_TTL_HOURS} HOUR`,
+        })
+            .execute();
+        await app.db.updateTable('users').set({ last_login_at: sql `UTC_TIMESTAMP()` }).where('id', '=', user.id).execute();
+        return reply.status(200).send({ token, expiresInHours: config.SESSION_TTL_HOURS, user: { id: Number(user.id), name: user.name, userType: user.user_type } });
+    });
+    app.post('/auth/logout', async (request, reply) => {
+        const user = requireUser(request);
+        await app.db.updateTable('auth_sessions').set({ revoked_at: sql `UTC_TIMESTAMP()` }).where('id', '=', user.sessionId).execute();
+        return reply.status(204).send();
+    });
+    /** Who am I, and where can I work: every active membership with its role and permissions. */
+    app.get('/auth/me', async (request) => {
+        const user = requireUser(request);
+        const rows = await app.db
+            .selectFrom('memberships as m')
+            .innerJoin('organizations as o', 'o.id', 'm.organization_id')
+            .innerJoin('roles as r', 'r.id', 'm.role_id')
+            .leftJoin('institutes as i', 'i.id', 'm.institute_id')
+            .select([
+            'm.id as membershipId',
+            'o.id as organizationId',
+            'o.display_name as organizationName',
+            'o.status as organizationStatus',
+            'i.id as instituteId',
+            'i.official_name as instituteName',
+            'r.code as roleCode',
+            'r.name as roleName',
+        ])
+            .where('m.user_id', '=', user.id)
+            .where('m.status', '=', 'ACTIVE')
+            .orderBy('o.display_name')
+            .execute();
+        return {
+            user: { id: user.id, name: user.name, userType: user.userType },
+            memberships: rows.map((r) => ({
+                membershipId: Number(r.membershipId),
+                organization: { id: Number(r.organizationId), name: r.organizationName, status: r.organizationStatus },
+                institute: r.instituteId ? { id: Number(r.instituteId), name: r.instituteName } : null,
+                role: { code: r.roleCode, name: r.roleName },
+            })),
+        };
+    });
+    /**
+     * Accept an invitation: creates the user (or reuses an existing one with the same email/mobile,
+     * in which case the existing password must be given), and activates the membership.
+     */
+    app.post('/auth/invitations/accept', async (request, reply) => {
+        const body = acceptBody.parse(request.body);
+        const invite = await app.db
+            .selectFrom('invitations')
+            .selectAll()
+            .where('token_hash', '=', sha256(body.token))
+            .executeTakeFirst();
+        if (!invite || invite.accepted_at)
+            throw new AppError(404, 'INVITATION_INVALID', 'This invitation is invalid or already used');
+        if (new Date(invite.expires_at).getTime() < Date.now())
+            throw new AppError(410, 'INVITATION_EXPIRED', 'This invitation has expired');
+        const existing = await app.db
+            .selectFrom('users')
+            .select(['id', 'password_hash', 'status'])
+            .where((eb) => {
+            const ors = [];
+            if (invite.email)
+                ors.push(eb('email', '=', invite.email));
+            if (invite.mobile)
+                ors.push(eb('mobile', '=', invite.mobile));
+            return eb.or(ors);
+        })
+            .executeTakeFirst();
+        if (existing?.password_hash && !(await verifyPassword(existing.password_hash, body.password))) {
+            throw new AppError(401, 'INVALID_LOGIN', 'You already have an account; enter its current password to accept');
+        }
+        if (!existing?.password_hash) {
+            const problem = passwordProblem(body.password);
+            if (problem)
+                throw new AppError(422, 'WEAK_PASSWORD', problem);
+        }
+        const passwordHash = existing?.password_hash ? null : await hashPassword(body.password);
+        const result = await inTransaction(app.db, async (tx) => {
+            let userId;
+            if (existing) {
+                userId = Number(existing.id);
+                if (passwordHash) {
+                    await tx.updateTable('users').set({ password_hash: passwordHash, password_changed_at: sql `UTC_TIMESTAMP()` }).where('id', '=', userId).execute();
+                }
+            }
+            else {
+                userId = insertedId(await tx
+                    .insertInto('users')
+                    .values({ name: body.name, email: invite.email, mobile: invite.mobile, password_hash: passwordHash, password_changed_at: sql `UTC_TIMESTAMP()` })
+                    .executeTakeFirstOrThrow());
+            }
+            // Claim the invitation atomically so it cannot be used twice.
+            const claimed = await tx
+                .updateTable('invitations')
+                .set({ accepted_at: sql `UTC_TIMESTAMP()`, accepted_user_id: userId })
+                .where('id', '=', invite.id)
+                .where('accepted_at', 'is', null)
+                .executeTakeFirst();
+            if (Number(claimed.numUpdatedRows) !== 1)
+                throw new AppError(409, 'INVITATION_INVALID', 'This invitation was already used');
+            const membership = await tx
+                .selectFrom('memberships')
+                .select(['id', 'status'])
+                .where('user_id', '=', userId)
+                .where('organization_id', '=', invite.organization_id)
+                .where('role_id', '=', invite.role_id)
+                .where(invite.institute_id === null ? sql `institute_id IS NULL` : sql `institute_id = ${invite.institute_id}`)
+                .executeTakeFirst();
+            if (membership) {
+                await tx.updateTable('memberships').set({ status: 'ACTIVE', revoked_at: null, revoked_by: null }).where('id', '=', membership.id).execute();
+            }
+            else {
+                await tx
+                    .insertInto('memberships')
+                    .values({
+                    user_id: userId,
+                    organization_id: invite.organization_id,
+                    institute_id: invite.institute_id,
+                    role_id: invite.role_id,
+                    status: 'ACTIVE',
+                    invited_by: invite.invited_by,
+                })
+                    .execute();
+            }
+            await audit(tx, request, {
+                organizationId: Number(invite.organization_id),
+                instituteId: invite.institute_id === null ? null : Number(invite.institute_id),
+                action: 'INVITATION_ACCEPTED',
+                entityType: 'invitation',
+                entityId: Number(invite.id),
+            });
+            return { userId };
+        });
+        return reply.status(200).send({ userId: result.userId, organizationId: Number(invite.organization_id) });
+    });
+}
+//# sourceMappingURL=routes.js.map

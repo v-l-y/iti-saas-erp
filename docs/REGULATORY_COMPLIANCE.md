@@ -33,7 +33,7 @@ must enforce it. Re-check this list whenever DGT, NCVET, SIDH or the State issue
 | Govt ITI admission through ITICAT (BCECEB) | Bihar DET; ITICAT-2026 prospectus | DB (ITICAT needs counselling round) | `admissions.admission_mode`, `chk_adm_counselling` |
 | Private ITI enrollment by the Directorate of Training, then SIDH, e-KYC, PRN | Bihar DET | — | `admission_mode = 'DIRECTORATE_ENROLLMENT'` |
 | 75% district seats, 25% open seats | Bihar DET; ITICAT-2026 seat tables | DB (district seat needs district) | `seat_pool`, `seat_district_id`, `chk_adm_district_pool` |
-| Reservation SC 16, ST 1, EBC 18, BC 12, RCG 3, EWS 10, UR 40; ex-servicemen 5 | ITICAT-2026 prospectus, sections 5 and 6.1 | API (data in tables) | `state_reservation_rules`, `horizontal_quotas` |
+| Seat split SC 16, ST 1, EBC 18, BC 12, RCG 3, EWS 10, UR 40 (= 100%); ex-servicemen 5% horizontal | ITICAT-2026 prospectus, sections 5 and 6.1 | API (data seeded) | `state_reservation_rules`, `reservation_categories`, `horizontal_quotas` (seed `002`) |
 | Counselling rounds: online, mop-up, spot | ITICAT-2026 prospectus | DB | `admissions.counselling_round` |
 | Admitted only after being declared medically fit | Bihar DET | API | `admissions.medical_fit_on` |
 | Govt ITI fee varies by category (SC/ST ₹20/month; others ₹70–₹50/month), ₹500 refundable caution deposit | Bihar DET | API (configured as fee structures) | `fee_structures.reservation_category_id`, `fee_heads.is_refundable` |

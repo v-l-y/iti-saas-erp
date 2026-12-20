@@ -11,7 +11,7 @@ import { memberRoutes } from './routes/members.js';
 import { organizationRoutes } from './routes/organizations.js';
 import { setupRoutes } from './routes/setup.js';
 
-export async function buildApp(config: Config, db: Database = createDatabase(config.DATABASE_URL)): Promise<FastifyInstance> {
+export async function buildApp(config: Config, db: Database = createDatabase(config.DATABASE_URL, config.DATABASE_SOCKET)): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info', redact: ['req.headers.authorization', 'body.password'] },
     trustProxy: true,

@@ -25,7 +25,7 @@ Everything is indexed in [docs/README.md](docs/README.md). Most used:
 |---|---|
 | `backend/` | API server: Node.js 22, TypeScript, Fastify, Kysely |
 | `database/schema.sql` | Full MySQL 8 schema: 93 tables, one balance view, verified reference data |
-| `database/seeds/` | Built-in permissions and roles |
+| `database/seeds/` | Roles and permissions, states and Bihar districts, Bihar 2026 reservation, a TRIAL plan |
 | `database/tests/` | Sample data and 49 rule tests the database must pass |
 | `docs/` | All documentation |
 | `scripts/gen_er.py` | Regenerates the ER diagrams from the schema |
@@ -58,7 +58,7 @@ DB_CLIENT="mysql -uroot -p<password>" database/tests/run.sh
 GitHub Actions runs the same tests on MySQL 8.0 and MariaDB 10.11 for every change under `database/`.
 
 Last verified by hand (20 Dec 2026): schema rule tests 49/49 and backend tests 15/15 on
-MySQL 8.0.46 and MariaDB 10.11.14.
+MySQL 8.0.46 and MariaDB 10.11.14 (backend tests now 16 with the reference-seed check).
 
 ## Technology
 

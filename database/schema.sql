@@ -281,11 +281,11 @@ CREATE TABLE reservation_categories (
   CONSTRAINT fk_resv_state FOREIGN KEY (state_id) REFERENCES states(id)
 );
 
--- Horizontal quotas cut across categories (Bihar: reserved-category girls, ex-servicemen, disabled, land donor ...)
+-- Horizontal quotas cut across categories (Bihar: ex-servicemen, disabled, land donor ...)
 CREATE TABLE horizontal_quotas (
   id               SMALLINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   state_id         SMALLINT UNSIGNED NULL,
-  code             VARCHAR(20) NOT NULL,                  -- RCG, SMQ, DQ, LDQ ...
+  code             VARCHAR(20) NOT NULL,                  -- SMQ, DQ, LDQ ...
   name             VARCHAR(100) NOT NULL,
   scope_state_id   SMALLINT UNSIGNED GENERATED ALWAYS AS (COALESCE(state_id, 0)) STORED,
   UNIQUE KEY uq_horizontal_quota (scope_state_id, code),
@@ -1145,7 +1145,7 @@ CREATE TABLE admissions (
   iticat_roll_number     VARCHAR(40) NULL,
   merit_rank             INT UNSIGNED NULL,
   seat_category_id       SMALLINT UNSIGNED NOT NULL,       -- seat allotted under
-  horizontal_quota_id    SMALLINT UNSIGNED NULL,           -- RCG / ex-servicemen / disabled ... if allotted under one
+  horizontal_quota_id    SMALLINT UNSIGNED NULL,           -- ex-servicemen / disabled ... if allotted under one
   seat_pool              ENUM('DISTRICT','OPEN','DIRECT','MANAGEMENT','NOT_APPLICABLE') NOT NULL DEFAULT 'NOT_APPLICABLE',
   counselling_round      ENUM('ONLINE','MOP_UP','SPOT','NOT_APPLICABLE') NOT NULL DEFAULT 'NOT_APPLICABLE',
   allotment_reference    VARCHAR(80) NULL,                 -- BCECEB allotment letter / number

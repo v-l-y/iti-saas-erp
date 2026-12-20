@@ -32,6 +32,8 @@ Protection Act, 2023 and its rules) reviewed by a qualified professional.
 ## To build (before going live)
 
 - Aadhaar vault service and key management.
+- Message worker that clears the invitation token from `notification_outbox.payload` once sent
+  (until then the plain token sits in that row; restrict database access accordingly).
 - Optional TOTP two-factor for ORG_ADMIN, PRINCIPAL and platform admins (`users.mfa_secret_enc` exists).
 - Step-up re-authentication for sensitive actions (approvals, refunds) — `auth_sessions.step_up_until` exists.
 - Rate limiting per IP at Nginx and in the API.

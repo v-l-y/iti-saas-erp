@@ -5,9 +5,10 @@ import type { DB } from './types.js';
 export type Database = Kysely<DB>;
 export type Tx = Transaction<DB>;
 
-export function createDatabase(url: string): Database {
+export function createDatabase(url: string, socketPath?: string): Database {
   const pool = createPool({
     uri: url,
+    ...(socketPath ? { socketPath } : {}),
     connectionLimit: 10,
     // All DATETIME / TIMESTAMP values are stored and read as UTC.
     timezone: 'Z',

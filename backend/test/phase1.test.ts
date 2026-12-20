@@ -217,3 +217,18 @@ describe('masters', () => {
     expect(trades.json().trades.length).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('reference seeds', () => {
+  it('loads states, Bihar districts and the 2026 reservation split', async () => {
+    const states = await app.db.selectFrom('states').select(({ fn }) => fn.countAll<number>().as('n')).executeTakeFirstOrThrow();
+    expect(Number(states.n)).toBe(36);
+    const districts = await app.db
+      .selectFrom('districts as d').innerJoin('states as s', 's.id', 'd.state_id')
+      .select(({ fn }) => fn.countAll<number>().as('n')).where('s.code', '=', 'BR').executeTakeFirstOrThrow();
+    expect(Number(districts.n)).toBe(38);
+    const split = await app.db
+      .selectFrom('state_reservation_rules').select(({ fn }) => fn.sum<string>('percentage').as('total'))
+      .where('admission_year', '=', 2026).where('reservation_category_id', 'is not', null).executeTakeFirstOrThrow();
+    expect(Number(split.total)).toBe(100);
+  });
+});

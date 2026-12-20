@@ -23,6 +23,17 @@ sudo mysql_secure_installation
 sudo mysql -e "CREATE USER 'erp'@'localhost' IDENTIFIED BY '<strong password>';
                GRANT ALL ON iti_erp.* TO 'erp'@'localhost';"
 ```
+The app connects through the local socket (`DATABASE_SOCKET`). This matters: MySQL 8's default
+`caching_sha2_password` refuses a new user's first TCP login without TLS, so `127.0.0.1` would fail
+until the user has logged in once over a socket. The socket also never leaves the machine.
+
+Credentials for backups (`/srv/iti/.my.cnf`, mode 600, owned by `erp`):
+```ini
+[client]
+user=erp
+password=<strong password>
+socket=/var/run/mysqld/mysqld.sock
+```
 In `/etc/mysql/mysql.conf.d/mysqld.cnf` keep `bind-address = 127.0.0.1` and set
 `default-time-zone = '+00:00'`, `innodb_buffer_pool_size = 1G`.
 
@@ -34,7 +45,8 @@ cd /srv/iti/app/backend
 sudo -u erp npm ci
 sudo -u erp cp .env.example .env    # then edit
 sudo -u erp npm run build
-sudo -u erp npm run db:setup        # first install only
+sudo -u erp npm run db:setup        # first install only: schema + seeds (roles, states, Bihar districts
+                                    # and reservation, a TRIAL plan); refuses a database that has tables
 sudo -u erp env PLATFORM_ADMIN_PASSWORD='<password>' npm run create-platform-admin -- --email ops@yourdomain.in
 ```
 
@@ -42,10 +54,33 @@ Production `.env`:
 ```
 NODE_ENV=production
 PORT=3000
-DATABASE_URL=mysql://erp:<password>@127.0.0.1:3306/iti_erp
+DATABASE_URL=mysql://erp:<password>@localhost/iti_erp
+DATABASE_SOCKET=/var/run/mysqld/mysqld.sock
 CORS_ORIGINS=https://app.yourdomain.in
 SESSION_TTL_HOURS=12
 ```
+
+### Reference data still entered by SQL
+
+There is no platform screen or API for these yet (planned, see ROADMAP). Until then, insert them
+with SQL as the platform operator:
+
+- `plans` — your real prices and limits (the seed adds only a 30-day TRIAL plan)
+- `cts_trades` and `trade_subjects` — the DGT trades your customers run
+- `academic_sessions` and `academic_intakes` — from the DGT calendar order for each session
+- `exam_cycles` — from each AITT circular
+- `normative_fee_yearly` — once Bihar DET confirms the yearly amounts
+
+### First organization: delivering the invitation
+
+In production the API does not return invitation tokens; they wait in `notification_outbox` for the
+message worker, which is not built yet. Until it is, give the first administrator their link by hand:
+```sql
+SELECT recipient, JSON_UNQUOTE(JSON_EXTRACT(payload, '$.token')) AS token
+FROM notification_outbox WHERE template_code = 'STAFF_INVITATION' AND status = 'PENDING';
+```
+The administrator accepts with `POST /api/auth/invitations/accept` (the frontend screen comes in
+Phase 1B). Mark the row `SENT` afterwards. Treat these tokens like passwords; they expire after 72 hours.
 
 ## 4. Service
 
@@ -97,7 +132,7 @@ sudo apt install -y certbot python3-certbot-nginx && sudo certbot --nginx -d app
 Daily logical backup kept 30 days, copied off the server:
 ```bash
 # /etc/cron.d/iti-backup  (runs 02:30 IST = 21:00 UTC)
-0 21 * * * erp mysqldump --single-transaction --routines --set-gtid-purged=OFF iti_erp | gzip > /srv/iti/backups/iti_erp_$(date +\%F).sql.gz && find /srv/iti/backups -name '*.sql.gz' -mtime +30 -delete
+0 21 * * * erp mysqldump --defaults-extra-file=/srv/iti/.my.cnf --single-transaction --routines --set-gtid-purged=OFF iti_erp | gzip > /srv/iti/backups/iti_erp_$(date +\%F).sql.gz && find /srv/iti/backups -name '*.sql.gz' -mtime +30 -delete
 ```
 Copy `/srv/iti/backups` to off-site storage (another region or provider) daily, and test a restore
 every month into a scratch database.

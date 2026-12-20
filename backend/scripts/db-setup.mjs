@@ -10,7 +10,8 @@ const dbName = url.pathname.slice(1);
 if (!/^[A-Za-z0-9_]+$/.test(dbName)) throw new Error('DATABASE_URL must name a database');
 url.pathname = '/';
 const root = join(import.meta.dirname, '..', '..', 'database');
-const conn = await createConnection({ uri: url.toString(), multipleStatements: true });
+const socketPath = process.env.DATABASE_SOCKET;
+const conn = await createConnection({ uri: url.toString(), multipleStatements: true, ...(socketPath ? { socketPath } : {}) });
 const [rows] = await conn.query('SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = ?', [dbName]);
 if (rows[0].n > 0) {
   console.error(`Database ${dbName} already has tables; not touching it.`);

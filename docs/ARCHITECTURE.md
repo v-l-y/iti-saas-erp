@@ -26,13 +26,13 @@ flowchart LR
   classDef c fill:#eef,stroke:#88a
 ```
 
-| Part | Responsibility |
-|---|---|
-| Web app | Screens for platform, organization, institute and trainee users (Phase 1B onward) |
-| API | Authentication, tenancy, permissions, business rules, transactions, audit |
-| Workers | Send queued messages (`notification_outbox`), SIDH sync, due-date and compliance reminders |
-| MySQL 8 | Single shared database for all customers, isolated by `organization_id` |
-| Object storage | Uploaded documents and photos; the database stores only `files.storage_key` |
+| Part | Status | Responsibility |
+|---|---|---|
+| API | Built (Phase 1A) | Authentication, tenancy, permissions, business rules, transactions, audit |
+| MySQL 8 | Built | Single shared database for all customers, isolated by `organization_id` |
+| Web app | Planned (Phase 1B) | Screens for platform, organization, institute and trainee users |
+| Workers | Planned | Send queued messages (`notification_outbox`), SIDH sync, due-date and compliance reminders |
+| Object storage | Planned | Uploaded documents and photos; the database stores only `files.storage_key` |
 
 ## Multi-tenancy
 
@@ -107,6 +107,8 @@ backend/src/
   auth/routes.ts         login, logout, me, accept invitation
   routes/*.ts            one file per area (organizations, institutes, members, masters, setup)
   cli/                   operator commands (create platform admin)
+backend/scripts/db-setup.mjs   create the database from schema.sql + seeds
+backend/test/                  integration tests against a real database
 ```
 
 ## Data conventions
@@ -115,5 +117,5 @@ backend/src/
   `YYYY-MM-DD`; timestamps UTC.
 - Posted financial rows are never edited or deleted: corrections are adjustments or reversals.
 - Every change writes `audit_logs` in the same transaction.
-- Numbers shown to people (receipt, payment, waiver ...) come from `document_sequences`, gap-free
-  per institute and period.
+- Numbers shown to people (receipt, payment, waiver ...) will come from `document_sequences`,
+  gap-free per institute and period (with the fee module).

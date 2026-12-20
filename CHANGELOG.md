@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-20 (documentation review)
+
+### Fixed
+- Deployment on MySQL 8 failed: a new user's first TCP login is refused by `caching_sha2_password`
+  without TLS. Added `DATABASE_SOCKET` (API, CLI, db-setup) and documented socket connection and
+  backup credentials.
+- A fresh install could not onboard an organization (no plans, no states). Added seeds: states/UTs
+  with GST codes, Bihar's 38 districts, Bihar 2026 seat split and quotas, a TRIAL plan.
+- Bihar RCG (3%) was described as a horizontal quota; it is a slab of the 100% seat split.
+- Architecture now marks web app, workers, object storage and document numbering as planned.
+- Documented how the first administrator gets the invitation link until the message worker exists,
+  and which masters are still entered by SQL.
+
+
 ## 2026-12-20
 
 ### Added

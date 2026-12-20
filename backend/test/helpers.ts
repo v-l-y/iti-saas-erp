@@ -26,27 +26,19 @@ let seq = 0;
 /** Unique suffix so tests never collide on unique keys. */
 export const uniq = () => `${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-/** Masters a fresh database needs: a state, district, plan, category, trades. */
+/** Test masters on top of the seeds: plans and two trades (seeds already provide Bihar and its districts). */
 export async function seedMasters(app: FastifyInstance) {
   const db = app.db;
-  const existing = await db.selectFrom('states').select('id').where('code', '=', 'BR').executeTakeFirst();
-  if (existing) {
-    const d = await db.selectFrom('districts').select('id').where('state_id', '=', existing.id).executeTakeFirstOrThrow();
-    const t2 = await db.selectFrom('cts_trades').select('id').where('dgt_trade_code', '=', 'ELEC').executeTakeFirstOrThrow();
-    const t6 = await db.selectFrom('cts_trades').select('id').where('dgt_trade_code', '=', 'SEW6').executeTakeFirstOrThrow();
-    return { stateId: Number(existing.id), districtId: Number(d.id), trade2y: Number(t2.id), trade6m: Number(t6.id) };
-  }
-  const s = await db.insertInto('states').values({ code: 'BR', name: 'Bihar', gst_state_code: '10' }).executeTakeFirstOrThrow();
-  const stateId = Number(s.insertId);
-  const d = await db.insertInto('districts').values({ state_id: stateId, name: 'Patna' }).executeTakeFirstOrThrow();
-  await db.insertInto('plans').values([
-    { code: 'ONE', name: 'Single ITI', billing_cycle: 'YEARLY', price: '12000.00', max_institutes: 1, trial_days: 0 },
-    { code: 'TRIAL', name: 'Trial', billing_cycle: 'MONTHLY', price: '0.00', max_institutes: 3, trial_days: 30 },
+  const state = await db.selectFrom('states').select('id').where('code', '=', 'BR').executeTakeFirstOrThrow();
+  const district = await db.selectFrom('districts').select('id').where('state_id', '=', state.id).where('name', '=', 'Patna').executeTakeFirstOrThrow();
+  await db.insertInto('plans').ignore().values({ code: 'ONE', name: 'Single ITI', billing_cycle: 'YEARLY', price: '12000.00', max_institutes: 1, trial_days: 0 }).execute();
+  await db.insertInto('cts_trades').ignore().values([
+    { dgt_trade_code: 'ELEC', name: 'Electrician', trade_type: 'ENGINEERING', duration_months: 24, min_qualification: '10TH', seats_per_unit: 20 },
+    { dgt_trade_code: 'SEW6', name: 'Sewing Technology', trade_type: 'NON_ENGINEERING', duration_months: 6, min_qualification: '8TH', seats_per_unit: 20 },
   ]).execute();
-  await db.insertInto('reservation_categories').values({ state_id: stateId, code: 'EBC', name: 'Extremely Backward Class', sidh_category: 'OBC' }).execute();
-  const t2 = await db.insertInto('cts_trades').values({ dgt_trade_code: 'ELEC', name: 'Electrician', trade_type: 'ENGINEERING', duration_months: 24, min_qualification: '10TH', seats_per_unit: 20 }).executeTakeFirstOrThrow();
-  const t6 = await db.insertInto('cts_trades').values({ dgt_trade_code: 'SEW6', name: 'Sewing Technology', trade_type: 'NON_ENGINEERING', duration_months: 6, min_qualification: '8TH', seats_per_unit: 20 }).executeTakeFirstOrThrow();
-  return { stateId, districtId: Number(d.insertId), trade2y: Number(t2.insertId), trade6m: Number(t6.insertId) };
+  const t2 = await db.selectFrom('cts_trades').select('id').where('dgt_trade_code', '=', 'ELEC').executeTakeFirstOrThrow();
+  const t6 = await db.selectFrom('cts_trades').select('id').where('dgt_trade_code', '=', 'SEW6').executeTakeFirstOrThrow();
+  return { stateId: Number(state.id), districtId: Number(district.id), trade2y: Number(t2.id), trade6m: Number(t6.id) };
 }
 
 export async function createPlatformAdmin(app: FastifyInstance, email: string, password: string) {

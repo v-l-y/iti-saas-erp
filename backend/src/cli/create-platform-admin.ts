@@ -27,7 +27,8 @@ if (problem) {
   process.exit(2);
 }
 
-const db = createDatabase(loadConfig().DATABASE_URL);
+const config = loadConfig();
+const db = createDatabase(config.DATABASE_URL, config.DATABASE_SOCKET);
 try {
   await db.insertInto('users').values({ name, email, user_type: 'PLATFORM', password_hash: await hashPassword(password) }).execute();
   console.log(`Platform administrator ${email} created.`);

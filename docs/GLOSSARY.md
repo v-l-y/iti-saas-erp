@@ -14,7 +14,7 @@
 | EBC / BC | Extremely Backward Class / Backward Class (Bihar categories; map to OBC on SIDH) |
 | EWS | Economically Weaker Section |
 | FA | Formative Assessment — continuous internal marks; ≥60% needed for the hall ticket |
-| Horizontal quota | Reservation across categories (e.g. reserved-category girls, ex-servicemen, disabled) |
+| Horizontal quota | Reservation across categories (e.g. ex-servicemen, disabled, land donor) |
 | Intake | One admission cycle of a DGT session for a training pattern (Regular, Batch I, Batch II) |
 | IPRN | Instructor Permanent Registration Number, issued on NIMS approval |
 | ITICAT | ITI Competitive Admission Test (Bihar) |
@@ -31,7 +31,7 @@
 | OJT | On-the-Job Training (150 hours per year alongside 1,200 learning hours) |
 | Organization | The SaaS customer: a society, trust or company running one or more ITIs |
 | PRN | Permanent Registration Number of a trainee, generated on SIDH verification |
-| RCG | Reserved Category Girls (Bihar horizontal quota) |
+| RCG | Reserved Category Girls — a 3% slab in Bihar's ITI seat split (the slabs total 100%); exact definition to confirm |
 | SCAA | Standing Committee for Accreditation and Affiliation (DGT) |
 | SCVT | State Council for Vocational Training |
 | Seat matrix | Seats per unit per session on SIDH, generated from approved instructor mapping |
