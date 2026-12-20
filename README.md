@@ -46,6 +46,9 @@ DB_CLIENT="mysql -uroot -p<password>" database/tests/run.sh
 
 GitHub Actions runs the same tests on MySQL 8.0 and MariaDB 10.11 for every change under `database/`.
 
+Last verified by hand (20 Dec 2026): schema rule tests 49/49 and backend tests 15/15 on
+MySQL 8.0.46 and MariaDB 10.11.14.
+
 ## Technology
 
 | Layer | Choice |
