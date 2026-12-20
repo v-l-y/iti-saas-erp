@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { sql } from 'kysely';
+import type { Config } from '../config.js';
 import type { Database } from '../db/index.js';
 import { AppError, forbidden, unauthorized } from '../errors.js';
 import { sha256 } from './crypto.js';
@@ -21,7 +22,7 @@ declare module 'fastify' {
 }
 
 /** Reads "Authorization: Bearer <token>" and attaches the signed-in user, if the session is live. */
-export function registerAuth(app: FastifyInstance) {
+export function registerAuth(app: FastifyInstance, config: Config) {
   app.decorateRequest('user', null);
   app.addHook('onRequest', async (request) => {
     const header = request.headers.authorization;
@@ -38,10 +39,15 @@ export function registerAuth(app: FastifyInstance) {
       .executeTakeFirst();
     if (!row || row.status !== 'ACTIVE') return;
     request.user = { id: Number(row.userId), name: row.name, userType: row.user_type, sessionId: Number(row.sessionId) };
+    // Touch last_seen_at at most every SESSION_TOUCH_SECONDS, so reads do not turn into writes.
     await app.db
       .updateTable('auth_sessions')
       .set({ last_seen_at: sql<Date>`UTC_TIMESTAMP()` })
       .where('id', '=', row.sessionId)
+      .where((eb) => eb.or([
+        eb('last_seen_at', 'is', null),
+        eb('last_seen_at', '<', sql<Date>`UTC_TIMESTAMP() - INTERVAL ${config.SESSION_TOUCH_SECONDS} SECOND`),
+      ]))
       .execute();
   });
 }
@@ -148,7 +154,18 @@ export async function authorize(
 ): Promise<{ user: AuthUser; access: Access }> {
   const user = requireUser(request);
   const access = await loadAccess(request.server.db, user.id, organizationId, instituteId);
-  if (!access.permissions.has(permission)) throw forbidden();
+  if (!access.permissions.has(permission)) {
+    // Keep evidence of refused actions (not of plain non-membership, which loadAccess already refused).
+    await request.server.db
+      .insertInto('audit_logs')
+      .values({
+        organization_id: organizationId, institute_id: instituteId, user_id: user.id,
+        action: 'PERMISSION_DENIED', outcome: 'DENIED', new_data: JSON.stringify({ permission, method: request.method, url: request.url.slice(0, 200) }),
+        ip_address: request.ip?.slice(0, 45) ?? null, request_id: String(request.id).slice(0, 36),
+      })
+      .execute();
+    throw forbidden();
+  }
   if (access.readOnly && !permission.endsWith('.view')) {
     throw new AppError(403, 'ORGANIZATION_READ_ONLY', 'This organization is suspended; changes are not allowed');
   }

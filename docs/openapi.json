@@ -113,6 +113,7 @@
             }
           }
         },
+        "description": "Locked for 15 minutes after 5 failures from one address or 20 from any addresses.",
         "responses": {
           "200": {
             "description": "Session created",
@@ -293,6 +294,16 @@
               }
             }
           },
+          "403": {
+            "description": "Error (ORGANIZATION_READ_ONLY, USER_NOT_ACTIVE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Error (INVITATION_INVALID)",
             "content": {
@@ -304,7 +315,7 @@
             }
           },
           "409": {
-            "description": "Error (INVITATION_INVALID)",
+            "description": "Error (INVITATION_INVALID, INVITATION_SUPERSEDED)",
             "content": {
               "application/json": {
                 "schema": {
@@ -325,6 +336,16 @@
           },
           "422": {
             "description": "Error (VALIDATION, WEAK_PASSWORD)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error (TOO_MANY_ATTEMPTS)",
             "content": {
               "application/json": {
                 "schema": {
@@ -888,7 +909,8 @@
                       }
                     ]
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -1221,7 +1243,7 @@
             }
           },
           "422": {
-            "description": "Error (VALIDATION, RULE_VIOLATION, INVALID_REFERENCE, TOO_LONG)",
+            "description": "Error (VALIDATION, RULE_VIOLATION, INVALID_REFERENCE, INVALID_VALUE, TOO_LONG)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1449,7 +1471,8 @@
                       "INACTIVE"
                     ]
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -1506,7 +1529,7 @@
             }
           },
           "422": {
-            "description": "Error (VALIDATION, RULE_VIOLATION, INVALID_REFERENCE, TOO_LONG)",
+            "description": "Error (VALIDATION, RULE_VIOLATION, INVALID_REFERENCE, INVALID_VALUE, TOO_LONG)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1766,8 +1789,8 @@
         "tags": [
           "Staff"
         ],
-        "summary": "Revoke a membership (not your own)",
-        "description": "Permission: members.manage at the membership scope",
+        "summary": "Revoke a membership (not your own, not the last ORG_ADMIN)",
+        "description": "Permission: members.manage at the membership scope. Expires pending invitations for the same person, role and scope.",
         "security": [
           {
             "bearer": []
@@ -1806,6 +1829,16 @@
           },
           "404": {
             "description": "Error (NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error (LAST_ADMIN)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2269,7 +2302,7 @@
             }
           },
           "422": {
-            "description": "Error (VALIDATION, RULE_VIOLATION, UNKNOWN_TRADE, SHIFT_NOT_ALLOWED)",
+            "description": "Error (VALIDATION, RULE_VIOLATION, UNKNOWN_TRADE, SHIFT_NOT_ALLOWED, THIRD_SHIFT_DST_ONLY)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2315,7 +2348,7 @@
         "tags": [
           "Institute setup"
         ],
-        "summary": "Edit a trade unit",
+        "summary": "Edit a trade unit (same rules as create)",
         "description": "Permission: setup.manage",
         "security": [
           {
@@ -2439,7 +2472,8 @@
                       "DE_AFFILIATED"
                     ]
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -2496,7 +2530,7 @@
             }
           },
           "422": {
-            "description": "Error (VALIDATION, RULE_VIOLATION, INVALID_REFERENCE, TOO_LONG)",
+            "description": "Error (VALIDATION, RULE_VIOLATION, SHIFT_NOT_ALLOWED, THIRD_SHIFT_DST_ONLY, UNIT_DE_AFFILIATED)",
             "content": {
               "application/json": {
                 "schema": {

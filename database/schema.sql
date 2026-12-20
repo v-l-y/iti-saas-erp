@@ -304,6 +304,10 @@ CREATE TABLE state_reservation_rules (
   horizontal_quota_id     SMALLINT UNSIGNED NULL,
   percentage              DECIMAL(5,2) NOT NULL,
   source_reference        VARCHAR(255) NOT NULL,
+  scope_category_id       SMALLINT UNSIGNED GENERATED ALWAYS AS (COALESCE(reservation_category_id, 0)) STORED,
+  scope_quota_id          SMALLINT UNSIGNED GENERATED ALWAYS AS (COALESCE(horizontal_quota_id, 0)) STORED,
+  -- one percentage per state, year and category (or quota); the 100% total is checked by the API
+  UNIQUE KEY uq_reservation_rule (state_id, admission_year, scope_category_id, scope_quota_id),
   CONSTRAINT fk_srr_state FOREIGN KEY (state_id) REFERENCES states(id),
   CONSTRAINT fk_srr_cat   FOREIGN KEY (reservation_category_id) REFERENCES reservation_categories(id),
   CONSTRAINT fk_srr_hq    FOREIGN KEY (horizontal_quota_id) REFERENCES horizontal_quotas(id),
@@ -359,6 +363,10 @@ CREATE TABLE academic_sessions (
   UNIQUE KEY uq_session_year (session_year),
   UNIQUE KEY uq_session_code (session_code)
 );
+
+-- trade_subjects is created before academic_sessions, so its session link is added here
+ALTER TABLE trade_subjects
+  ADD CONSTRAINT fk_subject_session FOREIGN KEY (effective_from_session_id) REFERENCES academic_sessions(id);
 
 -- One intake cycle per session and training pattern, dates as per DGT/State orders
 CREATE TABLE academic_intakes (
@@ -687,6 +695,7 @@ CREATE TABLE trade_units (
   CONSTRAINT chk_tu_dates CHECK (affiliated_to IS NULL OR affiliated_from IS NULL OR affiliated_to >= affiliated_from),
   CONSTRAINT chk_tu_shift CHECK (sidh_shift_no IN (1, 2, 3, 6, 7, 8)),
   CONSTRAINT chk_tu_unit  CHECK (unit_no BETWEEN 1 AND 40),
+  CONSTRAINT chk_tu_seats CHECK (sanctioned_seats BETWEEN 1 AND 60),
   -- Affiliation Norms 2025 (2.1(iii)): third shift is permitted only in DST mode.
   -- Shift 3 is checked here; whether 6-month session II shift 8 is a third shift is not stated by DGT,
   -- so the API decides that from configuration.
@@ -2202,15 +2211,7 @@ LEFT JOIN student_fee_ledger_entries l
 GROUP BY a.organization_id, a.institute_id, a.id, a.enrollment_id, a.academic_session_id,
          a.batch_id, a.account_status, a.next_due_date;
 
-
--- =====================================================================
--- REFERENCE DATA (verified from official documents)
--- =====================================================================
-INSERT INTO normative_fee_caps
-  (state_id, trade_type, base_annual_fee, escalation_pct, escalation_start_year, escalation_method,
-   effective_from, review_due_year, source_order_reference)
-VALUES
-  (NULL, 'ENGINEERING',     26000.00, 5.00, 2024, 'NOT_SPECIFIED', '2022-04-06', 2027,
-   'DGT DGE&T-19/19/2012-CD (Pt) dated 06.04.2022'),
-  (NULL, 'NON_ENGINEERING', 21200.00, 5.00, 2024, 'NOT_SPECIFIED', '2022-04-06', 2027,
-   'DGT DGE&T-19/19/2012-CD (Pt) dated 06.04.2022');
+-- Migrations already contained in this file (so a fresh install does not try to apply them)
+INSERT INTO schema_migrations (name, applied_at) VALUES
+  ('0001_district_belongs_to_state', UTC_TIMESTAMP()),
+  ('0002_review_fixes', UTC_TIMESTAMP());

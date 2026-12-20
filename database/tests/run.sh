@@ -26,6 +26,12 @@ echo "   tables: $tables"
 echo "== Loading fixtures"
 if ! out=$(run "$DB" < database/tests/fixtures.sql); then echo "$out"; echo "FIXTURES FAILED"; exit 1; fi
 
+# Seeds after fixtures: the fixtures use fixed ids (state 1, district 1); seeds upsert around them.
+echo "== Loading seeds"
+for f in database/seeds/*.sql; do
+  if ! out=$(run "$DB" < "$f"); then echo "$out"; echo "SEED $f FAILED"; exit 1; fi
+done
+
 balance=$($CLIENT -N "$DB" -e "SELECT balance FROM v_fee_account_balances WHERE student_fee_account_id = 1")
 if [ "$balance" = "12000.00" ]; then echo "   ok  fee balance = 12000.00"; PASS=$((PASS+1)); else echo "   FAIL fee balance = $balance (expected 12000.00)"; FAIL=$((FAIL+1)); fi
 
@@ -98,6 +104,15 @@ reject "merger without target ITI" "INSERT INTO institute_affiliation_events(org
 reject "instructor approved on NIMS without IPRN" "UPDATE staff_members SET nims_status='APPROVED'"
 reject "relieved staff without relieving date" "UPDATE staff_members SET status='RELIEVED'"
 
+reject "trade unit with 0 sanctioned seats" "UPDATE trade_units SET sanctioned_seats = 0 WHERE id = 1"
+reject "trade unit affiliated_to before affiliated_from" "UPDATE trade_units SET affiliated_from = '2026-08-01', affiliated_to = '2025-08-01' WHERE id = 1"
+reject "staff relieved before joining" "UPDATE staff_members SET status = 'RELIEVED', relieving_date = '2019-01-01'"
+reject "two percentages for one category, state and year" \
+  "INSERT INTO state_reservation_rules(state_id,admission_year,reservation_category_id,percentage,source_reference) SELECT state_id, admission_year, reservation_category_id, 1, 'dup' FROM state_reservation_rules WHERE reservation_category_id IS NOT NULL LIMIT 1"
+accept "deactivated enrollment (no PRN by cut-off) with end details" \
+  "UPDATE enrollments SET status = 'DEACTIVATED', ended_at = NOW(), ended_by = 1, ended_reason = 'No PRN by cut-off' WHERE id = 1"
+reject "deactivated enrollment without end details" "UPDATE enrollments SET status = 'DEACTIVATED' WHERE id = 1"
+
 echo "== Attendance, formative assessment, eligibility"
 reject "attendance on a non-working day" \
   "INSERT INTO trainee_attendance(organization_id,institute_id,enrollment_id,batch_course_year_id,attendance_date,status,marked_by) VALUES(1,1,1,1,'2026-08-10','PRESENT',1)"
@@ -113,6 +128,9 @@ reject "eligible-with-makeup without Principal's declaration" "UPDATE exam_eligi
 reject "not eligible without reasons" "UPDATE exam_eligibility SET computed_status='NOT_ELIGIBLE'"
 reject "NIMI bulk exam-fee deposit without proof" \
   "INSERT INTO exam_fee_payments(organization_id,institute_id,exam_cycle_id,fee_type,payment_channel,sidh_transaction_ref,total_amount,paid_on,paid_by) VALUES(1,1,1,'CBT','NIMI_BULK_DEPOSIT','B1',2130,'2027-06-10',1)"
+
+reject "attendance percentage above 100" "UPDATE exam_eligibility SET attendance_pct = 120"
+reject "present days above working days in eligibility" "UPDATE exam_eligibility SET present_days = 250"
 
 echo "== Examination"
 reject "fifth exam attempt" \

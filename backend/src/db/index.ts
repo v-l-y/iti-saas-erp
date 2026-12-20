@@ -22,7 +22,10 @@ export function createDatabase(url: string, socketPath?: string): Database {
   return new Kysely<DB>({ dialect: new MysqlDialect({ pool }) });
 }
 
-/** Run work inside a transaction with the strictest isolation MySQL offers for financial posting. */
+/**
+ * Run work inside a transaction (MySQL default isolation, REPEATABLE READ). Code that checks a total
+ * before writing must lock the rows it depends on with SELECT ... FOR UPDATE inside the transaction.
+ */
 export async function inTransaction<T>(db: Database, work: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction().execute(work);
 }

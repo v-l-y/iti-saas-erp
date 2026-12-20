@@ -22,21 +22,41 @@ export const acceptBody = z.object({
 const invalidLogin = () => new AppError(401, 'INVALID_LOGIN', 'Wrong login or password');
 
 export function authRoutes(app: FastifyInstance, config: Config) {
+  /**
+   * Lock a login after too many recent failures. Counting per identifier + IP stops one source from
+   * guessing; the higher per-identifier ceiling stops guessing spread over many IPs. A stranger can
+   * therefore no longer lock someone out with 5 requests from one address.
+   */
+  async function assertNotLocked(login: string, ip: string) {
+    const window = sql<Date>`UTC_TIMESTAMP() - INTERVAL ${config.LOGIN_WINDOW_MINUTES} MINUTE`;
+    const row = await app.db
+      .selectFrom('login_attempts')
+      .select(({ fn }) => [
+        fn.countAll<number>().as('total'),
+        fn.sum<number>(sql`CASE WHEN ip_address = ${ip} THEN 1 ELSE 0 END`).as('fromIp'),
+      ])
+      .where('login_identifier', '=', login)
+      .where('succeeded', '=', 0)
+      .where('attempted_at', '>', window)
+      .executeTakeFirstOrThrow();
+    if (Number(row.fromIp ?? 0) >= config.LOGIN_MAX_FAILURES || Number(row.total) >= config.LOGIN_MAX_FAILURES_PER_LOGIN) {
+      throw new AppError(429, 'TOO_MANY_ATTEMPTS', `Too many failed attempts. Try again in ${config.LOGIN_WINDOW_MINUTES} minutes.`);
+    }
+  }
+
+  async function recordAttempt(login: string, userId: number | bigint | null, ip: string, ok: boolean, reason: string | null) {
+    await app.db
+      .insertInto('login_attempts')
+      .values({ login_identifier: login, user_id: userId === null ? null : Number(userId), ip_address: ip, succeeded: ok ? 1 : 0, failure_reason: ok ? null : reason })
+      .execute();
+  }
+
   app.post('/auth/login', async (request, reply) => {
     const body = loginBody.parse(request.body);
     const login = body.login.toLowerCase();
 
-    // Lock a login identifier after too many recent failures.
-    const failures = await app.db
-      .selectFrom('login_attempts')
-      .select(({ fn }) => fn.countAll<number>().as('n'))
-      .where('login_identifier', '=', login)
-      .where('succeeded', '=', 0)
-      .where('attempted_at', '>', sql<Date>`UTC_TIMESTAMP() - INTERVAL ${config.LOGIN_WINDOW_MINUTES} MINUTE`)
-      .executeTakeFirstOrThrow();
-    if (Number(failures.n) >= config.LOGIN_MAX_FAILURES) {
-      throw new AppError(429, 'TOO_MANY_ATTEMPTS', `Too many failed attempts. Try again in ${config.LOGIN_WINDOW_MINUTES} minutes.`);
-    }
+    const ip = request.ip.slice(0, 45);
+    await assertNotLocked(login, ip);
 
     const user = await app.db
       .selectFrom('users')
@@ -45,16 +65,7 @@ export function authRoutes(app: FastifyInstance, config: Config) {
       .executeTakeFirst();
 
     const ok = !!user && user.status === 'ACTIVE' && (await verifyPassword(user.password_hash, body.password));
-    await app.db
-      .insertInto('login_attempts')
-      .values({
-        login_identifier: login,
-        user_id: user ? user.id : null,
-        ip_address: request.ip.slice(0, 45),
-        succeeded: ok ? 1 : 0,
-        failure_reason: ok ? null : !user ? 'UNKNOWN_USER' : user.status !== 'ACTIVE' ? 'USER_NOT_ACTIVE' : 'WRONG_PASSWORD',
-      })
-      .execute();
+    await recordAttempt(login, user ? user.id : null, ip, ok, !user ? 'UNKNOWN_USER' : user.status !== 'ACTIVE' ? 'USER_NOT_ACTIVE' : 'WRONG_PASSWORD');
     if (!ok || !user) throw invalidLogin();
 
     const { token, hash } = newToken();
@@ -63,7 +74,7 @@ export function authRoutes(app: FastifyInstance, config: Config) {
       .values({
         user_id: user.id,
         token_hash: hash,
-        ip_address: request.ip.slice(0, 45),
+        ip_address: ip,
         user_agent: request.headers['user-agent']?.slice(0, 255) ?? null,
         expires_at: sql<Date>`UTC_TIMESTAMP() + INTERVAL ${config.SESSION_TTL_HOURS} HOUR`,
       })
@@ -126,9 +137,14 @@ export function authRoutes(app: FastifyInstance, config: Config) {
     if (!invite || invite.accepted_at) throw new AppError(404, 'INVITATION_INVALID', 'This invitation is invalid or already used');
     if (new Date(invite.expires_at).getTime() < Date.now()) throw new AppError(410, 'INVITATION_EXPIRED', 'This invitation has expired');
 
+    const org = await app.db.selectFrom('organizations').select('status').where('id', '=', invite.organization_id).executeTakeFirstOrThrow();
+    if (org.status === 'SUSPENDED' || org.status === 'CANCELLED') {
+      throw new AppError(403, 'ORGANIZATION_READ_ONLY', 'This organization is suspended; invitations cannot be accepted');
+    }
+
     const existing = await app.db
       .selectFrom('users')
-      .select(['id', 'password_hash', 'status'])
+      .select(['id', 'password_hash', 'status', 'user_type'])
       .where((eb) => {
         const ors = [];
         if (invite.email) ors.push(eb('email', '=', invite.email));
@@ -137,8 +153,18 @@ export function authRoutes(app: FastifyInstance, config: Config) {
       })
       .executeTakeFirst();
 
-    if (existing?.password_hash && !(await verifyPassword(existing.password_hash, body.password))) {
-      throw new AppError(401, 'INVALID_LOGIN', 'You already have an account; enter its current password to accept');
+    if (existing && (existing.status !== 'ACTIVE' || existing.user_type !== 'STAFF')) {
+      throw new AppError(403, 'USER_NOT_ACTIVE', 'This account cannot accept staff invitations');
+    }
+    if (existing?.password_hash) {
+      // Same throttling as /auth/login, so the invitation cannot be used to guess the account's password.
+      const loginId = (invite.email ?? invite.mobile)!;
+      const ip = request.ip.slice(0, 45);
+      await assertNotLocked(loginId, ip);
+      if (!(await verifyPassword(existing.password_hash, body.password))) {
+        await recordAttempt(loginId, existing.id, ip, false, 'INVITE_WRONG_PASSWORD');
+        throw new AppError(401, 'INVALID_LOGIN', 'You already have an account; enter its current password to accept');
+      }
     }
     if (!existing?.password_hash) {
       const problem = passwordProblem(body.password);
@@ -172,14 +198,25 @@ export function authRoutes(app: FastifyInstance, config: Config) {
 
       const membership = await tx
         .selectFrom('memberships')
-        .select(['id', 'status'])
+        .select(['id', 'status', 'revoked_at'])
         .where('user_id', '=', userId)
         .where('organization_id', '=', invite.organization_id)
         .where('role_id', '=', invite.role_id)
         .where(invite.institute_id === null ? sql<boolean>`institute_id IS NULL` : sql<boolean>`institute_id = ${invite.institute_id}`)
         .executeTakeFirst();
+      if (membership?.status === 'REVOKED' && membership.revoked_at && new Date(membership.revoked_at) >= new Date(invite.created_at)) {
+        // An invitation issued before the revocation must not undo it.
+        throw new AppError(409, 'INVITATION_SUPERSEDED', 'This access was revoked after the invitation was sent; ask for a new invitation');
+      }
       if (membership) {
         await tx.updateTable('memberships').set({ status: 'ACTIVE', revoked_at: null, revoked_by: null }).where('id', '=', membership.id).execute();
+        if (membership.status === 'REVOKED') {
+          await audit(tx, request, {
+            organizationId: Number(invite.organization_id),
+            instituteId: invite.institute_id === null ? null : Number(invite.institute_id),
+            action: 'MEMBERSHIP_REACTIVATED', entityType: 'membership', entityId: Number(membership.id),
+          });
+        }
       } else {
         await tx
           .insertInto('memberships')

@@ -11,11 +11,13 @@ Protection Act, 2023 and its rules) reviewed by a qualified professional.
 |---|---|
 | Passwords | Argon2id (19 MiB, t=2); minimum 10 characters with a letter and a digit |
 | Sessions | 32-byte random bearer token; only SHA-256 stored; 12-hour expiry; revoked on logout |
-| Brute force | 5 failed logins per identifier in 15 minutes → locked for the window; every attempt logged |
+| Brute force | Locked for 15 minutes after 5 failures from one address or 20 from any addresses for one login; applies to sign-in and to invitation acceptance; every attempt logged (prune with the runbook) |
 | Tenant isolation | Composite foreign keys in the schema + `authorize()` on every organization route + tests |
 | Least privilege | Role-based permissions; institute roles limited to their institute; DENY overrides |
-| Invitations | Single-use, hashed token, 72-hour expiry, claimed atomically |
-| Audit | Every change in `audit_logs` (who, what, before/after, IP, user agent, request id) in the same transaction |
+| Invitations | Single-use, hashed token, 72-hour expiry, claimed atomically; refused for suspended organizations and disabled accounts; cannot undo a later revocation (pending invitations expire on revoke) |
+| Administrators | The last active ORG_ADMIN of an organization cannot be revoked |
+| Client IP | `X-Forwarded-For` trusted only from `TRUST_PROXY` (default loopback = Nginx on the same server), so IPs in audit and lock records cannot be forged |
+| Audit | Every change in `audit_logs` (who, what, before/after, IP, user agent, request id) in the same transaction; refused permissions logged as `PERMISSION_DENIED` |
 | Input | Every body and parameter validated with Zod; SQL built with Kysely (parameterised) |
 | Logs | Authorization header and passwords redacted |
 | Money | DECIMAL only; posted rows immutable; idempotency keys on payments |
@@ -36,7 +38,8 @@ Protection Act, 2023 and its rules) reviewed by a qualified professional.
   (until then the plain token sits in that row; restrict database access accordingly).
 - Optional TOTP two-factor for ORG_ADMIN, PRINCIPAL and platform admins (`users.mfa_secret_enc` exists).
 - Step-up re-authentication for sensitive actions (approvals, refunds) — `auth_sessions.step_up_until` exists.
-- Rate limiting per IP at Nginx and in the API.
+- General request rate limiting at Nginx and in the API (only sign-in attempts are limited today).
+- Integrity of `audit_logs.institute_id` (no foreign key yet; only the API writes it).
 - Signed, short-lived URLs for files; virus scanning of uploads.
 - Data export and deletion workflows for data-principal requests; retention rules per record type.
 - Encrypted off-site backups and a tested restore procedure ([DEPLOYMENT.md](DEPLOYMENT.md)).

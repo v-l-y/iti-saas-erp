@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify';
+import type { Config } from '../config.js';
+import type { Database } from '../db/index.js';
 import { z } from 'zod';
 import { audit } from '../audit.js';
 import { authorize } from '../auth/context.js';
@@ -32,11 +34,39 @@ export const unitBody = z.object(unitFields);
 export const unitUpdate = z
   .object({ ...unitFields, status: z.enum(['ACTIVE', 'SUSPENDED', 'DE_AFFILIATED']) })
   .omit({ cts_trade_id: true })
-  .partial();
+  .partial()
+  .strict();
 
 const unitParams = z.object({ orgId: id, instId: id, unitId: id });
 
-export function setupRoutes(app: FastifyInstance) {
+type UnitState = {
+  cts_trade_id: number;
+  sidh_shift_no: number;
+  training_mode: 'REGULAR' | 'DST';
+  status: 'ACTIVE' | 'SUSPENDED' | 'DE_AFFILIATED';
+};
+
+/**
+ * Rules shared by create and edit, checked on the unit as it will be after the change:
+ * the trade must be active; SIDH shifts 6/7/8 only for 6-month trades; a third shift only in DST
+ * (shift codes from THIRD_SHIFT_SIDH_CODES); a de-affiliated unit cannot be revived.
+ */
+async function validateTradeUnit(db: Database, config: Config, next: UnitState, before?: UnitState) {
+  const trade = await db.selectFrom('cts_trades').select(['id', 'duration_months', 'status']).where('id', '=', next.cts_trade_id).executeTakeFirst();
+  if (!trade || (trade.status !== 'ACTIVE' && !before)) throw new AppError(422, 'UNKNOWN_TRADE', 'Trade not found or inactive');
+  if ([6, 7, 8].includes(next.sidh_shift_no) && trade.duration_months !== 6) {
+    throw new AppError(422, 'SHIFT_NOT_ALLOWED', 'SIDH shifts 6, 7, 8 are only for 6-month trades (session II)');
+  }
+  const thirdShifts = config.THIRD_SHIFT_SIDH_CODES.split(',').map((s) => Number(s.trim())).filter(Boolean);
+  if (thirdShifts.includes(next.sidh_shift_no) && next.training_mode !== 'DST') {
+    throw new AppError(422, 'THIRD_SHIFT_DST_ONLY', 'A third-shift unit is allowed only in DST mode');
+  }
+  if (before?.status === 'DE_AFFILIATED' && next.status !== 'DE_AFFILIATED') {
+    throw new AppError(422, 'UNIT_DE_AFFILIATED', 'A de-affiliated unit cannot be reactivated; record a new affiliation instead');
+  }
+}
+
+export function setupRoutes(app: FastifyInstance, config: Config) {
   app.get('/orgs/:orgId/institutes/:instId/shifts', async (request) => {
     const { orgId, instId } = instParams.parse(request.params);
     await authorize(request, orgId, instId, 'setup.view');
@@ -85,12 +115,7 @@ export function setupRoutes(app: FastifyInstance) {
     const { orgId, instId } = instParams.parse(request.params);
     await authorize(request, orgId, instId, 'setup.manage');
     const body = unitBody.parse(request.body);
-    const trade = await app.db.selectFrom('cts_trades').select(['id', 'duration_months']).where('id', '=', body.cts_trade_id).where('status', '=', 'ACTIVE').executeTakeFirst();
-    if (!trade) throw new AppError(422, 'UNKNOWN_TRADE', 'Trade not found or inactive');
-    const sessionII = [6, 7, 8].includes(body.sidh_shift_no);
-    if (sessionII && trade.duration_months !== 6) {
-      throw new AppError(422, 'SHIFT_NOT_ALLOWED', 'SIDH shifts 6, 7, 8 are only for 6-month trades (session II)');
-    }
+    await validateTradeUnit(app.db, config, { cts_trade_id: body.cts_trade_id, sidh_shift_no: body.sidh_shift_no, training_mode: body.training_mode, status: 'ACTIVE' });
     const unitId = await inTransaction(app.db, async (tx) => {
       const newId = insertedId(await tx.insertInto('trade_units').values({ ...body, organization_id: orgId, institute_id: instId }).executeTakeFirstOrThrow());
       await audit(tx, request, { organizationId: orgId, instituteId: instId, action: 'TRADE_UNIT_CREATED', entityType: 'trade_unit', entityId: newId, newData: body });
@@ -107,6 +132,8 @@ export function setupRoutes(app: FastifyInstance) {
     await inTransaction(app.db, async (tx) => {
       const before = await tx.selectFrom('trade_units').selectAll().where('id', '=', unitId).where('institute_id', '=', instId).forUpdate().executeTakeFirst();
       if (!before) throw notFound('Trade unit');
+      const current: UnitState = { cts_trade_id: Number(before.cts_trade_id), sidh_shift_no: before.sidh_shift_no, training_mode: before.training_mode, status: before.status };
+      await validateTradeUnit(tx, config, { ...current, ...changes } as UnitState, current);
       await tx.updateTable('trade_units').set(changes).where('id', '=', unitId).where('institute_id', '=', instId).execute();
       await audit(tx, request, { organizationId: orgId, instituteId: instId, action: 'TRADE_UNIT_UPDATED', entityType: 'trade_unit', entityId: unitId, oldData: before, newData: changes });
     });

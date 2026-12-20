@@ -10,7 +10,8 @@ settings that change per circular belong to the API, inside a transaction.
 - Every query is filtered by the caller's organization and institute memberships (`memberships`,
   `membership_permission_overrides`). A user id alone never grants access.
 - Plan limits: institutes, active students, users (`subscriptions` snapshot) and module switches (`plan_features`).
-- Suspended or cancelled organizations become read-only.
+- Suspended or cancelled organizations become read-only, and refuse invitation acceptance.
+- The last active ORG_ADMIN cannot be revoked; revoking expires that person's pending invitations.
 
 ### Admission and enrollment
 - Enrollment batch must equal the admission batch.

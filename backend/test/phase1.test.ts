@@ -65,6 +65,9 @@ describe('health and auth', () => {
     }
     const locked = await app.inject({ method: 'POST', url: '/auth/login', payload: { login: email, password: PASSWORD } });
     expect(locked.statusCode).toBe(429);
+    // Another address is not locked out by someone else's failures
+    const elsewhere = await app.inject({ method: 'POST', url: '/auth/login', remoteAddress: '203.0.113.9', payload: { login: email, password: PASSWORD } });
+    expect(elsewhere.statusCode).toBe(200);
   });
 
   it('ends the session on logout', async () => {
@@ -187,7 +190,7 @@ describe('institute setup: shifts and trade units', () => {
 
     const thirdRegular = await app.inject({ method: 'POST', url: `${base}/trade-units`, headers: auth(principal), payload: { ...unit, sidh_shift_no: 3, unit_no: 2 } });
     expect(thirdRegular.statusCode).toBe(422);
-    expect(thirdRegular.json().error.details.constraint).toBe('chk_tu_third_shift_dst');
+    expect(thirdRegular.json().error.code).toBe('THIRD_SHIFT_DST_ONLY');
 
     const thirdDst = await app.inject({ method: 'POST', url: `${base}/trade-units`, headers: auth(principal), payload: { ...unit, sidh_shift_no: 3, unit_no: 2, training_mode: 'DST' } });
     expect(thirdDst.statusCode, thirdDst.body).toBe(201);
@@ -238,5 +241,113 @@ describe('reference seeds', () => {
       .selectFrom('state_reservation_rules').select(({ fn }) => fn.sum<string>('percentage').as('total'))
       .where('admission_year', '=', 2026).where('reservation_category_id', 'is not', null).executeTakeFirstOrThrow();
     expect(Number(split.total)).toBe(100);
+  });
+});
+
+describe('review fixes', () => {
+  async function setupOrg() {
+    const { orgId, token } = await onboard('TRIAL');
+    const instId = (await app.inject({ method: 'POST', url: `/orgs/${orgId}/institutes`, headers: auth(token), payload: institutePayload() })).json().instituteId;
+    return { orgId, token, instId };
+  }
+  const membershipOf = async (orgId: number, token: string, role: string) =>
+    (await app.inject({ method: 'GET', url: `/orgs/${orgId}/members`, headers: auth(token) })).json().members.find((x: { role_code: string; status: string }) => x.role_code === role && x.status === 'ACTIVE');
+
+  it('does not let an invitation undo a later revocation', async () => {
+    const { orgId, token, instId } = await setupOrg();
+    const email = `rv-${uniq()}@example.in`;
+    const first = await app.inject({ method: 'POST', url: `/orgs/${orgId}/invitations`, headers: auth(token), payload: { email, role_code: 'CLERK', institute_id: instId } });
+    await app.inject({ method: 'POST', url: '/auth/invitations/accept', payload: { token: first.json().token, name: 'Clerk', password: PASSWORD } });
+    const second = await app.inject({ method: 'POST', url: `/orgs/${orgId}/invitations`, headers: auth(token), payload: { email, role_code: 'CLERK', institute_id: instId } });
+    const m = await membershipOf(orgId, token, 'CLERK');
+    expect((await app.inject({ method: 'POST', url: `/orgs/${orgId}/members/${m.id}/revoke`, headers: auth(token) })).statusCode).toBe(200);
+    const reuse = await app.inject({ method: 'POST', url: '/auth/invitations/accept', payload: { token: second.json().token, name: 'Clerk', password: PASSWORD } });
+    expect(reuse.statusCode).toBe(410);
+    // An invitation issued after the revocation does restore access, and is audited as a reactivation
+    const third = await app.inject({ method: 'POST', url: `/orgs/${orgId}/invitations`, headers: auth(token), payload: { email, role_code: 'CLERK', institute_id: instId } });
+    expect((await app.inject({ method: 'POST', url: '/auth/invitations/accept', payload: { token: third.json().token, name: 'Clerk', password: PASSWORD } })).statusCode).toBe(200);
+    const audit = await app.db.selectFrom('audit_logs').select('action').where('organization_id', '=', orgId).where('action', '=', 'MEMBERSHIP_REACTIVATED').execute();
+    expect(audit).toHaveLength(1);
+  });
+
+  it('throttles password guessing through invitation acceptance', async () => {
+    const { orgId, token, instId } = await setupOrg();
+    const email = `gs-${uniq()}@example.in`;
+    const a = await app.inject({ method: 'POST', url: `/orgs/${orgId}/invitations`, headers: auth(token), payload: { email, role_code: 'CLERK', institute_id: instId } });
+    await app.inject({ method: 'POST', url: '/auth/invitations/accept', payload: { token: a.json().token, name: 'Clerk', password: PASSWORD } });
+    const b = await app.inject({ method: 'POST', url: `/orgs/${orgId}/invitations`, headers: auth(token), payload: { email, role_code: 'INSTRUCTOR', institute_id: instId } });
+    for (let i = 0; i < 5; i++) {
+      const r = await app.inject({ method: 'POST', url: '/auth/invitations/accept', payload: { token: b.json().token, name: 'Xy', password: `wrong-guess-${i}x` } });
+      expect(r.statusCode).toBe(401);
+    }
+    const blocked = await app.inject({ method: 'POST', url: '/auth/invitations/accept', payload: { token: b.json().token, name: 'Xy', password: PASSWORD } });
+    expect(blocked.statusCode).toBe(429);
+  });
+
+  it('refuses invitations into a suspended organization', async () => {
+    const { orgId, token, instId } = await setupOrg();
+    const inv = await app.inject({ method: 'POST', url: `/orgs/${orgId}/invitations`, headers: auth(token), payload: { email: `sp-${uniq()}@example.in`, role_code: 'CLERK', institute_id: instId } });
+    await app.db.updateTable('organizations').set({ status: 'SUSPENDED' }).where('id', '=', orgId).execute();
+    const res = await app.inject({ method: 'POST', url: '/auth/invitations/accept', payload: { token: inv.json().token, name: 'Cc', password: PASSWORD } });
+    expect(res.json().error.code).toBe('ORGANIZATION_READ_ONLY');
+    // and blocks writes for existing members, while reads still work
+    expect((await app.inject({ method: 'GET', url: `/orgs/${orgId}`, headers: auth(token) })).statusCode).toBe(200);
+    const write = await app.inject({ method: 'PATCH', url: `/orgs/${orgId}`, headers: auth(token), payload: { display_name: 'New Name' } });
+    expect(write.json().error.code).toBe('ORGANIZATION_READ_ONLY');
+  });
+
+  it('keeps at least one organization administrator', async () => {
+    const { orgId, token } = await setupOrg();
+    const viewer = await inviteAndAccept(orgId, token, 'ORG_VIEWER', null);
+    const vm = await membershipOf(orgId, token, 'ORG_VIEWER');
+    const perm = await app.db.selectFrom('permissions').select('id').where('code', '=', 'members.manage').executeTakeFirstOrThrow();
+    const adminUser = await app.db.selectFrom('memberships').select('user_id').where('id', '=', (await membershipOf(orgId, token, 'ORG_ADMIN')).id).executeTakeFirstOrThrow();
+    await app.db.insertInto('membership_permission_overrides').values({ membership_id: vm.id, permission_id: perm.id, effect: 'GRANT', granted_by: adminUser.user_id }).execute();
+    const admin = await membershipOf(orgId, token, 'ORG_ADMIN');
+    const res = await app.inject({ method: 'POST', url: `/orgs/${orgId}/members/${admin.id}/revoke`, headers: auth(viewer) });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('LAST_ADMIN');
+  });
+
+  it('applies trade-unit rules on edit too', async () => {
+    const { orgId, token, instId } = await setupOrg();
+    const base = `/orgs/${orgId}/institutes/${instId}`;
+    const shiftId = (await app.inject({ method: 'POST', url: `${base}/shifts`, headers: auth(token), payload: { code: 'S1', name: 'S1', start_time: '08:00', end_time: '13:00' } })).json().shiftId;
+    const unitId = (await app.inject({ method: 'POST', url: `${base}/trade-units`, headers: auth(token), payload: { cts_trade_id: m.trade2y, shift_id: shiftId, sidh_shift_no: 1, unit_no: 1, affiliation_body: 'NCVT', sanctioned_seats: 20 } })).json().tradeUnitId;
+    const to7 = await app.inject({ method: 'PATCH', url: `${base}/trade-units/${unitId}`, headers: auth(token), payload: { sidh_shift_no: 7 } });
+    expect(to7.json().error.code).toBe('SHIFT_NOT_ALLOWED');
+    const to3 = await app.inject({ method: 'PATCH', url: `${base}/trade-units/${unitId}`, headers: auth(token), payload: { sidh_shift_no: 3 } });
+    expect(to3.json().error.code).toBe('THIRD_SHIFT_DST_ONLY');
+    expect((await app.inject({ method: 'PATCH', url: `${base}/trade-units/${unitId}`, headers: auth(token), payload: { status: 'DE_AFFILIATED' } })).statusCode).toBe(200);
+    const revive = await app.inject({ method: 'PATCH', url: `${base}/trade-units/${unitId}`, headers: auth(token), payload: { status: 'ACTIVE' } });
+    expect(revive.json().error.code).toBe('UNIT_DE_AFFILIATED');
+    // shift 8 (6-month session II third shift) needs DST
+    const s8 = await app.inject({ method: 'POST', url: `${base}/trade-units`, headers: auth(token), payload: { cts_trade_id: m.trade6m, shift_id: shiftId, sidh_shift_no: 8, unit_no: 1, affiliation_body: 'NCVT', sanctioned_seats: 20 } });
+    expect(s8.json().error.code).toBe('THIRD_SHIFT_DST_ONLY');
+  });
+
+  it('rejects bad input instead of failing with 500', async () => {
+    const { orgId, token, instId } = await setupOrg();
+    const mis = await app.inject({ method: 'PATCH', url: `/orgs/${orgId}/institutes/${instId}`, headers: auth(token), payload: { mis_code: 'GR99999999' } });
+    expect(mis.statusCode).toBe(422);
+    const badDate = await app.inject({ method: 'PATCH', url: `/orgs/${orgId}/institutes/${instId}`, headers: auth(token), payload: { affiliation_valid_until: '2026-02-30' } });
+    expect(badDate.statusCode).toBe(422);
+    const badQuery = await app.inject({ method: 'GET', url: `/orgs/${orgId}/members?institute_id=abc`, headers: auth(token) });
+    expect(badQuery.statusCode).toBe(422);
+  });
+
+  it('lets a DENY override beat a role grant, audits the refusal, and blocks viewer writes', async () => {
+    const { orgId, token, instId } = await setupOrg();
+    const principal = await inviteAndAccept(orgId, token, 'PRINCIPAL', instId);
+    const pm = await membershipOf(orgId, token, 'PRINCIPAL');
+    const perm = await app.db.selectFrom('permissions').select('id').where('code', '=', 'setup.manage').executeTakeFirstOrThrow();
+    const adminUser = await app.db.selectFrom('memberships').select('user_id').where('id', '=', (await membershipOf(orgId, token, 'ORG_ADMIN')).id).executeTakeFirstOrThrow();
+    await app.db.insertInto('membership_permission_overrides').values({ membership_id: pm.id, permission_id: perm.id, effect: 'DENY', granted_by: adminUser.user_id }).execute();
+    const res = await app.inject({ method: 'POST', url: `/orgs/${orgId}/institutes/${instId}/shifts`, headers: auth(principal), payload: { code: 'S9', name: 'S9', start_time: '08:00', end_time: '13:00' } });
+    expect(res.statusCode).toBe(403);
+    const denied = await app.db.selectFrom('audit_logs').select(['action', 'outcome']).where('organization_id', '=', orgId).where('action', '=', 'PERMISSION_DENIED').execute();
+    expect(denied.length).toBeGreaterThanOrEqual(1);
+    const viewer = await inviteAndAccept(orgId, token, 'ORG_VIEWER', null);
+    expect((await app.inject({ method: 'PATCH', url: `/orgs/${orgId}`, headers: auth(viewer), payload: { display_name: 'Viewer Edit' } })).statusCode).toBe(403);
   });
 });

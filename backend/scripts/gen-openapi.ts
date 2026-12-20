@@ -29,7 +29,7 @@ const ok = (description: string, schema: Json = { type: 'object' }, status = '20
   [status]: { description, content: { 'application/json': { schema } } },
 });
 const authErrors = { '401': err(['UNAUTHORIZED']), '403': err(['FORBIDDEN', 'ORGANIZATION_READ_ONLY']) };
-const writeErrors = { ...authErrors, '409': err(['DUPLICATE']), '422': err(['VALIDATION', 'RULE_VIOLATION', 'INVALID_REFERENCE', 'TOO_LONG']) };
+const writeErrors = { ...authErrors, '409': err(['DUPLICATE']), '422': err(['VALIDATION', 'RULE_VIOLATION', 'INVALID_REFERENCE', 'INVALID_VALUE', 'TOO_LONG']) };
 const idParam = (name: string) => ({ name, in: 'path', required: true, schema: { type: 'integer', minimum: 1 } });
 const intQuery = (name: string, description: string) => ({ name, in: 'query', required: false, description, schema: { type: 'integer', minimum: 1 } });
 const org = idParam('orgId');
@@ -46,6 +46,7 @@ const paths: Json = {
     post: {
       tags: ['Auth'], summary: 'Sign in with email or 10-digit mobile', security: [],
       requestBody: body(loginBody, { login: 'admin@example.in', password: 'Strong-pass-2026' }),
+      description: 'Locked for 15 minutes after 5 failures from one address or 20 from any addresses.',
       responses: { ...ok('Session created', { $ref: '#/components/schemas/LoginResponse' }), '401': err(['INVALID_LOGIN']), '429': err(['TOO_MANY_ATTEMPTS']), '422': err(['VALIDATION']) },
     },
   },
@@ -61,7 +62,7 @@ const paths: Json = {
       requestBody: body(acceptBody, { token: '<from the invitation>', name: 'Ravi Kumar', password: 'Strong-pass-2026' }),
       responses: {
         ...ok('Accepted', { type: 'object', properties: { userId: { type: 'integer' }, organizationId: { type: 'integer' } } }),
-        '401': err(['INVALID_LOGIN']), '404': err(['INVITATION_INVALID']), '409': err(['INVITATION_INVALID']), '410': err(['INVITATION_EXPIRED']), '422': err(['VALIDATION', 'WEAK_PASSWORD']),
+        '401': err(['INVALID_LOGIN']), '403': err(['ORGANIZATION_READ_ONLY', 'USER_NOT_ACTIVE']), '404': err(['INVITATION_INVALID']), '409': err(['INVITATION_INVALID', 'INVITATION_SUPERSEDED']), '410': err(['INVITATION_EXPIRED']), '422': err(['VALIDATION', 'WEAK_PASSWORD']), '429': err(['TOO_MANY_ATTEMPTS']),
       },
     },
   },
@@ -109,7 +110,7 @@ const paths: Json = {
   },
   '/orgs/{orgId}/members/{membershipId}/revoke': {
     parameters: [org, idParam('membershipId')],
-    post: { tags: ['Staff'], summary: 'Revoke a membership (not your own)', description: 'Permission: members.manage at the membership scope', security: secured, responses: { ...ok('Revoked'), ...authErrors, '404': err(['NOT_FOUND']) } },
+    post: { tags: ['Staff'], summary: 'Revoke a membership (not your own, not the last ORG_ADMIN)', description: 'Permission: members.manage at the membership scope. Expires pending invitations for the same person, role and scope.', security: secured, responses: { ...ok('Revoked'), ...authErrors, '404': err(['NOT_FOUND']), '409': err(['LAST_ADMIN']) } },
   },
   '/orgs/{orgId}/institutes/{instId}/shifts': {
     parameters: [org, inst],
@@ -122,12 +123,12 @@ const paths: Json = {
     post: {
       tags: ['Institute setup'], summary: 'Add an affiliated trade unit', description: 'Permission: setup.manage. Third shift only in DST; SIDH shift 1/2/3 or 6/7/8 (6/7/8 only for 6-month trades); unit 1–40.', security: secured,
       requestBody: body(unitBody, { cts_trade_id: 1, shift_id: 1, sidh_shift_no: 1, unit_no: 1, affiliation_body: 'NCVT', training_mode: 'REGULAR', sanctioned_seats: 20 }),
-      responses: { ...ok('Created', { type: 'object', properties: { tradeUnitId: { type: 'integer' } } }, '201'), ...writeErrors, '422': err(['VALIDATION', 'RULE_VIOLATION', 'UNKNOWN_TRADE', 'SHIFT_NOT_ALLOWED']) },
+      responses: { ...ok('Created', { type: 'object', properties: { tradeUnitId: { type: 'integer' } } }, '201'), ...writeErrors, '422': err(['VALIDATION', 'RULE_VIOLATION', 'UNKNOWN_TRADE', 'SHIFT_NOT_ALLOWED', 'THIRD_SHIFT_DST_ONLY']) },
     },
   },
   '/orgs/{orgId}/institutes/{instId}/trade-units/{unitId}': {
     parameters: [org, inst, idParam('unitId')],
-    patch: { tags: ['Institute setup'], summary: 'Edit a trade unit', description: 'Permission: setup.manage', security: secured, requestBody: body(unitUpdate), responses: { ...ok('Updated'), ...writeErrors, '404': err(['NOT_FOUND']) } },
+    patch: { tags: ['Institute setup'], summary: 'Edit a trade unit (same rules as create)', description: 'Permission: setup.manage', security: secured, requestBody: body(unitUpdate), responses: { ...ok('Updated'), ...writeErrors, '404': err(['NOT_FOUND']), '422': err(['VALIDATION', 'RULE_VIOLATION', 'SHIFT_NOT_ALLOWED', 'THIRD_SHIFT_DST_ONLY', 'UNIT_DE_AFFILIATED']) } },
   },
 };
 

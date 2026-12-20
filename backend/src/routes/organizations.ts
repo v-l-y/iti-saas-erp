@@ -32,7 +32,7 @@ export const createOrg = z.object({
   admin: z.object({ email: z.email().max(191).nullish(), mobile: mobile.nullish() }).refine((a) => a.email || a.mobile, 'Email or mobile required'),
 });
 
-export const updateOrg = z.object(orgFields).partial();
+export const updateOrg = z.object(orgFields).partial().strict();
 
 const PERIOD_MONTHS = { MONTHLY: 1, QUARTERLY: 3, YEARLY: 12 } as const;
 

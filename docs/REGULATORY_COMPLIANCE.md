@@ -1,87 +1,132 @@
 # Regulatory compliance map
 
-Every rule below was checked against the listed source in December 2026. "DB" means the database
-refuses data that breaks the rule (tested in `database/tests/run.sh`). "API" means the application
-must enforce it. Re-check this list whenever DGT, NCVET, SIDH or the State issues a new circular.
+Each rule below was read in the listed source (accessed 18–20 December 2026; links in
+[Sources](#sources)). Re-check this list whenever DGT, NCVET, SIDH or the State issues a new circular.
+
+**Status** says what actually enforces the rule today:
+
+| Status | Meaning |
+|---|---|
+| **DB** | The database refuses data that breaks the rule (tested in `database/tests/run.sh`) |
+| **API** | Implemented in the API and covered by `backend/test` |
+| **Data** | The values are loaded (seed or table); the code that uses them is not built yet |
+| **Planned** | Not enforced yet; the module that will enforce it is listed in [ROADMAP.md](ROADMAP.md) |
+
+Only institute setup, staff and onboarding are built (Phase 1A). Admission, fee, training, exam and
+compliance APIs do not exist yet, so their API rules are **Planned** even where the schema is ready.
 
 ## Admission, trainee data and SIDH
 
-| Rule | Source | Enforced | Where |
+| Rule | Source | Status | Where |
 |---|---|---|---|
-| Minimum age 14 on the first day of the academic session; no upper limit | DGT CTS curricula; NSTI admission notices | API | `cts_trades.min_age_years`, `academic_intakes.age_cutoff_date` |
-| SIDH 2026 upload: age must exceed 14 on 2026-08-17 | CTS 2026 trainee upload validation (Annexure-II) | API | `academic_intakes.age_cutoff_date` |
-| Bihar: minimum age 17 for Mechanic Motor Vehicle and Mechanic Tractor | Bihar DET, About DET document | API | `state_trade_eligibility` |
-| Gender values Male / Female / Others | Trainee Verification Schedule CTS 2025, Annexure II | DB | `students.gender` |
-| Category values General / OBC / SC / ST; EWS is a separate Yes/No | same | DB | `reservation_categories.sidh_category`, `students.is_ews` |
-| Highest qualification: 8th, 10th, 12th, Diploma, Graduate and Above | same | DB | `students.sidh_highest_qualification` |
-| PwD categories Blind / Deaf / Motor Disability / Mental Disability | same | DB | `students.pwd_category`, `chk_student_pwd` |
-| Names under 100 characters | same | DB | `students.full_name` etc. (VARCHAR(99)) |
-| Mobile: 10 digits, no +91 or 0, not shared with another trainee | same | DB (per organization) + API (platform-wide / SIDH) | `chk_student_mobile`, `uq_student_mobile` |
-| StateRegNumber alphanumeric and unique | same | DB | `admissions.state_reg_number` |
-| TraineeType Private / Trainee | same | DB | `admissions.trainee_type` |
-| Shift 1/2/3 (1- and 2-year, 6-month session I), 6/7/8 (6-month session II); unit 1–40 | CTS 2025 and 2026 upload validation | DB | `trade_units.sidh_shift_no`, `unit_no` |
-| IsTraineeDualMode Yes only when the unit is affiliated under DST | same | API (derived) | `trade_units.training_mode` |
-| Only trainees with a valid PRN are admitted for academic and exam purposes | Leftover Trainee Verification CTS 2025 (13.07.2026) | DB (ACTIVE needs PRN) | `chk_enr_confirm` |
-| No PRN by the cut-off: record deactivated, no later claims | Revised Trainee Verification Schedule CTS 2025 | API | `academic_intakes.prn_cutoff_date`, enrollment status `DEACTIVATED` |
-| Consent form before Aadhaar e-KYC; refusing APAAR/Aadhaar never blocks verification | same | DB (consent) | `chk_tv_consent` |
-| Non-Aadhaar trainees are verified at a Nodal ITI | same | DB | `chk_tv_nodal` |
+| Minimum age: 14 years completed on the first day of the academic session; no upper limit | [S1], [S2] | Planned (admission API) | `cts_trades.min_age_years`, `academic_intakes.age_cutoff_date` |
+| SIDH 2026 upload validation checks age above 14 on 2026-08-17 (that session's start); the date is data, not code | [S3] | Data | `academic_intakes.age_cutoff_date` |
+| Bihar: minimum age 17 for Mechanic Motor Vehicle and Mechanic Tractor | [S4] | Data (table ready) + Planned | `state_trade_eligibility` |
+| Gender values Male / Female / Others | [S5] Annex II | DB | `students.gender` |
+| Category values General / OBC / SC / ST; EWS is a separate Yes/No | [S5] Annex II | DB | `reservation_categories.sidh_category`, `students.is_ews` |
+| Highest qualification: 8th, 10th, 12th, Diploma, Graduate and Above | [S5] Annex II | DB | `students.sidh_highest_qualification` |
+| PwD categories Blind / Deaf / Motor Disability / Mental Disability | [S5] Annex II | DB | `students.pwd_category`, `chk_student_pwd` |
+| Names under 100 characters | [S5] Annex II | DB | `students.full_name` etc. (VARCHAR(99)) |
+| Mobile: 10 digits, no +91 or 0 | [S5] Annex II | DB | `chk_student_mobile` |
+| Mobile not shared with another trainee | [S5] Annex II | DB within one organization; across organizations / SIDH: Planned | `uq_student_mobile` |
+| StateRegNumber alphanumeric and unique | [S5] Annex II | DB | `admissions.state_reg_number` |
+| TraineeType Private / Trainee | [S5] Annex II | DB | `admissions.trainee_type` |
+| Shift 1/2/3 (1- and 2-year trades, 6-month session I), 6/7/8 (6-month session II); unit 1–40 | [S3], [S5] Annex II | DB (values, unit range) + API (6/7/8 only on 6-month trades) | `trade_units.sidh_shift_no`, `unit_no` |
+| IsTraineeDualMode Yes only when the unit is affiliated under DST | [S5] Annex II | Data (derived from unit) | `trade_units.training_mode` |
+| Only trainees with a valid PRN are admitted for academic and exam purposes | [S6] | DB (ACTIVE enrollment needs a PRN) | `chk_enr_confirm` |
+| No PRN by the cut-off: record deactivated, no later claims | [S5], [S6] | Data + Planned (job that deactivates) | `academic_intakes.prn_cutoff_date`, enrollment status `DEACTIVATED` |
+| Consent form before Aadhaar e-KYC; refusing APAAR/Aadhaar never blocks verification | [S5] | DB (consent before VERIFIED) | `chk_tv_consent` |
+| Non-Aadhaar trainees are verified at a Nodal ITI | [S5] | DB | `chk_tv_nodal` |
 
 ## Bihar admission
 
-| Rule | Source | Enforced | Where |
+| Rule | Source | Status | Where |
 |---|---|---|---|
-| Govt ITI admission through ITICAT (BCECEB) | Bihar DET; ITICAT-2026 prospectus | DB (ITICAT needs counselling round) | `admissions.admission_mode`, `chk_adm_counselling` |
-| Private ITI enrollment by the Directorate of Training, then SIDH, e-KYC, PRN | Bihar DET | — | `admission_mode = 'DIRECTORATE_ENROLLMENT'` |
-| 75% district seats, 25% open seats | Bihar DET; ITICAT-2026 seat tables | DB (district seat needs district) | `seat_pool`, `seat_district_id`, `chk_adm_district_pool` |
-| Seat split SC 16, ST 1, EBC 18, BC 12, RCG 3, EWS 10, UR 40 (= 100%); ex-servicemen 5% horizontal | ITICAT-2026 prospectus, sections 5 and 6.1 | API (data seeded) | `state_reservation_rules`, `reservation_categories`, `horizontal_quotas` (seed `002`) |
-| Counselling rounds: online, mop-up, spot | ITICAT-2026 prospectus | DB | `admissions.counselling_round` |
-| Admitted only after being declared medically fit | Bihar DET | API | `admissions.medical_fit_on` |
-| Govt ITI fee varies by category (SC/ST ₹20/month; others ₹70–₹50/month), ₹500 refundable caution deposit | Bihar DET | API (configured as fee structures) | `fee_structures.reservation_category_id`, `fee_heads.is_refundable` |
+| Govt ITI admission through ITICAT (BCECEB) | [S4], [S7] | DB (ITICAT needs counselling round and pool) | `chk_adm_counselling` |
+| Private ITI enrollment by the Directorate of Training, then SIDH, e-KYC, PRN | [S4] | Data (admission mode) | `admission_mode = 'DIRECTORATE_ENROLLMENT'` |
+| 75% district seats, 25% open seats | [S4], [S7] seat tables | DB (district seat needs district) | `chk_adm_district_pool` |
+| Seat split SC 16, ST 1, EBC 18, BC 12, RCG 3, EWS 10, UR 40 (= 100%); ex-servicemen 5% horizontal | [S7] sections 5, 6.1 | Data (seed `002`); one row per category enforced by DB; 100% total and seat counts Planned | `state_reservation_rules` (`uq_reservation_rule`) |
+| Counselling rounds: online, mop-up, spot | [S7] | DB (values) | `admissions.counselling_round` |
+| Admitted only after being declared medically fit | [S4] | Planned | `admissions.medical_fit_on` |
+| Govt ITI fee varies by category (SC/ST ₹20/month; others ₹70–₹50/month), ₹500 refundable caution deposit — undated DET page; confirm current amounts | [S4] | Planned (fee module); schema supports category-wise structures | `fee_structures.reservation_category_id` |
 
-## Affiliation (Affiliation Norms 2025)
+## Affiliation (Affiliation Norms 2025, [S8])
 
-| Rule | Source clause | Enforced | Where |
+| Rule | Clause | Status | Where |
 |---|---|---|---|
-| Third shift only in DST mode | 2.1(iii) | DB for shift 3; API for shift 8 | `chk_tu_third_shift_dst` |
-| DST: valid industry MoU mandatory | 4.3(i) | API | `dst_mous` |
+| Third shift only in DST mode | 2.1(iii); DGT de-affiliated 3rd-shift non-DST units [S9] | DB for shift 3; API for shift 3 and 8 (8 by assumption, see OPEN_QUESTIONS #2) | `chk_tu_third_shift_dst`, `THIRD_SHIFT_SIDH_CODES` |
+| DST: valid industry MoU mandatory | 4.3(i) | Planned | `dst_mous` |
 | DST MoU at least 3 years (engineering) / 2 years (non-engineering) | 4.3(vii) | DB | `chk_dst_dates` |
-| Reapply at least 6 months before MoU end | 4.3(viii) | API | `dst_mous.mou_end_date` |
-| Third-shift DST units ≤ base units | 4.3(v) | API | `trade_units` |
-| Industry: ≥40 employees & ₹1 crore turnover (engineering, 3 yrs); ≥6 & ₹10 lakh (non-engineering, 2 yrs) | Table 13 | DB (figures required) + API (thresholds) | `chk_dst_turnover` |
+| Reapply at least 6 months before MoU end | 4.3(viii) | Planned (reminder) | `dst_mous.mou_end_date` |
+| Third-shift DST units ≤ base units | 4.3(v) | Planned | `trade_units` |
+| Industry: ≥40 employees and ₹1 crore turnover (engineering, 3 years); ≥6 and ₹10 lakh (non-engineering, 2 years) | Table 13 | DB (figures required to submit); thresholds Planned | `chk_dst_turnover` |
 | OJT plan signed by Principal, Trade Instructor, Company Supervisor | 4.3(x) | DB (file required to submit) | `dst_mous.ojt_plan_file_id` |
-| Affiliation valid 6 years; apply for renewal 1 year before expiry | 2.5.5.4(A)(ii), 3.6 | API | `institutes.affiliation_valid_until` |
-| Process types: add trade/unit, shifting, name change, merger, SCVT→NCVET, renewal, de-affiliation | Chapter 3, Chapter 7 | DB (approved needs order) | `institute_affiliation_events` |
-| De-affiliation grounds include missing instructors and fees above the normative fee | 7.2(iv), 7.2(vi) | API | `instructor_assignments`, `normative_fee_caps` |
-| Records: water tests every 3 months, disinfection logs, evacuation drills, structural audits, fire and structural safety certificates, lease deed, electricity bills, salary proof | Chapter 10, Annexure 17 | API (reminders) | `institute_compliance_records` |
-| Grading used for adding units, renewal; only Govt ITIs graded ≥2.0 admit private candidates | 2.5.5.4(B); Private Candidate Guidelines 2022 | API | `institute_gradings` |
+| Affiliation valid 6 years; apply for renewal 1 year before expiry | 2.5.5.4(A)(ii), 3.6 | Data + Planned (reminder) | `institutes.affiliation_valid_until` |
+| Process types: add trade/unit, shifting, name change, merger, SCVT→NCVET, renewal, de-affiliation | Chapter 3, Chapter 7 | DB (APPROVED needs an order) | `institute_affiliation_events` |
+| De-affiliation grounds include missing instructors and fees above the normative fee | 7.2(iv), 7.2(vi) | Planned | `instructor_assignments`, `normative_fee_caps` |
+| Records: water tests every 3 months, disinfection logs, evacuation drills, structural audits, fire and structural safety certificates, lease deed, electricity bills, salary proof | Chapter 10, Annexure 17 | Data (table) + Planned (reminders) | `institute_compliance_records` |
+| Grading used for adding units and renewal | 2.5.5.4(B) | Data (table) | `institute_gradings` |
+| Only Government ITIs graded 2.0 and above may admit private candidates | [S10] | Planned | `institute_gradings` |
 
 ## Instructors (NIMS)
 
-| Rule | Source | Enforced | Where |
+| Rule | Source | Status | Where |
 |---|---|---|---|
-| All instructors registered on NIMS (SIDH); approval by Authorized ITI issues IPRN | NIMS guidelines 02.03.2026; FAQ v4 | DB (approved needs IPRN) | `staff_members.nims_status`, `iprn` |
-| Seat matrix generated from mapping of approved instructors with valid IPRN | NIMS OM-3 (July 2026) | API (sync) | `trade_unit_seat_matrix`, `instructor_assignments.nims_mapping_status` |
+| All instructors registered on NIMS (SIDH) by the ITI; the instructor reports with original certificates to the Authorized ITI, which approves; NIMS then issues the IPRN | [S11] | DB (APPROVED needs an IPRN) | `staff_members.nims_status`, `iprn` |
+| Seat matrix generated from the mapping of approved instructors with a valid IPRN | [S12] | Data (table) + Planned (sync) | `trade_unit_seat_matrix`, `instructor_assignments.nims_mapping_status` |
 
 ## Examination
 
-| Rule | Source | Enforced | Where |
+| Rule | Source | Status | Where |
 |---|---|---|---|
-| Hall ticket: attendance ≥80%, formative assessment ≥60%, CBT and practical fees paid | AITT July 2026 guidelines | API (computed), DB (snapshot rules) | `exam_cycles`, `exam_eligibility` |
-| States may relax attendance; 50–80% may sit after makeup if the ITI declares them eligible | AITT 2026; Supplementary 2025 schedule | DB (makeup needs declaration) | `attendance_makeups`, `chk_el_makeup` |
-| Working days counted as decided by the State SSDEC | AITT July 2026 guidelines | API | `batch_working_days` |
-| 1200 learning hours + 150 OJT/project hours per year | CTS Mains 2026 schedule; Affiliation Norms 1.3 | API | `exam_cycles.min_learning_hours`, `min_ojt_hours` |
-| OJT/project marks required before marksheet and certificate | AITT July 2026 guidelines | API | `trade_subjects.assessment_type = 'OJT_PROJECT'` |
-| Practical marks uploaded by examiners; no marks = absent | AITT 2026; Supplementary 2025 | DB (source recorded) | `exam_subject_results.marks_source` |
-| CBT: 150 marks; pass 33% theory, 60% practical; formative 60% | AITT 2026; DGT curricula; Private Candidate Guidelines | API (per subject) | `trade_subjects.pass_marks` |
-| No grace marks (CTS 2.0 curricula) | DGT CTS 2.0 curricula | — | no grace field; `cts_trades.curriculum_version` |
-| One main + three supplementary attempts | Supplementary Exam 2025 schedule | DB | `chk_ea_attempts` |
-| Registration ends after 1+3 attempts or 1.5 years after training, whichever is earlier | Goa DSDE (State notification citing DGT) | API | `enrollments.aitt_registration_expires_on` |
-| CBT fee ₹213 per trainee (Mains 2026), online via SIDH by ITI or trainee; Govt ITIs without gateway may bulk-deposit to NIMI with proof | AITT July 2026 guidelines | DB (proof required) | `exam_fee_payments`, `chk_efp_proof` |
-| DST: formative assessment by ITI and industry with equal weightage; practical exam by ITI | DST Policy Guidelines | DB (party recorded) | `formative_assessment_marks.assessed_by_party` |
+| Hall ticket: attendance ≥80%, formative assessment ≥60%, CBT and practical fees paid | [S13] (Mains 2026), [S14] (Supplementary 2025) | DB (snapshot consistency) + Planned (computation) | `exam_cycles`, `exam_eligibility` |
+| States may relax attendance; 50–80% may sit after makeup if the ITI declares them eligible | [S13]; [S15] | DB (makeup needs declaration) | `attendance_makeups`, `chk_el_makeup` |
+| Working days counted as decided by the State SSDEC | [S13] | Planned | `batch_working_days` |
+| 1,200 learning hours + 150 OJT/project hours per year | [S16]; [S8] ch. 1.3 | Data (per cycle) + Planned | `exam_cycles.min_learning_hours`, `min_ojt_hours` |
+| OJT/project marks required before marksheet and certificate | [S13] | Planned | `trade_subjects.assessment_type = 'OJT_PROJECT'` |
+| Practical marks uploaded by examiners; no practical/drawing marks = absent | [S13]; [S14] | DB (source recorded) + Planned | `exam_subject_results.marks_source` |
+| Mains 2026 CBT pattern: 2 hours, 75 questions, 150 marks; pass 33% in Trade Theory and in Employability Skills | [S13] | Data (per subject) + Planned | `trade_subjects.max_marks`, `pass_marks` |
+| Trade practical and formative assessment pass mark 60%; other subjects 33% (CTS 2.0 curricula; same for private candidates) | [S2], [S10] | Data (per subject) + Planned | `trade_subjects.pass_marks` |
+| No grace marks under CTS 2.0 curricula | [S2] | — (no grace field) | `cts_trades.curriculum_version` |
+| One main + three supplementary attempts | [S15] | DB | `chk_ea_attempts` |
+| Registration ends after 1+3 attempts or 1.5 years after training, whichever is earlier — **state source only** (Goa DSDE); not found in a DGT order | [S17] | Planned, as a setting to confirm | `enrollments.aitt_registration_expires_on` |
+| CBT fee ₹213 per trainee (Mains 2026), online via SIDH by the ITI or the trainee; Govt ITIs without a gateway may bulk-deposit to NIMI with proof | [S13] | DB (proof required) | `exam_fee_payments`, `chk_efp_proof` |
+| DST: formative assessment by the ITI and the industry partner with equal weightage; practical exam by the ITI | [S18] | DB (party recorded) + Planned (weighting) | `formative_assessment_marks.assessed_by_party` |
+
+Newer circular not yet read: *Detailed Schedule for CTS Leftover/Supplementary Examination 2026*
+(2 Dec 2026) and its Revision 2.0 [S19] — the PDF is a scan without machine-readable text. Read it
+before building the supplementary-exam flow and update the rows above if it changes anything.
 
 ## Fee
 
-| Rule | Source | Enforced | Where |
+| Rule | Source | Status | Where |
 |---|---|---|---|
-| Private ITI normative annual fee: Engineering ₹26,000, Non-Engineering ₹21,200 | DGT DGE&T-19/19/2012-CD (Pt), 06.04.2022 | API (cap check) | `normative_fee_caps` (loaded) |
-| 5% per annum escalation from 2024; review after 5 years; States may set their own norms | same | API | `escalation_*`, `normative_fee_yearly`, `normative_fee_caps.state_id` |
+| Private ITI normative annual fee: Engineering ₹26,000, Non-Engineering ₹21,200 | [S20] | Data (seed `004`); cap check Planned | `normative_fee_caps` |
+| "Uniform escalation of 5% per annum starting from 2024" — the letter does not say simple or compound; States may set their own norms; review after 5 years | [S20] | Data (`escalation_method = NOT_SPECIFIED`); yearly amount to be confirmed per State (OPEN_QUESTIONS #1) | `normative_fee_caps`, `normative_fee_yearly` |
+
+## Sources
+
+All accessed 18–20 December 2026.
+
+| Ref | Document | Link |
+|---|---|---|
+| S1 | NSTI Bhubaneswar, CTS Admission Notice 2025-26 (age rule) | https://nstibhubaneswar.dgt.gov.in/sites/default/files/2025-06/CTS%20Admission%20Notice%202025-26%20Website.pdf |
+| S2 | DGT CTS 2.0 curriculum, e.g. Mechanic Tractor (NSQF-3), section 2.4 (age, pass marks, no grace) | https://dgt.gov.in/sites/default/files/2023-12/Mechanic%20Tractor_CTS2.0_NSQF-3.pdf |
+| S3 | CTS 2026 training calendar with trainee upload validation, Annexure-II (copy published by ITI Jaffarpur, Delhi) | https://itijaffarpur.delhi.gov.in/sites/default/files/itijaffarpur/circulars-orders/cts-2026_training_calendar_compressed.pdf |
+| S4 | Directorate of Employment & Training, Bihar — About DET (undated) | https://det.bihar.gov.in/assets/img/doc/about-detpdf-en.pdf |
+| S5 | DGT, Revised Trainee Verification Schedule for CTS 2025 with annexures | https://dgt.gov.in/sites/default/files/2026-01/Revised-Trainee-Verification-Schedule-for-CTS-2025-withannexures_0.pdf |
+| S6 | DGT, Leftover Trainee Verification for session CTS-2025 (13.07.2026) | https://www.dgt.gov.in/sites/default/files/2026-07/Leftover%20Trainee%20Verification%20for%20the%20session%20CTS-2025_13_07_2026_0.pdf |
+| S7 | BCECEB, ITICAT-2026 Prospectus (seat matrix: …/pdf_Seat/ITICAT26_SM.pdf) | https://bceceboard.bihar.gov.in/pdf_Pros/PROS_ITICAT26.pdf |
+| S8 | DGT, Affiliation Norms for ITIs 2025 (circular, Dec 2025); portal https://affiliation-dgt.skillindiadigital.gov.in/ | https://dgt.gov.in/sites/default/files/2025-12/Circular-for-Affiliation-Norms-for-ITIs-2025_2.pdf |
+| S9 | DGT, GRC minutes on 3rd-shift non-DST unit de-affiliation (24.08.2026) | https://dgt.gov.in/sites/default/files/2026-08/GRC%20MOM%2024.08.26%20%281%29_0.pdf |
+| S10 | DGT, Revised Guidelines for Private Candidates under CTS (01.02.2022) | https://dgt.gov.in/sites/default/files/2025-03/Revised_Guidelines_for_Private_Candidates%20_01_02_2022.pdf |
+| S11 | DGT, NIMS DO letter with guidelines, user manual and FAQ (02.03.2026) | https://dgt.gov.in/sites/default/files/2026-03/NIMS%20DO%20letter%20with%20guidelines_user%20manual_FAQ_02_03_2026_0.pdf |
+| S12 | DGT, NIMS OM-3 (July 2026) | https://www.dgt.gov.in/sites/default/files/2026-07/NIMS%20OM%20-3%20signed1.pdf |
+| S13 | DGT, Detailed Guidelines for AITT July 2026 Mains (CTS) | https://dgt.gov.in/sites/default/files/2026-06/Detailed-Guidelines-Regarding-All-India-Trade-Test-%28AITT%29-July-2026-Mains-examination-for-CTS-trainees_0.pdf |
+| S14 | DGT, Detailed Guidelines for CTS Supplementary 2025 | https://www.dgt.gov.in/sites/default/files/2025-11/Detailed-Guidelines-Supplementary-2025.pdf |
+| S15 | DGT, Supplementary Exam 2025 Schedule (three supplementary attempts; 50–80% makeup) | https://dgt.gov.in/sites/default/files/2025-11/Supplementary-Exam-2025-Schedule.pdf |
+| S16 | DGT, CTS Mains 2026 Schedule (1,200 + 150 hours) | https://dgt.gov.in/sites/default/files/2026-05/CTS-Mains-2026-Schedule.pdf |
+| S17 | Directorate of Skill Development & Entrepreneurship, Goa — Exam page | https://dsde.goa.gov.in/exam/ |
+| S18 | DGT, Policy Guidelines for Dual System of Training | https://dgt.gov.in/sites/default/files/2023-12/B_Policy_Guidelines_for_DST.pdf |
+| S19 | DGT, Detailed Schedule for CTS Leftover/Supplementary Examination 2026 (02.12.2026; scanned) | https://dgt.gov.in/sites/default/files/2026-12/Supplementary-2026.pdf |
+| S20 | DGT letter DGE&T-19/19/2012-CD (Pt), 06.04.2022, Normative Training Fee chargeable by Private ITIs (scan supplied by the project owner; listed at https://dgt.gov.in/en/archived-order-circular?page=9) | — |

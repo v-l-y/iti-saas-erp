@@ -88,6 +88,7 @@ erDiagram
     bigint id PK
     bigint cts_trade_id FK
     varchar subject_code
+    bigint effective_from_session_id FK
     enum status
   }
   reservation_categories {
@@ -138,6 +139,7 @@ erDiagram
   states ||--o{ state_trade_eligibility : "state_id"
   cts_trades ||--o{ state_trade_eligibility : "cts_trade_id"
   cts_trades ||--o{ trade_subjects : "cts_trade_id"
+  academic_sessions ||--o{ trade_subjects : "effective_from_session_id"
   states ||--o{ reservation_categories : "state_id"
   states ||--o{ horizontal_quotas : "state_id"
   states ||--o{ state_reservation_rules : "state_id"

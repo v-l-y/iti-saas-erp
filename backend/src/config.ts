@@ -11,9 +11,18 @@ const schema = z.object({
   DATABASE_SOCKET: z.string().optional(),
   CORS_ORIGINS: z.string().default(''),
   SESSION_TTL_HOURS: z.coerce.number().int().positive().default(12),
-  LOGIN_MAX_FAILURES: z.coerce.number().int().positive().default(5),
+  LOGIN_MAX_FAILURES: z.coerce.number().int().positive().default(5),          // per login + IP
+  LOGIN_MAX_FAILURES_PER_LOGIN: z.coerce.number().int().positive().default(20), // per login, any IP
   LOGIN_WINDOW_MINUTES: z.coerce.number().int().positive().default(15),
   INVITATION_TTL_HOURS: z.coerce.number().int().positive().default(72),
+  // Proxy addresses whose X-Forwarded-For is trusted (Fastify trustProxy). 'loopback' fits Nginx on the
+  // same server; never trust every hop, or client-supplied IPs end up in audit and lockout records.
+  TRUST_PROXY: z.string().default('loopback'),
+  // SIDH shift codes treated as a third shift (DST only). 3 is certain; 8 (6-month session II) is
+  // assumed by analogy with 6/7/8 = 1/2/3 — see docs/OPEN_QUESTIONS.md.
+  THIRD_SHIFT_SIDH_CODES: z.string().default('3,8'),
+  // Update auth_sessions.last_seen_at at most this often per session.
+  SESSION_TOUCH_SECONDS: z.coerce.number().int().positive().default(300),
 });
 
 export type Config = z.infer<typeof schema>;

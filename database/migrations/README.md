@@ -2,8 +2,11 @@
 
 Forward-only SQL scripts for databases created from an earlier `schema.sql`, named
 `NNNN_description.sql` and applied in order (written for MySQL 8). A database created from the
-current `schema.sql` already includes every migration. See ../../CONTRIBUTING.md.
+current `schema.sql` already includes every migration and records them in `schema_migrations`, so
+`SELECT name FROM schema_migrations` always shows what is applied: run only the files missing from it.
+See ../../CONTRIBUTING.md.
 
 | File | Change |
 |---|---|
 | `0001_district_belongs_to_state.sql` | A district must belong to the state on the same row (organizations, institutes, students, DST MoUs) |
+| `0002_review_fixes.sql` | Session FK on `trade_subjects`, 1–60 seats per trade unit, one reservation % per state/year/category |

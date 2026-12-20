@@ -41,12 +41,17 @@ function fromMysql(err: MysqlError): AppError | null {
   }
   if (err.errno === 1452) {
     const m = msg.match(/CONSTRAINT [`'](\w+)[`']/i);
-    return new AppError(422, 'INVALID_REFERENCE', 'A referenced record does not exist in this organization', {
-      constraint: m?.[1] ?? null,
-    });
+    const constraint = m?.[1] ?? null;
+    const message = constraint?.endsWith('_district')
+      ? 'The district does not belong to the selected state'
+      : 'A referenced record does not exist, or belongs to another organization or institute';
+    return new AppError(422, 'INVALID_REFERENCE', message, { constraint });
   }
   if (err.errno === 1451) {
     return new AppError(409, 'IN_USE', 'The record is in use and cannot be removed');
+  }
+  if (err.errno === 1292 || err.errno === 1366 || err.errno === 1264) {
+    return new AppError(422, 'INVALID_VALUE', 'A value is not valid for its field');
   }
   if (err.errno === 1406) {
     return new AppError(422, 'TOO_LONG', 'A value is too long');

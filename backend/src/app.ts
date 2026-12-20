@@ -14,7 +14,7 @@ import { setupRoutes } from './routes/setup.js';
 export async function buildApp(config: Config, db: Database = createDatabase(config.DATABASE_URL, config.DATABASE_SOCKET)): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.NODE_ENV === 'test' ? false : { level: 'info', redact: ['req.headers.authorization', 'body.password'] },
-    trustProxy: true,
+    trustProxy: config.TRUST_PROXY === 'true' ? true : config.TRUST_PROXY,
     bodyLimit: 1024 * 1024,
   });
   app.decorate('db', db);
@@ -24,7 +24,7 @@ export async function buildApp(config: Config, db: Database = createDatabase(con
   await app.register(cors, { origin: origins.length ? origins : false, credentials: false });
 
   app.setErrorHandler(errorHandler);
-  registerAuth(app);
+  registerAuth(app, config);
 
   app.get('/health', async () => {
     await ping(app.db);
@@ -36,7 +36,7 @@ export async function buildApp(config: Config, db: Database = createDatabase(con
   instituteRoutes(app);
   memberRoutes(app, config);
   masterRoutes(app);
-  setupRoutes(app);
+  setupRoutes(app, config);
 
   return app;
 }

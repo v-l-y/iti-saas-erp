@@ -22,22 +22,28 @@ Every error has the same shape:
 | 403 | `ORGANIZATION_READ_ONLY` | Organization suspended or cancelled; only reads allowed |
 | 403 | `NO_SUBSCRIPTION` | No live subscription |
 | 403 | `PLAN_LIMIT` | Plan limit reached (e.g. number of institutes) |
+| 403 | `USER_NOT_ACTIVE` | The invited person's account is disabled or is not a staff account |
 | 404 | `NOT_FOUND` | Record not found in this organization |
 | 404 | `INVITATION_INVALID` | Invitation unknown or already used |
 | 409 | `DUPLICATE` | Unique key clash; `details.key` names it |
 | 409 | `IN_USE` | Record referenced elsewhere |
+| 409 | `LAST_ADMIN` | Revoking this membership would leave the organization without an active ORG_ADMIN |
+| 409 | `INVITATION_SUPERSEDED` | The access was revoked after this invitation was sent |
 | 410 | `INVITATION_EXPIRED` | Invitation past its expiry |
-| 422 | `VALIDATION` | Input failed validation; `details` lists fields |
+| 422 | `VALIDATION` | Input failed validation (including unknown fields on PATCH and impossible dates); `details` lists fields |
 | 422 | `RULE_VIOLATION` | Database CHECK refused it; `details.constraint` names the rule |
 | 422 | `INVALID_REFERENCE` | Referenced record missing in this organization |
 | 422 | `TOO_LONG` | A value exceeds its column length |
+| 422 | `INVALID_VALUE` | A value is not valid for its column (e.g. out of range) |
+| 422 | `THIRD_SHIFT_DST_ONLY` | Third-shift unit (SIDH shift 3, and 8 by default) outside DST mode |
+| 422 | `UNIT_DE_AFFILIATED` | A de-affiliated trade unit cannot be reactivated |
 | 422 | `ROLE_SCOPE` | Organization role given an institute, or institute role without one |
 | 422 | `UNKNOWN_PLAN` / `UNKNOWN_ROLE` / `UNKNOWN_TRADE` | Unknown code or id |
 | 422 | `SHIFT_NOT_ALLOWED` | SIDH shift 6/7/8 on a trade that is not 6-month |
 | 422 | `INVALID_TIME` | Shift ends before it starts |
 | 422 | `WEAK_PASSWORD` | Under 10 characters, or no letter or digit |
 | 422 | `NOTHING_TO_UPDATE` | PATCH with no fields |
-| 429 | `TOO_MANY_ATTEMPTS` | 5 failed logins in 15 minutes |
+| 429 | `TOO_MANY_ATTEMPTS` | 5 failed sign-ins from one address, or 20 from any addresses, for one login within 15 minutes (login and invitation acceptance) |
 
 The `constraint` names map to rules in [REGULATORY_COMPLIANCE.md](REGULATORY_COMPLIANCE.md) and the schema.
 
@@ -71,7 +77,9 @@ Ends the current session. `204`.
 { "token": "<from the invitation message>", "name": "Ravi Kumar", "password": "…" }
 ```
 Creates the user (or reuses one with the same email/mobile, whose current password must then be
-given) and activates the membership. Response `{ "userId": 9, "organizationId": 2 }`.
+given; wrong passwords count towards the sign-in lock) and activates the membership. Refused for a
+suspended or cancelled organization, a disabled account, or when the access was revoked after the
+invitation was sent. Response `{ "userId": 9, "organizationId": 2 }`.
 
 ## Platform (platform administrators only)
 
@@ -100,7 +108,7 @@ All organizations with plan and subscription status.
 | PATCH | `/orgs/:orgId` | `org.manage` | Any of the profile fields |
 | GET | `/orgs/:orgId/members?institute_id=` | `members.view` | Org-wide admins see all; others see their institutes |
 | POST | `/orgs/:orgId/invitations` | `members.manage` at the role's scope | `{ email?, mobile?, role_code, institute_id? }` |
-| POST | `/orgs/:orgId/members/:membershipId/revoke` | `members.manage` | Cannot revoke yourself |
+| POST | `/orgs/:orgId/members/:membershipId/revoke` | `members.manage` | Not yourself, not the last active ORG_ADMIN; expires that person's pending invitations for the same role |
 
 ## Institutes
 
@@ -139,8 +147,11 @@ Trade unit (ITSU):
   "affiliation_order_ref": "DGT order ...", "affiliated_from": "2022-08-01"
 }
 ```
-Refused by the database: third shift outside DST (`chk_tu_third_shift_dst`), unit outside 1–40,
-SIDH shift other than 1/2/3/6/7/8; by the API: shift 6/7/8 on a non-6-month trade.
+The same rules apply on create and PATCH. Refused by the API: shift 6/7/8 on a non-6-month trade
+(`SHIFT_NOT_ALLOWED`), third shift outside DST (`THIRD_SHIFT_DST_ONLY`; codes from
+`THIRD_SHIFT_SIDH_CODES`, default 3 and 8), reviving a de-affiliated unit (`UNIT_DE_AFFILIATED`). Refused by the
+database as a backstop: shift 3 outside DST (`chk_tu_third_shift_dst`), unit outside 1–40, seats outside 1–60.
+`mis_code` and `cts_trade_id` cannot be changed; unknown fields are refused.
 
 ## Masters (any signed-in user)
 

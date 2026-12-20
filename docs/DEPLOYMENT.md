@@ -58,6 +58,7 @@ DATABASE_URL=mysql://erp:<password>@localhost/iti_erp
 DATABASE_SOCKET=/var/run/mysqld/mysqld.sock
 CORS_ORIGINS=https://app.yourdomain.in
 SESSION_TTL_HOURS=12
+TRUST_PROXY=loopback               # Nginx on the same server; set its address if it runs elsewhere
 ```
 
 ### Reference data still entered by SQL

@@ -16,10 +16,12 @@ import re
 import sys
 from pathlib import Path
 
+# Always read files as UTF-8 (Windows defaults to cp1252, which garbles ✓ and breaks the matrix check)
+
 ROOT = Path(__file__).resolve().parent.parent
 problems: list[str] = []
 
-schema = (ROOT / "database/schema.sql").read_text()
+schema = (ROOT / "database/schema.sql").read_text(encoding="utf-8")
 seed_files = sorted((ROOT / "database/seeds").glob("*.sql"))
 
 # ---------- schema inventory ----------
@@ -40,13 +42,13 @@ doc_files = [p for p in ROOT.rglob("*.md") if "node_modules" not in p.parts and 
 ident_re = re.compile(r"`([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)`")
 looks_like_db = re.compile(r"^(chk_|uq_|fk_|idx_|v_)|_(id|at|on|date|status|type|pct|no|code)$")
 # Query parameters accepted by the API (see backend/src/routes/*.ts)
-query_params = set(re.findall(r"(\w+): id\.optional\(\)", "\n".join(f.read_text() for f in (ROOT / "backend/src/routes").glob("*.ts"))))
+query_params = set(re.findall(r"(\w+): id\.optional\(\)", "\n".join(f.read_text(encoding="utf-8") for f in (ROOT / "backend/src/routes").glob("*.ts"))))
 known_non_db = query_params | {
     "authorize", "audit", "intransaction", "loadaccess", "main", "api", "localhost", "iti_erp",
     "iti_erp_test", "erp", "dist", "include", "secure_file_priv", "default_storage_engine",
 }
 for doc in doc_files:
-    text = doc.read_text()
+    text = doc.read_text(encoding="utf-8")
     for ident in set(ident_re.findall(text)):
         if ident.lower() in known_non_db or ident.endswith((".md", ".sql", ".ts", ".py", ".sh", ".json", ".mjs", ".yml")):
             continue
@@ -68,11 +70,11 @@ for doc in doc_files:
 route_re = re.compile(r"app\.(get|post|patch|put|delete)\('([^']+)'")
 routes = set()
 for f in (ROOT / "backend/src").rglob("*.ts"):
-    for method, path in route_re.findall(f.read_text()):
+    for method, path in route_re.findall(f.read_text(encoding="utf-8")):
         routes.add((method.upper(), path))
 route_paths = {p for _, p in routes}
 
-api_doc = (ROOT / "docs/API.md").read_text() + (ROOT / "backend/README.md").read_text()
+api_doc = (ROOT / "docs/API.md").read_text(encoding="utf-8") + (ROOT / "backend/README.md").read_text(encoding="utf-8")
 doc_paths = set(re.findall(r"`(/(?:auth|platform|orgs|masters|health)[^`\s?]*)", api_doc))
 doc_paths |= set(re.findall(r"### (?:GET|POST|PATCH|PUT|DELETE) (/\S+)", api_doc))
 expanded = set()
@@ -93,7 +95,7 @@ for p in sorted(route_paths):
 
 # ---------- 2b. OpenAPI covers exactly the registered routes ----------
 import json
-spec = json.loads((ROOT / "docs/openapi.json").read_text())
+spec = json.loads((ROOT / "docs/openapi.json").read_text(encoding="utf-8"))
 spec_routes = set()
 for path, item in spec["paths"].items():
     for method in ("get", "post", "patch", "put", "delete"):
@@ -105,9 +107,9 @@ for r in sorted(spec_routes - routes):
     problems.append(f"docs/openapi.json: {r[0]} {r[1]} is not a registered route")
 
 # ---------- 3. error codes ----------
-code_src = "\n".join(f.read_text() for f in (ROOT / "backend/src").rglob("*.ts"))
+code_src = "\n".join(f.read_text(encoding="utf-8") for f in (ROOT / "backend/src").rglob("*.ts"))
 raised = set(re.findall(r"AppError\(\d+, '([A-Z_]+)'", code_src)) | {"VALIDATION"}
-api_md = (ROOT / "docs/API.md").read_text()
+api_md = (ROOT / "docs/API.md").read_text(encoding="utf-8")
 documented = set(re.findall(r"\| `([A-Z_]+)`", api_md))
 for extra in re.findall(r"`([A-Z_]+)` / `([A-Z_]+)` / `([A-Z_]+)`", api_md):
     documented |= set(extra)
@@ -117,7 +119,7 @@ for c in sorted(documented - raised):
     problems.append(f"docs/API.md: error code {c} documented but never raised")
 
 # ---------- 4. permission matrix ----------
-seed = (ROOT / "database/seeds/001_permissions_roles.sql").read_text()
+seed = (ROOT / "database/seeds/001_permissions_roles.sql").read_text(encoding="utf-8")
 perm_block = seed[seed.index("INSERT INTO permissions"):seed.index("ON DUPLICATE KEY UPDATE module")]
 perms = re.findall(r"\('([a-z]+\.[a-z]+)',\s+'", perm_block)
 roles = ["ORG_ADMIN", "ORG_VIEWER", "PRINCIPAL", "ACCOUNTANT", "CLERK", "INSTRUCTOR"]
@@ -132,7 +134,7 @@ def granted(role: str, perm: str) -> bool:
     block = re.search(rf"r\.code = '{role}'\s+AND p\.code IN \((.*?)\)\)", seed, re.S)
     return bool(block) and f"'{perm}'" in block.group(1)
 
-matrix_doc = (ROOT / "docs/ROLES_AND_PERMISSIONS.md").read_text()
+matrix_doc = (ROOT / "docs/ROLES_AND_PERMISSIONS.md").read_text(encoding="utf-8")
 for perm in perms:
     row = re.search(rf"^\| {re.escape(perm)} \|(.*)\|\s*$", matrix_doc, re.M)
     if not row:
@@ -147,10 +149,10 @@ if len(perms) != len(re.findall(r"^\| [a-z]+\.[a-z]+ \|", matrix_doc, re.M)):
 
 # ---------- 5. counts ----------
 n_tables = len(tables)
-n_rule_tests = len(re.findall(r'^\s*(?:reject|accept) "', (ROOT / "database/tests/run.sh").read_text(), re.M)) + 2  # + balance + normative fee
-n_backend = len(re.findall(r"^\s*it\('", "\n".join(p.read_text() for p in (ROOT / "backend/test").glob("*.test.ts")), re.M))
+n_rule_tests = len(re.findall(r'^\s*(?:reject|accept) "', (ROOT / "database/tests/run.sh").read_text(encoding="utf-8"), re.M)) + 2  # + balance + normative fee
+n_backend = len(re.findall(r"^\s*it\('", "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "backend/test").glob("*.test.ts")), re.M))
 for doc in [ROOT / "README.md", ROOT / "CHANGELOG.md", ROOT / "docs/ROADMAP.md", ROOT / "backend/README.md", ROOT / "docs/ARCHITECTURE.md"]:
-    text = doc.read_text()
+    text = doc.read_text(encoding="utf-8")
     for n in re.findall(r"(\d+)[- ]table", text):
         if int(n) != n_tables:
             problems.append(f"{doc.relative_to(ROOT)}: says {n} tables, schema has {n_tables}")

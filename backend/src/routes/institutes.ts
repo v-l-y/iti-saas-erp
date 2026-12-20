@@ -24,15 +24,32 @@ const fields = {
   affiliation_valid_until: isoDate.nullish(),
 };
 export const createInstitute = z.object(fields);
-export const updateInstitute = z.object({ ...fields, status: z.enum(['ACTIVE', 'INACTIVE']) }).omit({ mis_code: true }).partial();
+// The MIS code identifies the institute on SIDH and cannot change; sending it (or any unknown field) is refused.
+export const updateInstitute = z.object({ ...fields, status: z.enum(['ACTIVE', 'INACTIVE']) }).omit({ mis_code: true }).partial().strict();
 
 export function instituteRoutes(app: FastifyInstance) {
   app.get('/orgs/:orgId/institutes', async (request) => {
     const { orgId } = orgParams.parse(request.params);
-    // Org-wide members need institute.view; institute members see the institutes they have a role in.
+    // Org-wide members need institute.view; institute members see the institutes where one of their
+    // roles grants institute.view.
     const user = requireUser(request);
     const access = await loadAccess(app.db, user.id, orgId, null);
     if (access.orgWide && !access.permissions.has('institute.view')) throw forbidden();
+    if (!access.orgWide) {
+      const visible = await app.db
+        .selectFrom('memberships as m')
+        .innerJoin('role_permissions as rp', 'rp.role_id', 'm.role_id')
+        .innerJoin('permissions as p', 'p.id', 'rp.permission_id')
+        .select('m.institute_id')
+        .distinct()
+        .where('m.user_id', '=', user.id)
+        .where('m.organization_id', '=', orgId)
+        .where('m.status', '=', 'ACTIVE')
+        .where('p.code', '=', 'institute.view')
+        .execute();
+      access.instituteIds = visible.map((v) => Number(v.institute_id));
+      if (access.instituteIds.length === 0) return { institutes: [] };
+    }
     let q = app.db
       .selectFrom('institutes')
       .select(['id', 'official_name', 'short_name', 'mis_code', 'ownership', 'village_city', 'district_id', 'state_id', 'status', 'affiliation_valid_until'])

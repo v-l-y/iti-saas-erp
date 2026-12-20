@@ -19,12 +19,13 @@ export const inviteBody = z
   .refine((b) => b.email || b.mobile, 'Email or mobile required');
 
 const membershipParams = z.object({ orgId: id, membershipId: id });
+const membersQuery = z.object({ institute_id: id.optional() });
 
 export function memberRoutes(app: FastifyInstance, config: Config) {
   /** Members visible to the caller: all of them for org-wide admins, otherwise those of their institutes. */
   app.get('/orgs/:orgId/members', async (request) => {
     const { orgId } = orgParams.parse(request.params);
-    const instituteId = request.query && (request.query as Record<string, string>).institute_id ? Number((request.query as Record<string, string>).institute_id) : null;
+    const instituteId = membersQuery.parse(request.query ?? {}).institute_id ?? null;
     const { access } = await authorize(request, orgId, instituteId, 'members.view');
     let q = app.db
       .selectFrom('memberships as m')
@@ -67,7 +68,11 @@ export function memberRoutes(app: FastifyInstance, config: Config) {
     return reply.status(201).send(result);
   });
 
-  /** Revoke a membership. The caller needs members.manage at the membership's scope and cannot revoke their own last admin role. */
+  /**
+   * Revoke a membership. The caller needs members.manage at the membership's scope, cannot revoke
+   * their own membership, and cannot remove the organization's last active ORG_ADMIN. Pending
+   * invitations for the same person, role and scope are expired so they cannot undo the revocation.
+   */
   app.post('/orgs/:orgId/members/:membershipId/revoke', async (request) => {
     const { orgId, membershipId } = membershipParams.parse(request.params);
     const m = await app.db.selectFrom('memberships').selectAll().where('id', '=', membershipId).where('organization_id', '=', orgId).executeTakeFirst();
@@ -76,7 +81,35 @@ export function memberRoutes(app: FastifyInstance, config: Config) {
     if (Number(m.user_id) === user.id) throw forbidden('You cannot revoke your own role');
     if (m.status === 'REVOKED') return { ok: true };
     await inTransaction(app.db, async (tx) => {
+      const role = await tx.selectFrom('roles').select('code').where('id', '=', m.role_id).executeTakeFirstOrThrow();
+      if (role.code === 'ORG_ADMIN' && m.institute_id === null && m.status === 'ACTIVE') {
+        const admins = await tx
+          .selectFrom('memberships')
+          .select('id')
+          .where('organization_id', '=', orgId)
+          .where('role_id', '=', m.role_id)
+          .where('status', '=', 'ACTIVE')
+          .where('institute_id', 'is', null)
+          .forUpdate()
+          .execute();
+        if (admins.length <= 1) throw new AppError(409, 'LAST_ADMIN', 'The organization must keep at least one active administrator');
+      }
       await tx.updateTable('memberships').set({ status: 'REVOKED', revoked_by: user.id, revoked_at: sql<Date>`UTC_TIMESTAMP()` }).where('id', '=', membershipId).execute();
+      const person = await tx.selectFrom('users').select(['email', 'mobile']).where('id', '=', m.user_id).executeTakeFirstOrThrow();
+      await tx
+        .updateTable('invitations')
+        .set({ expires_at: sql<Date>`UTC_TIMESTAMP()` })
+        .where('organization_id', '=', orgId)
+        .where('role_id', '=', m.role_id)
+        .where('accepted_at', 'is', null)
+        .where(m.institute_id === null ? sql<boolean>`institute_id IS NULL` : sql<boolean>`institute_id = ${m.institute_id}`)
+        .where((eb) => {
+          const ors = [];
+          if (person.email) ors.push(eb('email', '=', person.email));
+          if (person.mobile) ors.push(eb('mobile', '=', person.mobile));
+          return eb.or(ors);
+        })
+        .execute();
       await audit(tx, request, { organizationId: orgId, instituteId: m.institute_id === null ? null : Number(m.institute_id), action: 'MEMBERSHIP_REVOKED', entityType: 'membership', entityId: membershipId });
     });
     return { ok: true };

@@ -1,5 +1,45 @@
 # Changelog
 
+## 2026-12-20 (external review fixes)
+
+An independent review (OpenAI) reported 18 security findings, 11 backend findings, 11 regulatory-doc
+findings and test gaps. Each was checked against the code and sources; fixes below.
+
+### Security and correctness
+- An unused invitation could undo a later revocation: revoking now expires that person's pending
+  invitations, and an invitation issued before a revocation is refused (`INVITATION_SUPERSEDED`);
+  reactivation is audited as `MEMBERSHIP_REACTIVATED`.
+- Invitation acceptance allowed unlimited password guesses for existing accounts: now throttled and
+  recorded like sign-in.
+- Lockout counted per login only (easy lock-out of others): now 5 per login + address, 20 per login overall.
+- `trustProxy: true` let clients forge IPs in audit/lock records: now `TRUST_PROXY` (default loopback).
+- Acceptance ignored suspended organizations and disabled accounts: both refused.
+- The last active ORG_ADMIN could be revoked: refused (`LAST_ADMIN`).
+- Trade-unit PATCH skipped the create rules (shift 6/7/8 on 2-year trades, third shift, reviving a
+  de-affiliated unit): shared validation for create and edit.
+- Third shift: API now treats SIDH shift 3 and 8 as third shifts (8 by assumption, configurable).
+- Impossible dates (2026-02-30) and out-of-range values gave 500: now 422. Unknown PATCH fields
+  (e.g. `mis_code`) are refused instead of silently dropped. Query `institute_id` validated.
+- Refused permissions are audited (`PERMISSION_DENIED`). `last_seen_at` written at most every 5 minutes.
+- Institute list for institute-level staff now requires `institute.view` in that institute.
+- Misleading transaction-isolation comment corrected; clearer message for district/state mismatches.
+
+### Schema (migration 0002)
+- Foreign key on `trade_subjects.effective_from_session_id`; 1–60 seats per trade unit; one
+  reservation percentage per state, year and category.
+- A fresh install records the migrations it already contains in `schema_migrations`.
+- Normative fee rows moved from `schema.sql` to `seeds/004_normative_fee.sql`.
+
+### Documentation
+- REGULATORY_COMPLIANCE.md rewritten: a Status column (DB / API / Data / Planned) instead of claiming
+  enforcement that is not built, and a Sources table with links for every rule.
+- API.md, openapi.json, SECURITY.md, DEPLOYMENT.md, RUNBOOK.md, OPEN_QUESTIONS.md updated.
+- `check_docs.py` read files in the system encoding (cp1252 on Windows, garbling ✓): now UTF-8.
+
+### Tests
+- Backend 24 tests (was 17), database 58 rule tests (was 50).
+
+
 ## 2026-12-20 (OpenAPI and runbook)
 
 ### Added

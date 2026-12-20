@@ -61,7 +61,7 @@ FROM information_schema.tables WHERE table_schema = 'iti_erp' ORDER BY mb DESC L
 
 | Symptom | Action |
 |---|---|
-| "Too many failed attempts" (429) | `ops unlock-login --login user@example.in` (or wait 15 minutes) |
+| "Too many failed attempts" (429) | `ops unlock-login --login user@example.in` (or wait 15 minutes). Many failures from many addresses can mean an attack: check `login_attempts` first |
 | Forgot password | Confirm identity out of band (phone call to the principal / org admin), then `OPS_NEW_PASSWORD='…' ops reset-password --login user@example.in`; tell them the password by phone, ask them to change it once self-service exists. Signs out their sessions. |
 | "Not a member" (403) | Their membership was revoked or never accepted: check below; a manager re-invites from the app (`POST /orgs/:orgId/invitations`). |
 | Invitation expired (410) | Re-invite; invitations last 72 hours. |
@@ -167,5 +167,5 @@ Certbot renews automatically; check with `sudo certbot certificates` and test wi
 |---|---|
 | Daily | Health endpoint, backup file created and copied off-site, `notification_outbox` FAILED rows |
 | Weekly | Disk and database size, failed-login spikes, `journalctl` errors |
-| Monthly | Test restore into a scratch database; `npm audit` for the backend; OS updates |
+| Monthly | Test restore into a scratch database; `npm audit` for the backend; OS updates; prune old sign-in records: `DELETE FROM login_attempts WHERE attempted_at < UTC_TIMESTAMP() - INTERVAL 90 DAY` |
 | Each new circular (DGT/SIDH/State) | Update values and `docs/REGULATORY_COMPLIANCE.md` (see CONTRIBUTING) |
