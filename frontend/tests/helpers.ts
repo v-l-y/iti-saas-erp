@@ -1,0 +1,63 @@
+import { createPinia, setActivePinia } from 'pinia';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import { defineComponent } from 'vue';
+import { vi } from 'vitest';
+import { clearToken } from '../src/auth/token';
+import { useAuthStore } from '../src/stores/auth';
+import type { Membership } from '../src/api/types';
+
+export function mockResponse(status: number, body?: unknown): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    statusText: '',
+    text: async () => (body === undefined ? '' : JSON.stringify(body)),
+  } as Response;
+}
+
+const Stub = defineComponent({ template: '<div />' });
+
+export async function createTestContext(
+  initialRoute = '/',
+  configure?: (auth: ReturnType<typeof useAuthStore>) => void,
+) {
+  clearToken();
+  sessionStorage.clear();
+  localStorage.clear();
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  const auth = useAuthStore();
+  configure?.(auth);
+
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/login', name: 'login', component: Stub },
+      { path: '/accept-invitation', name: 'accept-invitation', component: Stub },
+      { path: '/institutes', name: 'institutes', component: Stub },
+      { path: '/institutes/new', name: 'institute-new', component: Stub },
+      { path: '/institutes/:id/edit', name: 'institute-edit', component: Stub },
+      { path: '/organization', name: 'organization', component: Stub },
+      { path: '/staff', name: 'staff', component: Stub },
+      { path: '/shifts', name: 'shifts', component: Stub },
+      { path: '/trade-units', name: 'trade-units', component: Stub },
+    ],
+  });
+  await router.push(initialRoute);
+  await router.isReady();
+  return { pinia, auth, router };
+}
+
+export function stubFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
+  const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => handler(String(input), init));
+  vi.stubGlobal('fetch', mock);
+  return mock;
+}
+
+export function membership(overrides: Partial<Membership> & Pick<Membership, 'membershipId' | 'role'>): Membership {
+  return {
+    organization: { id: 1, name: 'Shiksha Society', status: 'ACTIVE' },
+    institute: null,
+    ...overrides,
+  };
+}
