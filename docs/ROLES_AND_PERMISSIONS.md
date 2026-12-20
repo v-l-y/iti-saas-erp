@@ -54,7 +54,21 @@ memberships, so it has no effect for an institute principal.
 - An organization-wide role can be granted only by someone with `members.manage` organization-wide.
 - An institute role can be granted by someone with `members.manage` in that institute (a principal
   can invite a clerk for their ITI, not an ORG_ADMIN).
-- Nobody can revoke their own membership.
+- Nobody can give a permission they do not hold: an invited role, a custom role and a `GRANT`
+  override must all be within the giver's own permissions (`CANNOT_GRANT`).
+- Nobody can revoke their own membership or change their own permission overrides.
 - Suspended or cancelled organizations keep `*.view` permissions only.
 - Separation of duties: `fees.approve` (approve waivers, refunds, reversals) is not given to
   ACCOUNTANT, who collects money.
+
+## Custom roles and per-person overrides
+
+An organization-wide administrator can make its own roles in the web app (**Roles** page, or
+`POST /orgs/:orgId/roles`), usually by copying a built-in role and ticking permissions on or off.
+A custom role has a scope (one institute or the whole organization) like the built-in ones, and is
+offered on the invite form to anyone allowed to give all of its permissions.
+
+For one person, the **Permissions** button on the Staff page sets overrides: *Allow* adds a
+permission for that person only; *Block* removes it even if the role has it (a block always wins).
+ORG_ADMIN memberships take no overrides; give a narrower role instead. Every change is audited
+(`ROLE_CREATED`, `ROLE_UPDATED`, `ROLE_DELETED`, `MEMBERSHIP_PERMISSIONS_UPDATED`).

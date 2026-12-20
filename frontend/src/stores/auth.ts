@@ -2,7 +2,7 @@ import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { api } from '../api';
 import { clearToken, getToken, setToken } from '../auth/token';
-import { roleHasPermission, type Permission } from '../auth/permissions';
+import type { Permission } from '../auth/permissions';
 import type { InstituteSummary, Membership, OrgStatus, User, UserType } from '../api/types';
 
 export interface OrganizationChoice {
@@ -54,7 +54,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   function membershipAllows(membership: Membership, permission: Permission): boolean {
     if (readOnly.value && !permission.endsWith('.view')) return false;
-    return roleHasPermission(membership.role.code, permission);
+    // Effective permissions come from /auth/me (role + per-person overrides), so custom roles work too.
+    return membership.permissions.includes(permission);
   }
 
   /** Organization-level permission: only organization-wide memberships count (same rule as the API). */

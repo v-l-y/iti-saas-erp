@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import LanguageToggle from './LanguageToggle.vue';
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -9,6 +10,7 @@ const router = useRouter();
 
 const showOrganization = computed(() => auth.canOrg('org.view'));
 const showStaff = computed(() => auth.canAnywhere('members.view'));
+const showRoles = computed(() => auth.canOrg('members.view'));
 const showSetup = computed(() => auth.canAnywhere('setup.view'));
 
 const roleSummary = computed(() => {
@@ -78,6 +80,7 @@ async function onLogout(): Promise<void> {
             <span v-if="roleSummary" class="user-role">{{ roleSummary }}</span>
           </div>
 
+          <LanguageToggle />
           <button type="button" class="btn btn-secondary btn-small" @click="onLogout">Log out</button>
         </div>
       </div>
@@ -88,6 +91,7 @@ async function onLogout(): Promise<void> {
           Organization
         </RouterLink>
         <RouterLink v-if="showStaff" :to="{ name: 'staff' }" class="nav-link">Staff</RouterLink>
+        <RouterLink v-if="showRoles" :to="{ name: 'roles' }" class="nav-link">Roles</RouterLink>
         <template v-if="showSetup">
           <RouterLink :to="{ name: 'shifts' }" class="nav-link">Shifts</RouterLink>
           <RouterLink :to="{ name: 'trade-units' }" class="nav-link">Trade units (ITSU)</RouterLink>

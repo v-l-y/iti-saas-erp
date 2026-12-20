@@ -1,17 +1,21 @@
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import { hashPassword } from '../src/auth/crypto.js';
-import { loadConfig } from '../src/config.js';
+import { loadConfig, type Config } from '../src/config.js';
 
 const base = process.env.TEST_DATABASE_URL ?? 'mysql://erp:erp@127.0.0.1:3306';
+export const TEST_DB = process.env.TEST_DB_NAME ?? 'iti_erp_test';
 
-export async function testApp(): Promise<FastifyInstance> {
-  const config = loadConfig({
+export function testConfig(): Config {
+  return loadConfig({
     NODE_ENV: 'test',
-    DATABASE_URL: `${base.replace(/\/$/, '')}/iti_erp_test`,
+    DATABASE_URL: `${base.replace(/\/$/, '')}/${TEST_DB}`,
     LOGIN_MAX_FAILURES: '5',
   });
-  return buildApp(config);
+}
+
+export async function testApp(): Promise<FastifyInstance> {
+  return buildApp(testConfig());
 }
 
 export async function login(app: FastifyInstance, loginId: string, password: string): Promise<string> {
@@ -43,4 +47,57 @@ export async function seedMasters(app: FastifyInstance) {
 
 export async function createPlatformAdmin(app: FastifyInstance, email: string, password: string) {
   await app.db.insertInto('users').values({ name: 'Platform Admin', email, user_type: 'PLATFORM', password_hash: await hashPassword(password) }).execute();
+}
+
+export const PASSWORD = 'Strong-pass-2026';
+
+/**
+ * A ready test world: app, masters, a platform admin, and helpers to onboard organizations and
+ * invite staff. Each test file calls this once in beforeAll.
+ */
+export async function makeWorld() {
+  const app = await testApp();
+  const m = await seedMasters(app);
+  const platformEmail = `platform-${uniq()}@example.in`;
+  await createPlatformAdmin(app, platformEmail, PASSWORD);
+  const platformToken = await login(app, platformEmail, PASSWORD);
+
+  async function inject(method: string, url: string, token: string | null, payload?: unknown) {
+    return app.inject({ method: method as 'GET', url, headers: token ? auth(token) : {}, ...(payload !== undefined ? { payload: payload as object } : {}) });
+  }
+
+  async function onboard(planCode = 'ONE') {
+    const code = `soc-${uniq()}`;
+    const adminEmail = `admin-${uniq()}@example.in`;
+    const res = await inject('POST', '/platform/organizations', platformToken, {
+      code, legal_name: `Society ${code}`, display_name: `Society ${code}`, org_type: 'SOCIETY', plan_code: planCode, admin: { email: adminEmail },
+    });
+    if (res.statusCode !== 201) throw new Error(res.body);
+    const { organizationId, invitation } = res.json();
+    const acc = await inject('POST', '/auth/invitations/accept', null, { token: invitation.token, name: 'Org Admin', password: PASSWORD });
+    if (acc.statusCode !== 200) throw new Error(acc.body);
+    return { orgId: organizationId as number, token: await login(app, adminEmail, PASSWORD), adminEmail };
+  }
+
+  const institutePayload = () => ({
+    official_name: `Govt ITI ${uniq()}`, mis_code: `GR${Math.floor(Math.random() * 1e8).toString().padStart(8, '0')}`,
+    ownership: 'GOVT', address_line: 'Main Road', village_city: 'Patna', district_id: m.districtId, state_id: m.stateId, pin_code: '800001',
+  });
+
+  async function addInstitute(orgId: number, token: string) {
+    const res = await inject('POST', `/orgs/${orgId}/institutes`, token, institutePayload());
+    if (res.statusCode !== 201) throw new Error(res.body);
+    return res.json().instituteId as number;
+  }
+
+  async function inviteAndAccept(orgId: number, adminToken: string, role: string, instituteId: number | null) {
+    const email = `${role.toLowerCase().replace(/_/g, '-')}-${uniq()}@example.in`;
+    const inv = await inject('POST', `/orgs/${orgId}/invitations`, adminToken, { email, role_code: role, institute_id: instituteId });
+    if (inv.statusCode !== 201) throw new Error(inv.body);
+    const acc = await inject('POST', '/auth/invitations/accept', null, { token: inv.json().token, name: role.slice(0, 40), password: PASSWORD });
+    if (acc.statusCode !== 200) throw new Error(acc.body);
+    return { token: await login(app, email, PASSWORD), email, userId: acc.json().userId as number };
+  }
+
+  return { app, m, platformToken, inject, onboard, institutePayload, addInstitute, inviteAndAccept };
 }

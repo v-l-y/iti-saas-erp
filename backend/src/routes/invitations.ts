@@ -63,3 +63,25 @@ export async function findRole(db: Database | Tx, organizationId: number, roleCo
   return { id: Number(role.id), code: role.code, scope: role.scope };
 }
 
+/** Permission codes a role grants. */
+export async function rolePermissionCodes(db: Database | Tx, roleId: number): Promise<string[]> {
+  const rows = await db
+    .selectFrom('role_permissions as rp')
+    .innerJoin('permissions as p', 'p.id', 'rp.permission_id')
+    .select('p.code')
+    .where('rp.role_id', '=', roleId)
+    .execute();
+  return rows.map((r) => r.code);
+}
+
+/**
+ * Nobody may hand out a permission they do not hold themselves (through a role, a custom role
+ * definition or a per-person GRANT). This stops "members.manage" from becoming "everything".
+ */
+export function assertCanGrant(held: Set<string>, wanted: Iterable<string>): void {
+  const missing = [...new Set(wanted)].filter((p) => !held.has(p));
+  if (missing.length > 0) {
+    throw new AppError(403, 'CANNOT_GRANT', `You cannot grant permissions you do not hold: ${missing.sort().join(', ')}`);
+  }
+}
+

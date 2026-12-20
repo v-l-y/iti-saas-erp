@@ -16,3 +16,10 @@ declare module 'vue-router' {
     public?: boolean;
   }
 }
+
+declare module 'vue' {
+  interface ComponentCustomProperties {
+    /** Translate a UI string (see src/i18n.ts). */
+    t: typeof import('./src/i18n').t;
+  }
+}

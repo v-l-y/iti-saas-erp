@@ -4,6 +4,7 @@ import App from './App.vue';
 import { router } from './router';
 import { setUnauthorizedHandler } from './api/client';
 import { useAuthStore } from './stores/auth';
+import { t } from './i18n';
 import './styles.css';
 
 const app = createApp(App);
@@ -20,5 +21,6 @@ setUnauthorizedHandler(() => {
   }
 });
 
+app.config.globalProperties.t = t;
 app.use(router);
 app.mount('#app');

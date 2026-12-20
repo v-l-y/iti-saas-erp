@@ -19,6 +19,7 @@ const meBody = {
       organization: { id: 2, name: 'Shiksha Society', status: 'ACTIVE' },
       institute: null,
       role: { code: 'ORG_ADMIN', name: 'Organization administrator' },
+      permissions: ['org.view', 'institute.view', 'institute.manage', 'members.view', 'members.manage'],
     },
   ],
 };

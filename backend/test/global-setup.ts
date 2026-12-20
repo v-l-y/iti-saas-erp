@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createConnection } from 'mysql2/promise';
 
-export const TEST_DB = 'iti_erp_test';
+export const TEST_DB = process.env.TEST_DB_NAME ?? 'iti_erp_test';
 
 /** Fresh test database: the real schema (renamed) plus all seed files. */
 export default async function setup() {

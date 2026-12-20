@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { clearToken } from '../src/auth/token';
 import { useAuthStore } from '../src/stores/auth';
 import type { Membership } from '../src/api/types';
+import { ROLE_PERMISSIONS } from '../src/auth/permissions';
 
 export function mockResponse(status: number, body?: unknown): Response {
   return {
@@ -41,6 +42,8 @@ export async function createTestContext(
       { path: '/staff', name: 'staff', component: Stub },
       { path: '/shifts', name: 'shifts', component: Stub },
       { path: '/trade-units', name: 'trade-units', component: Stub },
+      { path: '/roles', name: 'roles', component: Stub },
+      { path: '/staff/:membershipId/permissions', name: 'member-permissions', component: Stub },
     ],
   });
   await router.push(initialRoute);
@@ -54,10 +57,12 @@ export function stubFetch(handler: (url: string, init?: RequestInit) => Response
   return mock;
 }
 
+/** A membership as /auth/me returns it; permissions default to the built-in matrix for the role. */
 export function membership(overrides: Partial<Membership> & Pick<Membership, 'membershipId' | 'role'>): Membership {
   return {
     organization: { id: 1, name: 'Shiksha Society', status: 'ACTIVE' },
     institute: null,
+    permissions: [...(ROLE_PERMISSIONS[overrides.role.code] ?? [])],
     ...overrides,
   };
 }

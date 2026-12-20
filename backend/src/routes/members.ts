@@ -6,7 +6,7 @@ import { authorize } from '../auth/context.js';
 import type { Config } from '../config.js';
 import { inTransaction } from '../db/index.js';
 import { AppError, forbidden, notFound } from '../errors.js';
-import { createInvitation, findRole } from './invitations.js';
+import { createInvitation, findRole, assertCanGrant, rolePermissionCodes } from './invitations.js';
 import { id, mobile, orgParams } from './params.js';
 
 export const inviteBody = z
@@ -42,7 +42,8 @@ export function memberRoutes(app: FastifyInstance, config: Config) {
 
   /**
    * Invite staff. Organization-wide roles need org-wide members.manage; institute roles need
-   * members.manage in that institute. Nobody can grant a role broader than their own scope.
+   * members.manage in that institute. Nobody can grant a role broader than their own scope, or a
+   * role with permissions they do not hold themselves (matters for custom roles).
    */
   app.post('/orgs/:orgId/invitations', async (request, reply) => {
     const { orgId } = orgParams.parse(request.params);
@@ -51,7 +52,8 @@ export function memberRoutes(app: FastifyInstance, config: Config) {
     const instituteId = body.institute_id ?? null;
     if (role.scope === 'ORGANIZATION' && instituteId !== null) throw new AppError(422, 'ROLE_SCOPE', `${role.code} is an organization-wide role; do not give an institute`);
     if (role.scope === 'INSTITUTE' && instituteId === null) throw new AppError(422, 'ROLE_SCOPE', `${role.code} is an institute role; choose the institute`);
-    const { user } = await authorize(request, orgId, instituteId, 'members.manage');
+    const { user, access } = await authorize(request, orgId, instituteId, 'members.manage');
+    assertCanGrant(access.permissions, await rolePermissionCodes(app.db, role.id));
 
     const result = await inTransaction(app.db, async (tx) => {
       const invite = await createInvitation(tx, config, {

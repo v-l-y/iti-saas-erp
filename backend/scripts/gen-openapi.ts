@@ -11,6 +11,7 @@ import { acceptBody, loginBody } from '../src/auth/routes.js';
 import { createInstitute, updateInstitute } from '../src/routes/institutes.js';
 import { inviteBody } from '../src/routes/members.js';
 import { createOrg, updateOrg } from '../src/routes/organizations.js';
+import { overrideBody, roleBody, roleUpdateBody } from '../src/routes/roles.js';
 import { shiftBody, unitBody, unitUpdate } from '../src/routes/setup.js';
 
 type Json = Record<string, unknown>;
@@ -105,12 +106,35 @@ const paths: Json = {
     post: {
       tags: ['Staff'], summary: 'Invite staff with a role', description: 'Permission: members.manage at the role scope. Organization roles take no institute; institute roles need one.', security: secured,
       requestBody: body(inviteBody, { email: 'clerk@example.in', role_code: 'CLERK', institute_id: 1 }),
-      responses: { ...ok('Invitation created; token returned only outside production', { type: 'object', properties: { invitationId: { type: 'integer' }, token: { type: 'string' } } }, '201'), ...writeErrors, '422': err(['VALIDATION', 'UNKNOWN_ROLE', 'ROLE_SCOPE']) },
+      responses: { ...ok('Invitation created; token returned only outside production', { type: 'object', properties: { invitationId: { type: 'integer' }, token: { type: 'string' } } }, '201'), ...writeErrors, '403': err(['FORBIDDEN', 'CANNOT_GRANT', 'ORGANIZATION_READ_ONLY']), '422': err(['VALIDATION', 'UNKNOWN_ROLE', 'ROLE_SCOPE']) },
     },
   },
   '/orgs/{orgId}/members/{membershipId}/revoke': {
     parameters: [org, idParam('membershipId')],
     post: { tags: ['Staff'], summary: 'Revoke a membership (not your own, not the last ORG_ADMIN)', description: 'Permission: members.manage at the membership scope. Expires pending invitations for the same person, role and scope.', security: secured, responses: { ...ok('Revoked'), ...authErrors, '404': err(['NOT_FOUND']), '409': err(['LAST_ADMIN']) } },
+  },
+  '/orgs/{orgId}/roles': {
+    parameters: [org],
+    get: { tags: ['Staff'], summary: 'Built-in and custom roles with their permissions, plus the permission catalogue', description: 'Permission: members.view', security: secured, parameters: [intQuery('institute_id', 'Check members.view in this institute')], responses: { ...ok('Roles', { type: 'object', properties: { roles: { type: 'array', items: { $ref: '#/components/schemas/Role' } }, permissions: { type: 'array', items: { type: 'object', properties: { code: { type: 'string' }, module: { type: 'string' }, description: { type: 'string' } } } } } }), ...authErrors } },
+    post: {
+      tags: ['Staff'], summary: 'Create a custom role', description: 'Organization-wide members.manage. Built-in codes are reserved. The caller must hold every permission given (CANNOT_GRANT).', security: secured,
+      requestBody: body(roleBody, { code: 'CASHIER', name: 'Cashier', scope: 'INSTITUTE', permissions: ['institute.view', 'fees.view', 'fees.collect'] }),
+      responses: { ...ok('Created', { type: 'object', properties: { roleId: { type: 'integer' } } }, '201'), ...writeErrors, '403': err(['FORBIDDEN', 'CANNOT_GRANT', 'ORGANIZATION_READ_ONLY']), '422': err(['VALIDATION', 'UNKNOWN_PERMISSION', 'UNKNOWN_ROLE']) },
+    },
+  },
+  '/orgs/{orgId}/roles/{roleId}': {
+    parameters: [org, idParam('roleId')],
+    patch: { tags: ['Staff'], summary: 'Rename a custom role or replace its permissions', description: 'Organization-wide members.manage. Built-in roles cannot be changed (404).', security: secured, requestBody: body(roleUpdateBody), responses: { ...ok('Updated'), ...writeErrors, '403': err(['FORBIDDEN', 'CANNOT_GRANT', 'ORGANIZATION_READ_ONLY']), '404': err(['NOT_FOUND']), '422': err(['VALIDATION', 'UNKNOWN_PERMISSION', 'NOTHING_TO_UPDATE']) } },
+    delete: { tags: ['Staff'], summary: 'Delete an unused custom role', description: 'Organization-wide members.manage', security: secured, responses: { '204': { description: 'Deleted' }, ...authErrors, '404': err(['NOT_FOUND']), '409': err(['ROLE_IN_USE']) } },
+  },
+  '/orgs/{orgId}/members/{membershipId}/permissions': {
+    parameters: [org, idParam('membershipId')],
+    get: { tags: ['Staff'], summary: 'Per-person permission overrides of a membership', description: 'Permission: members.view', security: secured, responses: { ...ok('Overrides', listOf('overrides')), ...authErrors, '404': err(['NOT_FOUND']) } },
+    put: {
+      tags: ['Staff'], summary: 'Replace the per-person overrides (GRANT adds, DENY removes)', description: 'Organization-wide members.manage. Not on your own membership, not on ORG_ADMIN, GRANT only what you hold.', security: secured,
+      requestBody: body(overrideBody, { overrides: [{ permission_code: 'admission.manage', effect: 'DENY' }] }),
+      responses: { ...ok('Saved'), ...authErrors, '403': err(['FORBIDDEN', 'CANNOT_GRANT', 'ORGANIZATION_READ_ONLY']), '404': err(['NOT_FOUND']), '422': err(['VALIDATION', 'UNKNOWN_PERMISSION', 'DUPLICATE_OVERRIDE', 'ADMIN_OVERRIDE']) },
+    },
   },
   '/orgs/{orgId}/institutes/{instId}/shifts': {
     parameters: [org, inst],
@@ -170,6 +194,10 @@ const spec = {
           user: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' }, userType: { type: 'string', enum: ['STAFF', 'STUDENT', 'PLATFORM'] } } },
         },
       },
+      Role: {
+        type: 'object',
+        properties: { id: { type: 'integer' }, code: { type: 'string' }, name: { type: 'string' }, scope: { type: 'string', enum: ['ORGANIZATION', 'INSTITUTE'] }, custom: { type: 'boolean' }, permissions: { type: 'array', items: { type: 'string' } } },
+      },
       Me: {
         type: 'object',
         properties: {
@@ -183,6 +211,7 @@ const spec = {
                 organization: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' }, status: { type: 'string' } } },
                 institute: { type: ['object', 'null'], properties: { id: { type: 'integer' }, name: { type: 'string' } } },
                 role: { type: 'object', properties: { code: { type: 'string' }, name: { type: 'string' } } },
+                permissions: { type: 'array', items: { type: 'string' }, description: 'Effective permissions of this membership (role grants plus GRANT, minus DENY overrides)' },
               },
             },
           },

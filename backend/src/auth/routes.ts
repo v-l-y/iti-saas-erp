@@ -105,6 +105,7 @@ export function authRoutes(app: FastifyInstance, config: Config) {
         'o.status as organizationStatus',
         'i.id as instituteId',
         'i.official_name as instituteName',
+        'r.id as roleId',
         'r.code as roleCode',
         'r.name as roleName',
       ])
@@ -112,6 +113,34 @@ export function authRoutes(app: FastifyInstance, config: Config) {
       .where('m.status', '=', 'ACTIVE')
       .orderBy('o.display_name')
       .execute();
+
+    const membershipIds = rows.map((r) => Number(r.membershipId));
+    const permissionsByMembership = new Map<number, Set<string>>(membershipIds.map((id) => [id, new Set<string>()]));
+    if (membershipIds.length > 0) {
+      const grants = await app.db
+        .selectFrom('role_permissions as rp')
+        .innerJoin('permissions as p', 'p.id', 'rp.permission_id')
+        .select(['rp.role_id as roleId', 'p.code'])
+        .where('rp.role_id', 'in', [...new Set(rows.map((r) => r.roleId))])
+        .execute();
+      for (const r of rows) {
+        const set = permissionsByMembership.get(Number(r.membershipId))!;
+        grants.filter((g) => g.roleId === r.roleId).forEach((g) => set.add(g.code));
+      }
+      const overrides = await app.db
+        .selectFrom('membership_permission_overrides as o')
+        .innerJoin('permissions as p', 'p.id', 'o.permission_id')
+        .select(['o.membership_id as membershipId', 'p.code', 'o.effect'])
+        .where('o.membership_id', 'in', membershipIds)
+        .execute();
+      for (const o of overrides) {
+        const set = permissionsByMembership.get(Number(o.membershipId));
+        if (!set) continue;
+        if (o.effect === 'GRANT') set.add(o.code);
+        else set.delete(o.code);
+      }
+    }
+
     return {
       user: { id: user.id, name: user.name, userType: user.userType },
       memberships: rows.map((r) => ({
@@ -119,6 +148,7 @@ export function authRoutes(app: FastifyInstance, config: Config) {
         organization: { id: Number(r.organizationId), name: r.organizationName, status: r.organizationStatus },
         institute: r.instituteId ? { id: Number(r.instituteId), name: r.instituteName } : null,
         role: { code: r.roleCode, name: r.roleName },
+        permissions: [...(permissionsByMembership.get(Number(r.membershipId)) ?? [])].sort(),
       })),
     };
   });

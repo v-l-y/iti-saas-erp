@@ -23,6 +23,22 @@ const schema = z.object({
   THIRD_SHIFT_SIDH_CODES: z.string().default('3,8'),
   // Update auth_sessions.last_seen_at at most this often per session.
   SESSION_TOUCH_SECONDS: z.coerce.number().int().positive().default(300),
+  // Local directory for uploaded documents (never served without an authenticated check).
+  UPLOAD_DIR: z.string().default('./uploads'),
+  // Public web app origin used in invitation links inside outgoing messages.
+  PUBLIC_APP_URL: z.string().url().default('http://localhost:5173'),
+  // Outbox worker settings.
+  OUTBOX_POLL_SECONDS: z.coerce.number().int().positive().default(15),
+  OUTBOX_BATCH_SIZE: z.coerce.number().int().positive().default(20),
+  OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  // Optional SMTP relay for email (e.g. smtp://user:pass@smtp.example.in:587).
+  SMTP_URL: z.string().optional(),
+  MAIL_FROM: z.string().default('no-reply@iti-saas-erp.local'),
+  // Optional SMS gateway webhook. Receives JSON { to, message, templateCode } with bearer token.
+  SMS_WEBHOOK_URL: z.string().url().optional(),
+  SMS_WEBHOOK_TOKEN: z.string().optional(),
+  // Platform GST rate used when generating subscription invoices.
+  PLATFORM_GST_RATE_PCT: z.coerce.number().min(0).max(28).default(18),
 });
 
 export type Config = z.infer<typeof schema>;

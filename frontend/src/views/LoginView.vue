@@ -3,6 +3,7 @@ import { safeRedirect } from '../auth/redirect';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import FormAlert from '../components/FormAlert.vue';
+import LanguageToggle from '../components/LanguageToggle.vue';
 import { useAuthStore } from '../stores/auth';
 
 const auth = useAuthStore();
@@ -46,6 +47,8 @@ async function onSubmit(): Promise<void> {
           <p class="muted">ITI SaaS ERP · साइन इन करें</p>
         </div>
       </div>
+
+      <div class="auth-lang"><LanguageToggle /></div>
 
       <div v-if="sessionExpired" class="alert alert-warning" role="status">
         <p class="alert-message">Your session has expired. Please sign in again.</p>

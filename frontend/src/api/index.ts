@@ -13,6 +13,11 @@ import type {
   Member,
   Organization,
   OrgUpdateBody,
+  PermissionInfo,
+  PermissionOverride,
+  RoleBody,
+  RoleInfo,
+  RoleUpdateBody,
   Shift,
   ShiftBody,
   State,
@@ -78,6 +83,25 @@ export const api = {
     request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/trade-units/${unitId}`, {
       method: 'PATCH',
       body,
+    }),
+
+  // Roles and permission overrides
+  listRoles: (orgId: number, instituteId?: number) =>
+    request<{ roles: RoleInfo[]; permissions: PermissionInfo[] }>(
+      `/orgs/${orgId}/roles${instituteId !== undefined ? `?institute_id=${instituteId}` : ''}`,
+    ),
+  createRole: (orgId: number, body: RoleBody) =>
+    request<{ roleId: number }>(`/orgs/${orgId}/roles`, { method: 'POST', body }),
+  updateRole: (orgId: number, roleId: number, body: RoleUpdateBody) =>
+    request<{ ok: true }>(`/orgs/${orgId}/roles/${roleId}`, { method: 'PATCH', body }),
+  deleteRole: (orgId: number, roleId: number) =>
+    request<void>(`/orgs/${orgId}/roles/${roleId}`, { method: 'DELETE' }),
+  getMembershipPermissions: (orgId: number, membershipId: number) =>
+    request<{ overrides: PermissionOverride[] }>(`/orgs/${orgId}/members/${membershipId}/permissions`),
+  setMembershipPermissions: (orgId: number, membershipId: number, overrides: PermissionOverride[]) =>
+    request<{ ok: true }>(`/orgs/${orgId}/members/${membershipId}/permissions`, {
+      method: 'PUT',
+      body: { overrides },
     }),
 
   // Masters

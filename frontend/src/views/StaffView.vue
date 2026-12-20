@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import { api } from '../api';
 import type { InviteBody, Member } from '../api/types';
-import { BUILT_IN_ROLES } from '../auth/permissions';
+import { BUILT_IN_ROLES, type Permission } from '../auth/permissions';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
 
@@ -13,6 +13,9 @@ const router = useRouter();
 const members = ref<Member[]>([]);
 const loading = ref(false);
 const error = ref<unknown>(null);
+const availableRoles = ref<{ code: string; name: string; scope: 'ORGANIZATION' | 'INSTITUTE'; permissions: string[] | null }[]>(
+  BUILT_IN_ROLES.map((r) => ({ code: r.code, name: r.name, scope: r.scope, permissions: null })),
+);
 
 const filterInstituteId = ref('');
 const showInvite = ref(false);
@@ -43,12 +46,19 @@ const canInviteAny = computed(
   () => canInviteOrg.value || invitableInstitutes.value.some((i) => auth.canInInstitute('members.manage', i.id)),
 );
 
-const roleOptions = computed(() =>
-  BUILT_IN_ROLES.filter((role) =>
-    role.scope === 'ORGANIZATION' ? canInviteOrg.value : invitableInstitutes.value.length > 0,
-  ),
-);
-const selectedRole = computed(() => BUILT_IN_ROLES.find((r) => r.code === inviteRole.value) ?? null);
+/** A role can be offered only if the inviter holds all its permissions (the API enforces the same). */
+function canGrantRole(role: { scope: string; permissions: string[] | null }): boolean {
+  const perms = (role.permissions ?? []) as Permission[];
+  if (role.scope === 'ORGANIZATION') return canInviteOrg.value && perms.every((p) => auth.canOrg(p));
+  return invitableInstitutes.value.some((inst) => perms.every((p) => auth.canInInstitute(p, inst.id)));
+}
+
+const roleOptions = computed(() => availableRoles.value.filter(canGrantRole));
+
+function canEditPermissions(member: Member): boolean {
+  return auth.canOrg('members.manage') && !auth.readOnly && member.status === 'ACTIVE' && member.user_id !== auth.user?.id && member.role_code !== 'ORG_ADMIN';
+}
+const selectedRole = computed(() => availableRoles.value.find((r) => r.code === inviteRole.value) ?? null);
 const needsInstitute = computed(() => selectedRole.value?.scope === 'INSTITUTE');
 const inviteInstitutes = computed(() =>
   selectedRole.value?.scope === 'INSTITUTE' ? invitableInstitutes.value : [],
@@ -95,6 +105,17 @@ async function load(): Promise<void> {
     const instituteId = filterInstituteId.value ? Number(filterInstituteId.value) : undefined;
     const result = await api.listMembers(auth.activeOrgId, instituteId);
     members.value = result.members;
+    try {
+      const roles = await api.listRoles(
+        auth.activeOrgId,
+        instituteId ?? auth.activeInstituteId ?? undefined,
+      );
+      if (roles.roles.length > 0) {
+        availableRoles.value = roles.roles.map((r) => ({ code: r.code, name: r.name, scope: r.scope, permissions: r.permissions }));
+      }
+    } catch {
+      // Keep the built-in role list as a fallback; the API still enforces permissions.
+    }
   } catch (err) {
     error.value = err;
   } finally {
@@ -379,6 +400,12 @@ watch(
                 </td>
                 <td>{{ formatDate(member.created_at) }}</td>
                 <td>
+                  <RouterLink
+                    v-if="canEditPermissions(member)"
+                    :to="{ name: 'member-permissions', params: { membershipId: member.id } }"
+                    class="btn btn-secondary btn-small"
+                    :data-testid="`permissions-${member.id}`"
+                  >Permissions</RouterLink>
                   <template v-if="canRevoke(member)">
                     <template v-if="pendingRevokeId === member.id">
                       <button

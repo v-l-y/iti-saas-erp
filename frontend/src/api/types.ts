@@ -33,11 +33,41 @@ export interface LoginResult {
   user: User;
 }
 
+export interface RoleInfo {
+  id: number;
+  code: string;
+  name: string;
+  scope: 'ORGANIZATION' | 'INSTITUTE';
+  custom: boolean;
+  permissions: string[];
+}
+
+export interface PermissionInfo {
+  code: string;
+  module: string;
+  description: string | null;
+}
+
+export interface RoleBody {
+  code: string;
+  name: string;
+  scope: 'ORGANIZATION' | 'INSTITUTE';
+  base_role_code?: string;
+  permissions: string[];
+}
+
+export interface RoleUpdateBody {
+  name?: string;
+  permissions?: string[];
+}
+
 export interface Membership {
   membershipId: number;
   organization: { id: number; name: string; status: OrgStatus };
   institute: { id: number; name: string } | null;
   role: { code: string; name: string };
+  /** Effective permissions from the API (role grants plus membership overrides). */
+  permissions: string[];
 }
 
 export interface MeResponse {
@@ -175,4 +205,9 @@ export interface Trade {
   seats_per_unit: number;
   curriculum_version: string | null;
   nsqf_level: number | null;
+}
+
+export interface PermissionOverride {
+  permission_code: string;
+  effect: 'GRANT' | 'DENY';
 }

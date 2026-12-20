@@ -22,12 +22,14 @@ Every error has the same shape:
 | 403 | `ORGANIZATION_READ_ONLY` | Organization suspended or cancelled; only reads allowed |
 | 403 | `NO_SUBSCRIPTION` | No live subscription |
 | 403 | `PLAN_LIMIT` | Plan limit reached (e.g. number of institutes) |
+| 403 | `CANNOT_GRANT` | Tried to give (by role, custom role or override) a permission you do not hold yourself |
 | 403 | `USER_NOT_ACTIVE` | The invited person's account is disabled or is not a staff account |
 | 404 | `NOT_FOUND` | Record not found in this organization |
 | 404 | `INVITATION_INVALID` | Invitation unknown or already used |
 | 409 | `DUPLICATE` | Unique key clash; `details.key` names it |
 | 409 | `IN_USE` | Record referenced elsewhere |
 | 409 | `LAST_ADMIN` | Revoking this membership would leave the organization without an active ORG_ADMIN |
+| 409 | `ROLE_IN_USE` | A custom role is assigned to staff or has pending invitations, so it cannot be deleted |
 | 409 | `INVITATION_SUPERSEDED` | The access was revoked after this invitation was sent |
 | 410 | `INVITATION_EXPIRED` | Invitation past its expiry |
 | 422 | `VALIDATION` | Input failed validation (including unknown fields on PATCH and impossible dates); `details` lists fields |
@@ -37,6 +39,9 @@ Every error has the same shape:
 | 422 | `INVALID_VALUE` | A value is not valid for its column (e.g. out of range) |
 | 422 | `THIRD_SHIFT_DST_ONLY` | Third-shift unit (SIDH shift 3, and 8 by default) outside DST mode |
 | 422 | `UNIT_DE_AFFILIATED` | A de-affiliated trade unit cannot be reactivated |
+| 422 | `UNKNOWN_PERMISSION` | A permission code that does not exist |
+| 422 | `DUPLICATE_OVERRIDE` | The same permission listed twice in one override request |
+| 422 | `ADMIN_OVERRIDE` | Overrides cannot be set on an ORG_ADMIN membership; give another role instead |
 | 422 | `ROLE_SCOPE` | Organization role given an institute, or institute role without one |
 | 422 | `UNKNOWN_PLAN` / `UNKNOWN_ROLE` / `UNKNOWN_TRADE` | Unknown code or id |
 | 422 | `SHIFT_NOT_ALLOWED` | SIDH shift 6/7/8 on a trade that is not 6-month |
@@ -67,10 +72,13 @@ Ends the current session. `204`.
   "user": { "id": 7, "name": "Org Admin", "userType": "STAFF" },
   "memberships": [
     { "membershipId": 3, "organization": { "id": 2, "name": "Shiksha Society", "status": "ACTIVE" },
-      "institute": null, "role": { "code": "ORG_ADMIN", "name": "Organization administrator" } }
+      "institute": null, "role": { "code": "ORG_ADMIN", "name": "Organization administrator" },
+      "permissions": ["audit.view", "fees.approve", "..."] }
   ]
 }
 ```
+`permissions` is the effective list for that membership: the role's permissions plus `GRANT`
+overrides, minus `DENY` overrides. The web app shows or hides actions from it; the API still checks.
 
 ### POST /auth/invitations/accept
 ```json
@@ -109,6 +117,15 @@ All organizations with plan and subscription status.
 | GET | `/orgs/:orgId/members?institute_id=` | `members.view` | Org-wide admins see all; others see their institutes |
 | POST | `/orgs/:orgId/invitations` | `members.manage` at the role's scope | `{ email?, mobile?, role_code, institute_id? }` |
 | POST | `/orgs/:orgId/members/:membershipId/revoke` | `members.manage` | Not yourself, not the last active ORG_ADMIN; expires that person's pending invitations for the same role |
+| GET | `/orgs/:orgId/roles?institute_id=` | `members.view` | `{ roles: [{ id, code, name, scope, custom, permissions }], permissions: [{ code, module, description }] }` |
+| POST | `/orgs/:orgId/roles` | `members.manage` org-wide | `{ code, name, scope: ORGANIZATION\|INSTITUTE, permissions[], base_role_code? }`; built-in codes reserved |
+| PATCH | `/orgs/:orgId/roles/:roleId` | `members.manage` org-wide | `{ name?, permissions? }`; custom roles only (built-in → 404) |
+| DELETE | `/orgs/:orgId/roles/:roleId` | `members.manage` org-wide | `204`; refused while assigned or invited (`ROLE_IN_USE`) |
+| GET | `/orgs/:orgId/members/:membershipId/permissions` | `members.view` | `{ overrides: [{ permission_code, effect }] }` |
+| PUT | `/orgs/:orgId/members/:membershipId/permissions` | `members.manage` org-wide | `{ overrides: [{ permission_code, effect: GRANT\|DENY }] }` replaces all; not on yourself or an ORG_ADMIN |
+
+The invite form, custom roles and `GRANT` overrides all follow one rule: **you can only give
+permissions you hold yourself** (`403 CANNOT_GRANT`). Removing a permission is always allowed.
 
 ## Institutes
 

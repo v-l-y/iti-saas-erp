@@ -13,7 +13,7 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
 export const API_BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api').replace(/\/$/, '');
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
   /** Set false for public endpoints (login, invitation acceptance). */
   auth?: boolean;

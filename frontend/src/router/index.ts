@@ -7,7 +7,9 @@ import AcceptInvitationView from '../views/AcceptInvitationView.vue';
 import InstituteFormView from '../views/InstituteFormView.vue';
 import InstitutesView from '../views/InstitutesView.vue';
 import LoginView from '../views/LoginView.vue';
+import MemberPermissionsView from '../views/MemberPermissionsView.vue';
 import OrganizationView from '../views/OrganizationView.vue';
+import RolesView from '../views/RolesView.vue';
 import ShiftsView from '../views/ShiftsView.vue';
 import StaffView from '../views/StaffView.vue';
 import TradeUnitsView from '../views/TradeUnitsView.vue';
@@ -62,6 +64,18 @@ export const router = createRouter({
           name: 'staff',
           component: StaffView,
           meta: { title: 'Staff' },
+        },
+        {
+          path: 'staff/:membershipId/permissions',
+          name: 'member-permissions',
+          component: MemberPermissionsView,
+          meta: { title: 'Permissions' },
+        },
+        {
+          path: 'roles',
+          name: 'roles',
+          component: RolesView,
+          meta: { title: 'Roles' },
         },
         {
           path: 'shifts',

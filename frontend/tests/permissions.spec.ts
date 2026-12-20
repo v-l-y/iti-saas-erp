@@ -37,9 +37,24 @@ describe('built-in role permission matrix', () => {
     expect(roleHasPermission('INSTRUCTOR', 'fees.view')).toBe(false);
   });
 
-  it('treats unknown custom roles conservatively in the UI', () => {
-    expect(roleHasPermission('CUSTOM_ROLE', 'org.view')).toBe(false);
-    expect(roleHasPermission('CUSTOM_ROLE', 'setup.manage')).toBe(false);
+});
+
+describe('custom roles', () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  it('uses the permissions /auth/me returns, so custom roles and overrides work', () => {
+    const auth = useAuthStore();
+    auth.memberships = [
+      membership({
+        membershipId: 9,
+        institute: { id: 5, name: 'Govt ITI Patna' },
+        role: { code: 'CASHIER', name: 'Cashier' },
+        permissions: ['institute.view', 'fees.view', 'fees.collect'],
+      }),
+    ];
+    auth.activeOrgId = 1;
+    expect(auth.canInInstitute('fees.collect', 5)).toBe(true);
+    expect(auth.canInInstitute('setup.view', 5)).toBe(false);
   });
 });
 
