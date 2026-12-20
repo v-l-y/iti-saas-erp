@@ -2149,6 +2149,827 @@ export interface paths {
         };
         trace?: never;
     };
+    "/platform/trades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a trade (CTS) to the global master (platform admins) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "dgt_trade_code": "ELEC",
+                     *       "name": "Electrician",
+                     *       "trade_type": "ENGINEERING",
+                     *       "duration_months": 24,
+                     *       "min_qualification": "10TH",
+                     *       "seats_per_unit": 20,
+                     *       "min_age_years": 14
+                     *     }
+                     */
+                    "application/json": {
+                        dgt_trade_code: string;
+                        name: string;
+                        name_hi?: string | null;
+                        sector?: string | null;
+                        /** @enum {string} */
+                        trade_type: "ENGINEERING" | "NON_ENGINEERING";
+                        duration_months: 6 | 12 | 24;
+                        /** @enum {string} */
+                        min_qualification: "8TH" | "10TH" | "12TH";
+                        min_age_years?: number;
+                        curriculum_version?: string | null;
+                        nsqf_level?: number | null;
+                        seats_per_unit: number;
+                        /** @enum {string} */
+                        status?: "ACTIVE" | "INACTIVE";
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            tradeId?: number;
+                        };
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (DUPLICATE) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (VALIDATION, RULE_VIOLATION, INVALID_REFERENCE, INVALID_VALUE, TOO_LONG) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/trades/{tradeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tradeId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a trade (unknown fields are refused) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tradeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        dgt_trade_code?: string;
+                        name?: string;
+                        name_hi?: string | null;
+                        sector?: string | null;
+                        /** @enum {string} */
+                        trade_type?: "ENGINEERING" | "NON_ENGINEERING";
+                        duration_months?: 6 | 12 | 24;
+                        /** @enum {string} */
+                        min_qualification?: "8TH" | "10TH" | "12TH";
+                        min_age_years?: number;
+                        curriculum_version?: string | null;
+                        nsqf_level?: number | null;
+                        seats_per_unit?: number;
+                        /** @enum {string} */
+                        status?: "ACTIVE" | "INACTIVE";
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (NOT_FOUND) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (DUPLICATE) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (VALIDATION, NOTHING_TO_UPDATE) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/platform/trade-subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a subject to a trade (platform admins)
+         * @description Pass marks cannot be more than maximum marks.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "cts_trade_id": 1,
+                     *       "course_year": 1,
+                     *       "subject_code": "TT1",
+                     *       "name": "Trade Theory 1",
+                     *       "assessment_type": "TRADE_THEORY",
+                     *       "max_marks": 100,
+                     *       "pass_marks": 33
+                     *     }
+                     */
+                    "application/json": {
+                        cts_trade_id: number;
+                        course_year: 1 | 2;
+                        subject_code: string;
+                        name: string;
+                        /** @enum {string} */
+                        assessment_type: "TRADE_THEORY" | "WORKSHOP_CALC_SCIENCE" | "ENGINEERING_DRAWING" | "EMPLOYABILITY_SKILLS" | "TRADE_PRACTICAL" | "FORMATIVE" | "OJT_PROJECT" | "OTHER";
+                        max_marks: number;
+                        pass_marks: number;
+                        effective_from_session_id?: number | null;
+                        /** @enum {string} */
+                        status?: "ACTIVE" | "INACTIVE";
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            subjectId?: number;
+                        };
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (DUPLICATE) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (VALIDATION, UNKNOWN_TRADE, RULE_VIOLATION) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/trade-subjects/{subjectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subjectId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a subject (the trade cannot change) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    subjectId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        course_year?: 1 | 2;
+                        subject_code?: string;
+                        name?: string;
+                        /** @enum {string} */
+                        assessment_type?: "TRADE_THEORY" | "WORKSHOP_CALC_SCIENCE" | "ENGINEERING_DRAWING" | "EMPLOYABILITY_SKILLS" | "TRADE_PRACTICAL" | "FORMATIVE" | "OJT_PROJECT" | "OTHER";
+                        max_marks?: number;
+                        pass_marks?: number;
+                        effective_from_session_id?: number | null;
+                        /** @enum {string} */
+                        status?: "ACTIVE" | "INACTIVE";
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (NOT_FOUND) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (DUPLICATE) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (VALIDATION, NOTHING_TO_UPDATE, RULE_VIOLATION) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/platform/academic-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add an academic session (platform admins) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "session_year": 2027,
+                     *       "session_code": "S27",
+                     *       "label": "2027-28"
+                     *     }
+                     */
+                    "application/json": {
+                        session_year: number;
+                        session_code: string;
+                        label: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            sessionId?: number;
+                        };
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (DUPLICATE) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (VALIDATION, RULE_VIOLATION, INVALID_REFERENCE, INVALID_VALUE, TOO_LONG) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/academic-sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change an academic session */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    sessionId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        session_year?: number;
+                        session_code?: string;
+                        label?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (NOT_FOUND) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (DUPLICATE) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (VALIDATION, NOTHING_TO_UPDATE) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/platform/exam-cycles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an exam cycle with its eligibility rules (platform admins)
+         * @description The entry window must end on or after it starts; the makeup limit cannot be more than the minimum attendance.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AITT-2027-07-MAINS",
+                     *       "name": "AITT Mains 2027",
+                     *       "cycle_type": "MAINS",
+                     *       "eligibility_entry_start": "2027-04-01",
+                     *       "eligibility_entry_end": "2027-04-30",
+                     *       "min_attendance_pct": 80,
+                     *       "min_fa_pct": 60,
+                     *       "cbt_fee_per_trainee": 213,
+                     *       "source_order_reference": "DGT-15013/2027"
+                     *     }
+                     */
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        /** @enum {string} */
+                        cycle_type: "MAINS" | "SUPPLEMENTARY" | "LEFTOVER";
+                        /** @enum {string} */
+                        training_pattern?: "REGULAR" | "BATCH_I" | "BATCH_II" | "ALL";
+                        eligibility_entry_start: string;
+                        eligibility_entry_end: string;
+                        exam_start_date?: string | null;
+                        exam_end_date?: string | null;
+                        min_attendance_pct?: number;
+                        min_makeup_attendance_pct?: number | null;
+                        min_fa_pct?: number;
+                        fa_max_marks?: number | null;
+                        cbt_fee_required?: boolean;
+                        cbt_fee_per_trainee?: number | null;
+                        min_learning_hours?: number | null;
+                        min_ojt_hours?: number | null;
+                        practical_fee_required?: boolean;
+                        source_order_reference: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            cycleId?: number;
+                        };
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (DUPLICATE) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (VALIDATION, RULE_VIOLATION) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/exam-cycles/{cycleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cycleId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change an exam cycle (same rules as create) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    cycleId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code?: string;
+                        name?: string;
+                        /** @enum {string} */
+                        cycle_type?: "MAINS" | "SUPPLEMENTARY" | "LEFTOVER";
+                        /** @enum {string} */
+                        training_pattern?: "REGULAR" | "BATCH_I" | "BATCH_II" | "ALL";
+                        eligibility_entry_start?: string;
+                        eligibility_entry_end?: string;
+                        exam_start_date?: string | null;
+                        exam_end_date?: string | null;
+                        min_attendance_pct?: number;
+                        min_makeup_attendance_pct?: number | null;
+                        min_fa_pct?: number;
+                        fa_max_marks?: number | null;
+                        cbt_fee_required?: boolean;
+                        cbt_fee_per_trainee?: number | null;
+                        min_learning_hours?: number | null;
+                        min_ojt_hours?: number | null;
+                        practical_fee_required?: boolean;
+                        source_order_reference?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (NOT_FOUND) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (DUPLICATE) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (VALIDATION, NOTHING_TO_UPDATE, RULE_VIOLATION) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/masters/states": {
         parameters: {
             query?: never;
@@ -2293,6 +3114,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/masters/trade-subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List subjects */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only this trade */
+                    trade_id?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description subjects */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            subjects?: Record<string, never>[];
+                        };
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/masters/academic-sessions": {
         parameters: {
             query?: never;
@@ -2368,6 +3239,53 @@ export interface paths {
                     content: {
                         "application/json": {
                             intakes?: Record<string, never>[];
+                        };
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/masters/exam-cycles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List examCycles */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description examCycles */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            examCycles?: Record<string, never>[];
                         };
                     };
                 };

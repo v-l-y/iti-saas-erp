@@ -5,6 +5,7 @@ import { id } from './params.js';
 
 const stateQuery = z.object({ state_id: id.optional() });
 const sessionQuery = z.object({ session_id: id.optional() });
+const tradeQuery = z.object({ trade_id: id.optional() });
 
 /** Global masters maintained by the platform. Read-only for every signed-in user. */
 export function masterRoutes(app: FastifyInstance) {
@@ -30,6 +31,37 @@ export function masterRoutes(app: FastifyInstance) {
       .orderBy('name')
       .execute();
     return { trades };
+  });
+
+  app.get('/masters/trade-subjects', async (request) => {
+    requireUser(request);
+    const { trade_id } = tradeQuery.parse(request.query);
+    let q = app.db
+      .selectFrom('trade_subjects as s')
+      .innerJoin('cts_trades as t', 't.id', 's.cts_trade_id')
+      .select([
+        's.id', 's.cts_trade_id', 't.name as trade_name', 's.course_year', 's.subject_code', 's.name',
+        's.assessment_type', 's.max_marks', 's.pass_marks', 's.status',
+      ])
+      .orderBy('t.name')
+      .orderBy('s.course_year')
+      .orderBy('s.subject_code');
+    if (trade_id) q = q.where('s.cts_trade_id', '=', trade_id);
+    return { subjects: await q.execute() };
+  });
+
+  app.get('/masters/exam-cycles', async (request) => {
+    requireUser(request);
+    const cycles = await app.db
+      .selectFrom('exam_cycles')
+      .select([
+        'id', 'code', 'name', 'cycle_type', 'training_pattern', 'eligibility_entry_start', 'eligibility_entry_end',
+        'exam_start_date', 'exam_end_date', 'min_attendance_pct', 'min_makeup_attendance_pct', 'min_fa_pct', 'fa_max_marks',
+        'cbt_fee_required', 'cbt_fee_per_trainee', 'practical_fee_required', 'source_order_reference',
+      ])
+      .orderBy('eligibility_entry_start', 'desc')
+      .execute();
+    return { examCycles: cycles };
   });
 
   app.get('/masters/academic-sessions', async (request) => {

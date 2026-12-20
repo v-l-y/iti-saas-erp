@@ -217,6 +217,35 @@ code {
   border-bottom-color: #8fd3e0;
 }
 
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.tab {
+  background: none;
+  border: 1px solid var(--border, #d7dee3);
+  border-radius: 999px;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.4rem 0.9rem;
+}
+
+.tab:hover {
+  color: var(--text);
+  border-color: var(--text);
+}
+
+.tab.tab-active,
+.tab.tab-active:hover {
+  background: var(--text);
+  border-color: var(--text);
+  color: #fff;
+}
+
 .app-main {
   width: 100%;
   max-width: 1200px;
@@ -434,6 +463,24 @@ select:disabled {
 .btn-small {
   padding: 0.35rem 0.6rem;
   font-size: 0.82rem;
+}
+
+.row-actions {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.card-head h2 {
+  margin-bottom: 0;
 }
 
 .btn-block {

@@ -9,6 +9,7 @@ import { instituteRoutes } from './routes/institutes.js';
 import { masterRoutes } from './routes/masters.js';
 import { memberRoutes } from './routes/members.js';
 import { organizationRoutes } from './routes/organizations.js';
+import { platformMasterRoutes } from './routes/platform-masters.js';
 import { roleRoutes } from './routes/roles.js';
 import { setupRoutes } from './routes/setup.js';
 
@@ -37,6 +38,7 @@ export async function buildApp(config: Config, db: Database = createDatabase(con
   instituteRoutes(app);
   memberRoutes(app, config);
   masterRoutes(app);
+  platformMasterRoutes(app);
   setupRoutes(app, config);
   roleRoutes(app);
 

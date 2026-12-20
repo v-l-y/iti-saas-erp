@@ -39,3 +39,40 @@ test('platform admin → all organizations → onboard a new organization', asyn
   await expect(row).toBeVisible();
   await expect(row.getByRole('cell', { name: 'TRIAL', exact: true }).first()).toBeVisible();
 });
+
+test('platform admin → masters → plans, trades, sessions and exam cycles', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email or mobile').fill(platformEmail);
+  await page.getByLabel('Password').fill(platformPassword);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  await page.getByRole('link', { name: 'Masters' }).click();
+  await expect(page).toHaveURL(/\/platform\/masters$/);
+  await expect(page.getByRole('heading', { name: 'Platform masters' })).toBeVisible();
+  const plans = page.getByTestId('master-plans');
+  await expect(plans).toBeVisible();
+  await expect(plans).toContainText('TRIAL');
+
+  await page.getByTestId('tab-trades').click();
+  await expect(page.getByTestId('master-trades')).toBeVisible();
+
+  // A new trade goes into the global master and shows up in the table.
+  await page.getByTestId('add-trade').click();
+  await page.getByTestId('mf-dgt_trade_code').fill('E2E-WLD');
+  await page.getByTestId('mf-name').fill('E2E Welder');
+  await page.getByTestId('mf-trade_type').selectOption('ENGINEERING');
+  await page.getByTestId('mf-duration_months').selectOption('12');
+  await page.getByTestId('mf-min_qualification').selectOption('10TH');
+  await page.getByTestId('mf-seats_per_unit').fill('16');
+  await page.screenshot({ path: 'test-results/platform-masters-form.png', fullPage: true });
+  await page.getByTestId('master-form').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByTestId('master-trades')).toContainText('E2E Welder');
+  await page.screenshot({ path: 'test-results/platform-masters-saved.png', fullPage: true });
+
+  await page.getByTestId('tab-sessions').click();
+  await expect(page.getByTestId('master-sessions')).toBeVisible();
+
+  await page.getByTestId('tab-exam-cycles').click();
+  await expect(page.getByTestId('master-plans')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/platform-masters.png', fullPage: true });
+});

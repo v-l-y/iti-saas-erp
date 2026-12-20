@@ -46,6 +46,7 @@ export async function createTestContext(
       { path: '/staff/:membershipId/permissions', name: 'member-permissions', component: Stub },
       { path: '/platform/organizations', name: 'platform-organizations', component: Stub },
       { path: '/platform/organizations/new', name: 'platform-organization-new', component: Stub },
+      { path: '/platform/masters', name: 'platform-masters', component: Stub },
     ],
   });
   await router.push(initialRoute);

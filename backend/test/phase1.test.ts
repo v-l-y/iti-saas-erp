@@ -238,6 +238,145 @@ describe('masters', () => {
     const trades = await app.inject({ method: 'GET', url: '/masters/trades', headers: auth(token) });
     expect(trades.json().trades.length).toBeGreaterThanOrEqual(2);
   });
+
+  it('lists trade subjects, filtered by trade', async () => {
+    const { token } = await onboard('TRIAL');
+    const subjectCode = `TT-${uniq()}`;
+    await app.db.insertInto('trade_subjects').values({
+      cts_trade_id: m.trade2y, course_year: 1, subject_code: subjectCode, name: 'Trade Theory 1',
+      assessment_type: 'TRADE_THEORY', max_marks: 100, pass_marks: 33,
+    }).execute();
+
+    const res = await app.inject({ method: 'GET', url: `/masters/trade-subjects?trade_id=${m.trade2y}`, headers: auth(token) });
+    expect(res.statusCode, res.body).toBe(200);
+    const subjects = res.json().subjects as { subject_code: string; cts_trade_id: number; trade_name: string }[];
+    const own = subjects.filter((s) => s.subject_code === subjectCode);
+    expect(own).toHaveLength(1);
+    expect(own[0].trade_name).toBe('Electrician');
+
+    const other = await app.inject({ method: 'GET', url: `/masters/trade-subjects?trade_id=${m.trade6m}`, headers: auth(token) });
+    expect(other.json().subjects.some((s: { subject_code: string }) => s.subject_code === subjectCode)).toBe(false);
+    expect((await app.inject({ method: 'GET', url: '/masters/trade-subjects?trade_id=abc', headers: auth(token) })).statusCode).toBe(422);
+  });
+
+  it('lists exam cycles with their eligibility rules', async () => {
+    const { token } = await onboard('TRIAL');
+    const code = `AITT-${uniq()}-MAINS`;
+    await app.db.insertInto('exam_cycles').values({
+      code, name: 'AITT Mains', cycle_type: 'MAINS', eligibility_entry_start: '2026-04-01',
+      eligibility_entry_end: '2026-04-30', min_attendance_pct: '80.00', min_fa_pct: '60.00', source_order_reference: 'DGT/2026/1',
+    }).execute();
+    const res = await app.inject({ method: 'GET', url: '/masters/exam-cycles', headers: auth(token) });
+    expect(res.statusCode, res.body).toBe(200);
+    const cycle = (res.json().examCycles as { code: string; min_attendance_pct: string; source_order_reference: string }[]).find((c) => c.code === code);
+    expect(cycle?.min_attendance_pct).toBe('80.00');
+    expect(cycle?.source_order_reference).toBe('DGT/2026/1');
+  });
+});
+
+describe('platform masters editing', () => {
+  const tradeCode = () => `T${uniq().toUpperCase().slice(-6)}`;
+  const tradePayload = (code: string) => ({
+    dgt_trade_code: code, name: 'Welder', trade_type: 'ENGINEERING', duration_months: 12,
+    min_qualification: '10TH', seats_per_unit: 16,
+  });
+  const cyclePayload = (extra: Record<string, unknown> = {}) => ({
+    code: `AITT-${uniq().toUpperCase()}`, name: 'AITT Mains', cycle_type: 'MAINS',
+    eligibility_entry_start: '2027-04-01', eligibility_entry_end: '2027-04-30',
+    source_order_reference: 'DGT/2027/1', ...extra,
+  });
+
+  it('lets only platform admins create and change masters', async () => {
+    const { token } = await onboard('TRIAL');
+    const res = await app.inject({ method: 'POST', url: '/platform/trades', headers: auth(token), payload: tradePayload(tradeCode()) });
+    expect(res.statusCode).toBe(403);
+    expect((await app.inject({ method: 'POST', url: '/platform/trades', payload: tradePayload(tradeCode()) })).statusCode).toBe(401);
+  });
+
+  it('creates and changes a trade', async () => {
+    const code = tradeCode();
+    const created = await app.inject({
+      method: 'POST', url: '/platform/trades', headers: auth(platformToken),
+      payload: { ...tradePayload(code), min_age_years: 15, nsqf_level: 4 },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const tradeId = created.json().tradeId as number;
+    const trades = (await app.inject({ method: 'GET', url: '/masters/trades', headers: auth(platformToken) })).json().trades as { dgt_trade_code: string; min_age_years: number; seats_per_unit: number }[];
+    const trade = trades.find((t) => t.dgt_trade_code === code);
+    expect(trade?.min_age_years).toBe(15);
+    expect(trade?.seats_per_unit).toBe(16);
+
+    expect((await app.inject({ method: 'PATCH', url: `/platform/trades/${tradeId}`, headers: auth(platformToken), payload: { seats_per_unit: 24 } })).statusCode).toBe(200);
+    const after = (await app.inject({ method: 'GET', url: '/masters/trades', headers: auth(platformToken) })).json().trades as { dgt_trade_code: string; seats_per_unit: number }[];
+    expect(after.find((t) => t.dgt_trade_code === code)?.seats_per_unit).toBe(24);
+
+    expect((await app.inject({ method: 'POST', url: '/platform/trades', headers: auth(platformToken), payload: tradePayload(code) })).statusCode).toBe(409);
+    expect((await app.inject({ method: 'PATCH', url: `/platform/trades/${tradeId}`, headers: auth(platformToken), payload: { bogus: 1 } })).statusCode).toBe(422);
+    const empty = await app.inject({ method: 'PATCH', url: `/platform/trades/${tradeId}`, headers: auth(platformToken), payload: {} });
+    expect(empty.json().error.code).toBe('NOTHING_TO_UPDATE');
+    expect((await app.inject({ method: 'PATCH', url: '/platform/trades/99999999', headers: auth(platformToken), payload: { seats_per_unit: 20 } })).statusCode).toBe(404);
+
+    const audit = await app.db.selectFrom('audit_logs').select('action').where('entity_type', '=', 'cts_trade').where('entity_id', '=', tradeId).orderBy('id').execute();
+    expect(audit.map((a) => a.action)).toEqual(['TRADE_CREATED', 'TRADE_UPDATED']);
+  });
+
+  it('adds subjects to a trade and enforces the marks rule', async () => {
+    const tradeId = (await app.inject({ method: 'POST', url: '/platform/trades', headers: auth(platformToken), payload: tradePayload(tradeCode()) })).json().tradeId as number;
+    const base = {
+      cts_trade_id: tradeId, course_year: 1, subject_code: 'TT1', name: 'Trade Theory',
+      assessment_type: 'TRADE_THEORY', max_marks: 100, pass_marks: 33,
+    };
+    const created = await app.inject({ method: 'POST', url: '/platform/trade-subjects', headers: auth(platformToken), payload: base });
+    expect(created.statusCode, created.body).toBe(201);
+    const subjectId = created.json().subjectId as number;
+
+    const unknownTrade = await app.inject({ method: 'POST', url: '/platform/trade-subjects', headers: auth(platformToken), payload: { ...base, cts_trade_id: 99999999 } });
+    expect(unknownTrade.json().error.code).toBe('UNKNOWN_TRADE');
+    const tooManyMarks = await app.inject({ method: 'POST', url: '/platform/trade-subjects', headers: auth(platformToken), payload: { ...base, pass_marks: 120 } });
+    expect(tooManyMarks.statusCode).toBe(422);
+    expect(tooManyMarks.json().error.details.constraint).toBe('chk_subject_marks');
+    expect((await app.inject({ method: 'PATCH', url: `/platform/trade-subjects/${subjectId}`, headers: auth(platformToken), payload: { max_marks: 20 } })).json().error.code).toBe('RULE_VIOLATION');
+    expect((await app.inject({ method: 'PATCH', url: `/platform/trade-subjects/${subjectId}`, headers: auth(platformToken), payload: { pass_marks: 40 } })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: '/platform/trade-subjects', headers: auth(platformToken), payload: base })).statusCode).toBe(409);
+    expect((await app.inject({ method: 'PATCH', url: `/platform/trade-subjects/${subjectId}`, headers: auth(platformToken), payload: { cts_trade_id: m.trade2y } })).statusCode).toBe(422);
+
+    const own = (await app.inject({ method: 'GET', url: `/masters/trade-subjects?trade_id=${tradeId}`, headers: auth(platformToken) })).json().subjects as { subject_code: string; pass_marks: number }[];
+    expect(own.filter((s) => s.subject_code === 'TT1')).toHaveLength(1);
+    expect(own.find((s) => s.subject_code === 'TT1')?.pass_marks).toBe(40);
+  });
+
+  it('adds academic sessions and exam cycles with their rules', async () => {
+    const sessions = (await app.inject({ method: 'GET', url: '/masters/academic-sessions', headers: auth(platformToken) })).json().sessions as { session_year: number }[];
+    const year = Math.max(2000, ...sessions.map((s) => Number(s.session_year))) + 1;
+    const created = await app.inject({
+      method: 'POST', url: '/platform/academic-sessions', headers: auth(platformToken),
+      payload: { session_year: year, session_code: `S${uniq().slice(-6)}`, label: String(year) },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const sessionId = created.json().sessionId as number;
+    expect((await app.inject({ method: 'PATCH', url: `/platform/academic-sessions/${sessionId}`, headers: auth(platformToken), payload: { label: `Session ${year}` } })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: '/platform/academic-sessions', headers: auth(platformToken), payload: { session_year: year, session_code: `S${uniq().slice(-6)}`, label: 'Dup' } })).statusCode).toBe(409);
+
+    const badWindow = await app.inject({ method: 'POST', url: '/platform/exam-cycles', headers: auth(platformToken), payload: cyclePayload({ eligibility_entry_end: '2027-03-31' }) });
+    expect(badWindow.json().error.code).toBe('RULE_VIOLATION');
+    const ok = await app.inject({
+      method: 'POST', url: '/platform/exam-cycles', headers: auth(platformToken),
+      payload: cyclePayload({ cbt_fee_per_trainee: 213, min_attendance_pct: 80, min_fa_pct: 60 }),
+    });
+    expect(ok.statusCode, ok.body).toBe(201);
+    const cycleId = ok.json().cycleId as number;
+    const cycle = (await app.inject({ method: 'GET', url: '/masters/exam-cycles', headers: auth(platformToken) })).json().examCycles
+      .find((c: { id: number }) => c.id === cycleId);
+    expect(cycle.min_attendance_pct).toBe('80.00');
+    expect(cycle.cbt_fee_per_trainee).toBe('213.00');
+    expect(cycle.cbt_fee_required).toBe(1);
+    expect(cycle.practical_fee_required).toBe(1);
+
+    expect((await app.inject({ method: 'PATCH', url: `/platform/exam-cycles/${cycleId}`, headers: auth(platformToken), payload: { min_makeup_attendance_pct: 50 } })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'PATCH', url: `/platform/exam-cycles/${cycleId}`, headers: auth(platformToken), payload: { min_makeup_attendance_pct: 90 } })).json().error.code).toBe('RULE_VIOLATION');
+    expect((await app.inject({ method: 'PATCH', url: `/platform/exam-cycles/${cycleId}`, headers: auth(platformToken), payload: { exam_start_date: '2027-07-10', exam_end_date: '2027-07-01' } })).json().error.code).toBe('RULE_VIOLATION');
+    expect((await app.inject({ method: 'PATCH', url: '/platform/exam-cycles/99999999', headers: auth(platformToken), payload: { min_fa_pct: 50 } })).statusCode).toBe(404);
+  });
 });
 
 describe('reference seeds', () => {

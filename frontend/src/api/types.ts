@@ -10,6 +10,14 @@ export type InviteBody = paths['/orgs/{orgId}/invitations']['post']['requestBody
 export type ShiftBody = paths['/orgs/{orgId}/institutes/{instId}/shifts']['post']['requestBody']['content']['application/json'];
 export type TradeUnitCreateBody = paths['/orgs/{orgId}/institutes/{instId}/trade-units']['post']['requestBody']['content']['application/json'];
 export type TradeUnitUpdateBody = paths['/orgs/{orgId}/institutes/{instId}/trade-units/{unitId}']['patch']['requestBody']['content']['application/json'];
+export type MasterTradeBody = paths['/platform/trades']['post']['requestBody']['content']['application/json'];
+export type MasterTradeUpdateBody = paths['/platform/trades/{tradeId}']['patch']['requestBody']['content']['application/json'];
+export type MasterSubjectBody = paths['/platform/trade-subjects']['post']['requestBody']['content']['application/json'];
+export type MasterSubjectUpdateBody = paths['/platform/trade-subjects/{subjectId}']['patch']['requestBody']['content']['application/json'];
+export type MasterSessionBody = paths['/platform/academic-sessions']['post']['requestBody']['content']['application/json'];
+export type MasterSessionUpdateBody = paths['/platform/academic-sessions/{sessionId}']['patch']['requestBody']['content']['application/json'];
+export type MasterCycleBody = paths['/platform/exam-cycles']['post']['requestBody']['content']['application/json'];
+export type MasterCycleUpdateBody = paths['/platform/exam-cycles/{cycleId}']['patch']['requestBody']['content']['application/json'];
 
 // Response shapes as the API routes return them (the OpenAPI response schemas are intentionally loose).
 export type UserType = 'STAFF' | 'STUDENT' | 'PLATFORM';
@@ -242,6 +250,71 @@ export interface Trade {
   seats_per_unit: number;
   curriculum_version: string | null;
   nsqf_level: number | null;
+}
+
+export interface AcademicSession {
+  id: number;
+  session_year: number;
+  session_code: string;
+  label: string;
+}
+
+export interface Intake {
+  id: number;
+  academic_session_id: number;
+  session_label: string;
+  training_pattern: string;
+  admission_start_date: string | null;
+  admission_end_date: string | null;
+  training_start_date: string | null;
+  training_period_end_date: string | null;
+  age_cutoff_date: string | null;
+  prn_cutoff_date: string | null;
+  status: string;
+  source_order_reference: string | null;
+}
+
+export type AssessmentType =
+  | 'TRADE_THEORY'
+  | 'WORKSHOP_CALC_SCIENCE'
+  | 'ENGINEERING_DRAWING'
+  | 'EMPLOYABILITY_SKILLS'
+  | 'TRADE_PRACTICAL'
+  | 'FORMATIVE'
+  | 'OJT_PROJECT'
+  | 'OTHER';
+
+export interface TradeSubject {
+  id: number;
+  cts_trade_id: number;
+  trade_name: string;
+  course_year: 1 | 2;
+  subject_code: string;
+  name: string;
+  assessment_type: AssessmentType;
+  max_marks: number;
+  pass_marks: number;
+  status: 'ACTIVE' | 'INACTIVE';
+}
+
+export interface ExamCycle {
+  id: number;
+  training_pattern: 'REGULAR' | 'BATCH_I' | 'BATCH_II' | 'ALL';
+  code: string;
+  name: string;
+  cycle_type: 'MAINS' | 'SUPPLEMENTARY' | 'LEFTOVER';
+  eligibility_entry_start: string;
+  eligibility_entry_end: string;
+  exam_start_date: string | null;
+  exam_end_date: string | null;
+  min_attendance_pct: string;
+  min_makeup_attendance_pct: string | null;
+  min_fa_pct: string;
+  fa_max_marks: number | null;
+  cbt_fee_required: number;
+  cbt_fee_per_trainee: string | null;
+  practical_fee_required: number;
+  source_order_reference: string;
 }
 
 export interface PermissionOverride {

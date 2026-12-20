@@ -1,8 +1,11 @@
 import { request } from './client';
 import type {
   AcceptInvitationBody,
+  AcademicSession,
   CreateOrgBody,
   District,
+  ExamCycle,
+  Intake,
   Institute,
   InstituteCreateBody,
   InstituteSummary,
@@ -10,6 +13,14 @@ import type {
   InviteBody,
   LoginBody,
   LoginResult,
+  MasterCycleBody,
+  MasterCycleUpdateBody,
+  MasterSessionBody,
+  MasterSessionUpdateBody,
+  MasterSubjectBody,
+  MasterSubjectUpdateBody,
+  MasterTradeBody,
+  MasterTradeUpdateBody,
   MeResponse,
   Member,
   Organization,
@@ -26,6 +37,7 @@ import type {
   State,
   Subscription,
   Trade,
+  TradeSubject,
   TradeUnit,
   TradeUnitCreateBody,
   TradeUnitUpdateBody,
@@ -52,6 +64,24 @@ export const api = {
       method: 'POST',
       body,
     }),
+
+  // Platform masters
+  createTrade: (body: MasterTradeBody) =>
+    request<{ tradeId: number }>('/platform/trades', { method: 'POST', body }),
+  updateTrade: (tradeId: number, body: MasterTradeUpdateBody) =>
+    request<{ ok: true }>(`/platform/trades/${tradeId}`, { method: 'PATCH', body }),
+  createTradeSubject: (body: MasterSubjectBody) =>
+    request<{ subjectId: number }>('/platform/trade-subjects', { method: 'POST', body }),
+  updateTradeSubject: (subjectId: number, body: MasterSubjectUpdateBody) =>
+    request<{ ok: true }>(`/platform/trade-subjects/${subjectId}`, { method: 'PATCH', body }),
+  createAcademicSession: (body: MasterSessionBody) =>
+    request<{ sessionId: number }>('/platform/academic-sessions', { method: 'POST', body }),
+  updateAcademicSession: (sessionId: number, body: MasterSessionUpdateBody) =>
+    request<{ ok: true }>(`/platform/academic-sessions/${sessionId}`, { method: 'PATCH', body }),
+  createExamCycle: (body: MasterCycleBody) =>
+    request<{ cycleId: number }>('/platform/exam-cycles', { method: 'POST', body }),
+  updateExamCycle: (cycleId: number, body: MasterCycleUpdateBody) =>
+    request<{ ok: true }>(`/platform/exam-cycles/${cycleId}`, { method: 'PATCH', body }),
 
   // Organization
   getOrganization: (orgId: number) =>
@@ -124,4 +154,11 @@ export const api = {
       `/masters/districts${stateId !== undefined ? `?state_id=${stateId}` : ''}`,
     ),
   listTrades: () => request<{ trades: Trade[] }>('/masters/trades'),
+  listTradeSubjects: (tradeId?: number) =>
+    request<{ subjects: TradeSubject[] }>(
+      `/masters/trade-subjects${tradeId !== undefined ? `?trade_id=${tradeId}` : ''}`,
+    ),
+  listAcademicSessions: () => request<{ sessions: AcademicSession[] }>('/masters/academic-sessions'),
+  listIntakes: () => request<{ intakes: Intake[] }>('/masters/intakes'),
+  listExamCycles: () => request<{ examCycles: ExamCycle[] }>('/masters/exam-cycles'),
 };

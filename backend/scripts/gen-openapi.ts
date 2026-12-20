@@ -11,6 +11,7 @@ import { acceptBody, loginBody } from '../src/auth/routes.js';
 import { createInstitute, updateInstitute } from '../src/routes/institutes.js';
 import { inviteBody } from '../src/routes/members.js';
 import { createOrg, updateOrg } from '../src/routes/organizations.js';
+import { cycleBody, cycleUpdate, sessionBody, sessionUpdate, subjectBody, subjectUpdate, tradeBody, tradeUpdate } from '../src/routes/platform-masters.js';
 import { overrideBody, roleBody, roleUpdateBody } from '../src/routes/roles.js';
 import { shiftBody, unitBody, unitUpdate } from '../src/routes/setup.js';
 
@@ -159,12 +160,59 @@ const paths: Json = {
   },
 };
 
+paths['/platform/trades'] = {
+  post: {
+    tags: ['Platform'], summary: 'Add a trade (CTS) to the global master (platform admins)', security: secured,
+    requestBody: body(tradeBody, { dgt_trade_code: 'ELEC', name: 'Electrician', trade_type: 'ENGINEERING', duration_months: 24, min_qualification: '10TH', seats_per_unit: 20, min_age_years: 14 }),
+    responses: { ...ok('Created', { type: 'object', properties: { tradeId: { type: 'integer' } } }, '201'), ...writeErrors },
+  },
+};
+paths['/platform/trades/{tradeId}'] = {
+  parameters: [idParam('tradeId')],
+  patch: { tags: ['Platform'], summary: 'Change a trade (unknown fields are refused)', security: secured, requestBody: body(tradeUpdate), responses: { ...ok('Updated'), ...writeErrors, '404': err(['NOT_FOUND']), '422': err(['VALIDATION', 'NOTHING_TO_UPDATE']) } },
+};
+paths['/platform/trade-subjects'] = {
+  post: {
+    tags: ['Platform'], summary: 'Add a subject to a trade (platform admins)', description: 'Pass marks cannot be more than maximum marks.', security: secured,
+    requestBody: body(subjectBody, { cts_trade_id: 1, course_year: 1, subject_code: 'TT1', name: 'Trade Theory 1', assessment_type: 'TRADE_THEORY', max_marks: 100, pass_marks: 33 }),
+    responses: { ...ok('Created', { type: 'object', properties: { subjectId: { type: 'integer' } } }, '201'), ...writeErrors, '422': err(['VALIDATION', 'UNKNOWN_TRADE', 'RULE_VIOLATION']) },
+  },
+};
+paths['/platform/trade-subjects/{subjectId}'] = {
+  parameters: [idParam('subjectId')],
+  patch: { tags: ['Platform'], summary: 'Change a subject (the trade cannot change)', security: secured, requestBody: body(subjectUpdate), responses: { ...ok('Updated'), ...writeErrors, '404': err(['NOT_FOUND']), '422': err(['VALIDATION', 'NOTHING_TO_UPDATE', 'RULE_VIOLATION']) } },
+};
+paths['/platform/academic-sessions'] = {
+  post: {
+    tags: ['Platform'], summary: 'Add an academic session (platform admins)', security: secured,
+    requestBody: body(sessionBody, { session_year: 2027, session_code: 'S27', label: '2027-28' }),
+    responses: { ...ok('Created', { type: 'object', properties: { sessionId: { type: 'integer' } } }, '201'), ...writeErrors },
+  },
+};
+paths['/platform/academic-sessions/{sessionId}'] = {
+  parameters: [idParam('sessionId')],
+  patch: { tags: ['Platform'], summary: 'Change an academic session', security: secured, requestBody: body(sessionUpdate), responses: { ...ok('Updated'), ...writeErrors, '404': err(['NOT_FOUND']), '422': err(['VALIDATION', 'NOTHING_TO_UPDATE']) } },
+};
+paths['/platform/exam-cycles'] = {
+  post: {
+    tags: ['Platform'], summary: 'Add an exam cycle with its eligibility rules (platform admins)', description: 'The entry window must end on or after it starts; the makeup limit cannot be more than the minimum attendance.', security: secured,
+    requestBody: body(cycleBody, { code: 'AITT-2027-07-MAINS', name: 'AITT Mains 2027', cycle_type: 'MAINS', eligibility_entry_start: '2027-04-01', eligibility_entry_end: '2027-04-30', min_attendance_pct: 80, min_fa_pct: 60, cbt_fee_per_trainee: 213, source_order_reference: 'DGT-15013/2027' }),
+    responses: { ...ok('Created', { type: 'object', properties: { cycleId: { type: 'integer' } } }, '201'), ...writeErrors, '422': err(['VALIDATION', 'RULE_VIOLATION']) },
+  },
+};
+paths['/platform/exam-cycles/{cycleId}'] = {
+  parameters: [idParam('cycleId')],
+  patch: { tags: ['Platform'], summary: 'Change an exam cycle (same rules as create)', security: secured, requestBody: body(cycleUpdate), responses: { ...ok('Updated'), ...writeErrors, '404': err(['NOT_FOUND']), '422': err(['VALIDATION', 'NOTHING_TO_UPDATE', 'RULE_VIOLATION']) } },
+};
+
 const masters: [string, string, Json[]][] = [
   ['/masters/states', 'states', []],
   ['/masters/districts', 'districts', [intQuery('state_id', 'Only this state')]],
   ['/masters/trades', 'trades', []],
+  ['/masters/trade-subjects', 'subjects', [intQuery('trade_id', 'Only this trade')]],
   ['/masters/academic-sessions', 'sessions', []],
   ['/masters/intakes', 'intakes', [intQuery('session_id', 'Only this session')]],
+  ['/masters/exam-cycles', 'examCycles', []],
   ['/masters/reservation-categories', 'categories', [intQuery('state_id', 'This state plus central categories')]],
   ['/masters/normative-fees', 'normativeFees', [intQuery('state_id', 'This state plus the DGT norm')]],
 ];

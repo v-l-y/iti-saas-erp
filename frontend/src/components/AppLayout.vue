@@ -92,6 +92,9 @@ async function onLogout(): Promise<void> {
         <RouterLink v-if="showPlatform" :to="{ name: 'platform-organizations' }" class="nav-link">
           {{ t('All organizations') }}
         </RouterLink>
+        <RouterLink v-if="showPlatform" :to="{ name: 'platform-masters' }" class="nav-link">
+          {{ t('Masters') }}
+        </RouterLink>
         <RouterLink v-if="auth.memberships.length > 0" :to="{ name: 'institutes' }" class="nav-link">{{ t('Institutes') }}</RouterLink>
         <RouterLink v-if="showOrganization" :to="{ name: 'organization' }" class="nav-link">
           {{ t('Organization') }}

@@ -11,7 +11,9 @@
 1. [x] Auth, organizations, institutes, roles and permissions, invitations, audit log (API)
    - [x] Platform admin screens: customer list and onboarding (organization, subscription, first administrator invitation)
 2. [x] Masters read API; shifts and trade units (ITSU) — [ ] seat matrix, platform screens to edit masters
-   - [ ] Platform masters API and screens: plans, trades and subjects, sessions and intakes, exam cycles
+   - [x] Platform masters screens (read-only): plans, trades and subjects, sessions and intakes, exam cycles
+   - [x] Platform masters editing (create and change trades, subjects, sessions, exam cycles)
+   - [ ] Change intakes (keeps a source-order date history) and plans
    - [ ] Message worker for `notification_outbox` (email/SMS), so invitations reach people in production
    - [x] Phase 1B: Vue frontend for login, organization/institute setup, staff, shifts, trade units
 3. Admission and enrollment, document upload, SIDH trainee verification and PRN

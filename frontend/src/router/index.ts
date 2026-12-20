@@ -10,6 +10,7 @@ import LoginView from '../views/LoginView.vue';
 import MemberPermissionsView from '../views/MemberPermissionsView.vue';
 import OrganizationView from '../views/OrganizationView.vue';
 import PlatformOrganizationNewView from '../views/PlatformOrganizationNewView.vue';
+import PlatformMastersView from '../views/PlatformMastersView.vue';
 import PlatformOrganizationsView from '../views/PlatformOrganizationsView.vue';
 import RolesView from '../views/RolesView.vue';
 import ShiftsView from '../views/ShiftsView.vue';
@@ -96,6 +97,12 @@ export const router = createRouter({
           name: 'platform-organizations',
           component: PlatformOrganizationsView,
           meta: { title: 'All organizations', platform: true },
+        },
+        {
+          path: 'platform/masters',
+          name: 'platform-masters',
+          component: PlatformMastersView,
+          meta: { title: 'Platform masters', platform: true },
         },
         {
           path: 'platform/organizations/new',

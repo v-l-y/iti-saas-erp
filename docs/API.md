@@ -180,10 +180,58 @@ database as a backstop: shift 3 outside DST (`chk_tu_third_shift_dst`), unit out
 | `/masters/states` | — |
 | `/masters/districts` | `state_id` |
 | `/masters/trades` | — |
+| `/masters/trade-subjects` | `trade_id` |
 | `/masters/academic-sessions` | — |
 | `/masters/intakes` | `session_id` |
+| `/masters/exam-cycles` | — |
 | `/masters/reservation-categories` | `state_id` (includes central ones) |
 | `/masters/normative-fees` | `state_id` (includes the DGT norm) |
+
+## Platform masters (platform administrators)
+
+Only a platform administrator can change the global lists. Every change is written to the audit log.
+
+| Method | Path | Body |
+|---|---|---|
+| POST | `/platform/trades` | trade fields, see below |
+| PATCH | `/platform/trades/:tradeId` | any field except the id; unknown fields are refused |
+| POST | `/platform/trade-subjects` | subject fields, see below |
+| PATCH | `/platform/trade-subjects/:subjectId` | any field except `cts_trade_id` |
+| POST | `/platform/academic-sessions` | `{ "session_year": 2027, "session_code": "S27", "label": "2027-28" }` |
+| PATCH | `/platform/academic-sessions/:sessionId` | any of `session_year`, `session_code`, `label` |
+| POST | `/platform/exam-cycles` | cycle fields, see below |
+| PATCH | `/platform/exam-cycles/:cycleId` | any field except the id |
+
+Trade:
+```json
+{
+  "dgt_trade_code": "ELEC", "name": "Electrician", "trade_type": "ENGINEERING",
+  "duration_months": 24, "min_qualification": "10TH", "seats_per_unit": 20, "min_age_years": 14
+}
+```
+`duration_months` is 6, 12 or 24; `min_age_years` defaults to 14 and `status` to `ACTIVE`.
+
+Trade subject:
+```json
+{
+  "cts_trade_id": 1, "course_year": 1, "subject_code": "TT1", "name": "Trade Theory 1",
+  "assessment_type": "TRADE_THEORY", "max_marks": 100, "pass_marks": 33
+}
+```
+Refused: an unknown trade (`UNKNOWN_TRADE`), pass marks above maximum marks (`RULE_VIOLATION`,
+constraint `chk_subject_marks`), the same subject code twice in one trade and year (`DUPLICATE`).
+
+Exam cycle:
+```json
+{
+  "code": "AITT-2027-07-MAINS", "name": "AITT Mains 2027", "cycle_type": "MAINS",
+  "eligibility_entry_start": "2027-04-01", "eligibility_entry_end": "2027-04-30",
+  "min_attendance_pct": 80, "min_fa_pct": 60, "cbt_fee_per_trainee": 213,
+  "source_order_reference": "DGT-15013/2027"
+}
+```
+Refused (`RULE_VIOLATION`): an entry window that ends before it starts (`chk_ec_entry`), an exam window in
+the wrong order (`chk_ec_exam`), a makeup limit above the minimum attendance (`chk_ec_pct`).
 
 ## Health
 
