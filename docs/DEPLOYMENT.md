@@ -48,6 +48,9 @@ sudo -u erp npm run build
 sudo -u erp npm run db:setup        # first install only: schema + seeds (roles, states, Bihar districts
                                     # and reservation, a TRIAL plan); refuses a database that has tables
 sudo -u erp env PLATFORM_ADMIN_PASSWORD='<password>' npm run create-platform-admin -- --email ops@yourdomain.in
+cd /srv/iti/app/frontend
+sudo -u erp npm ci
+sudo -u erp npm run build           # web app in frontend/dist, served by Nginx below
 ```
 
 Production `.env`:
@@ -80,8 +83,7 @@ message worker, which is not built yet. Until it is, give the first administrato
 SELECT recipient, JSON_UNQUOTE(JSON_EXTRACT(payload, '$.token')) AS token
 FROM notification_outbox WHERE template_code = 'STAFF_INVITATION' AND status = 'PENDING';
 ```
-The administrator accepts with `POST /api/auth/invitations/accept` (the frontend screen comes in
-Phase 1B). Mark the row `SENT` afterwards. Treat these tokens like passwords; they expire after 72 hours.
+The administrator opens `https://app.yourdomain.in/accept-invitation?token=<token>` and sets a password. Mark the row `SENT` afterwards. Treat these tokens like passwords; they expire after 72 hours.
 
 ## 4. Service
 
@@ -112,7 +114,12 @@ sudo systemctl daemon-reload && sudo systemctl enable --now iti-api
 ```nginx
 server {
   server_name app.yourdomain.in;
-  root /srv/iti/app/frontend/dist;          # Phase 1B build output
+  root /srv/iti/app/frontend/dist;          # web app build output
+  add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+  add_header X-Frame-Options "DENY" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header Referrer-Policy "no-referrer" always;
+  add_header Strict-Transport-Security "max-age=31536000" always;   # after HTTPS works
   location / { try_files $uri /index.html; }
   location /api/ {
     proxy_pass http://127.0.0.1:3000/;

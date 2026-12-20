@@ -28,6 +28,9 @@ describe('AcceptInvitationView', () => {
     });
 
     const wrapper = mount(AcceptInvitationView, { global: { plugins: [pinia, router] } });
+    await flushPromises();
+    // The token is removed from the address bar but kept in memory for the submit.
+    expect(router.currentRoute.value.query.token).toBeUndefined();
     await wrapper.find('#invite-name').setValue('New Principal');
     await wrapper.find('#invite-password').setValue('Strong-pass-2026');
     await wrapper.find('form').trigger('submit');

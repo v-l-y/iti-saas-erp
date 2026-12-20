@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { safeRedirect } from '../auth/redirect';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import FormAlert from '../components/FormAlert.vue';
@@ -15,10 +16,7 @@ const error = ref<unknown>(null);
 
 const sessionExpired = computed(() => route.query.expired === '1');
 
-const redirectTarget = computed(() => {
-  const value = route.query.redirect;
-  return typeof value === 'string' && value.startsWith('/') ? value : '/institutes';
-});
+const redirectTarget = computed(() => safeRedirect(route.query.redirect));
 
 async function onSubmit(): Promise<void> {
   error.value = null;

@@ -1,14 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { onMounted, ref } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { api } from '../api';
 import FormAlert from '../components/FormAlert.vue';
 
 const route = useRoute();
+const router = useRouter();
 
-const token = computed(() => {
-  const value = route.query.token;
-  return typeof value === 'string' ? value : '';
+// Read the token once, keep it in memory only, and remove it from the address bar so it is not
+// left in browser history or sent onward (index.html also sets referrer to no-referrer).
+const token = ref(typeof route.query.token === 'string' ? route.query.token : '');
+onMounted(() => {
+  if (route.query.token !== undefined) {
+    const { token: _removed, ...rest } = route.query;
+    void router.replace({ query: rest });
+  }
 });
 
 const name = ref('');

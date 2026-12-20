@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { safeRedirect } from '../auth/redirect';
 import { getToken } from '../auth/token';
 import { useAuthStore } from '../stores/auth';
 import AppLayout from '../components/AppLayout.vue';
@@ -92,8 +93,7 @@ router.beforeEach(async (to) => {
       }
     }
     if (to.name === 'login' && auth.isAuthenticated) {
-      const redirect = typeof to.query.redirect === 'string' && to.query.redirect.startsWith('/') ? to.query.redirect : '/institutes';
-      return redirect;
+      return safeRedirect(to.query.redirect);
     }
     return true;
   }
