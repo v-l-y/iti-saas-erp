@@ -6,3 +6,5 @@ vendor/
 *.log
 .DS_Store
 /tmp/
+dist/
+coverage/
