@@ -26,6 +26,7 @@ Everything is indexed in [docs/README.md](docs/README.md). Most used:
 | Path | Contents |
 |---|---|
 | `backend/` | API server: Node.js 22, TypeScript, Fastify, Kysely |
+| `frontend/` | Web app: Vue 3 + Vite + TypeScript, Vue Router, Pinia (login, setup, staff, shifts, trade units) |
 | `database/schema.sql` | Full MySQL 8 schema: 93 tables, one balance view, verified reference data |
 | `database/seeds/` | Roles and permissions, states and Bihar districts, Bihar 2026 reservation, a TRIAL plan, DGT normative fee |
 | `database/tests/` | Sample data and 58 rule tests the database must pass |
@@ -62,16 +63,31 @@ GitHub Actions runs the same tests on MySQL 8.0 and MariaDB 10.11 for every chan
 Last verified by hand (20 Dec 2026): schema rule tests and backend tests on
 MySQL 8.0.46 and MariaDB 10.11.14 (see CHANGELOG for the latest counts).
 
+## Run the web app
+
+Start the backend first (see [backend/README.md](backend/README.md)), then:
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173, proxies /api to http://localhost:3000
+```
+
+Checks: `npm run typecheck`, `npm test` (Vitest), `npm run build`, and `npm run test:e2e`
+(Playwright with locally installed Chrome; needs a MySQL URL in `E2E_DATABASE_URL` or
+`TEST_DATABASE_URL`). See [frontend/README.md](frontend/README.md) for details.
+
 ## Technology
 
 | Layer | Choice |
 |---|---|
 | Database | MySQL 8 (schema-first; types generated with kysely-codegen) |
 | Backend | Node.js 22, TypeScript, Fastify 5, Kysely, Zod, Argon2id |
-| Frontend | Vue 3 + Vite + TypeScript (Phase 1B) |
+| Frontend | Vue 3 + Vite + TypeScript, Vue Router, Pinia, Vitest, Playwright |
 | Hosting | A VPS (API + background workers + MySQL), behind Nginx with HTTPS |
 
 ## Status
 
-Phase 0 (foundation) and Phase 1A (auth, organizations, institutes, roles, invitations, masters,
+Phase 0 (foundation), Phase 1A (auth, organizations, institutes, roles, invitations, masters,
+shifts, trade units API) and Phase 1B (Vue frontend for login, organization/institute setup, staff,
 shifts, trade units) are done. See `docs/ROADMAP.md`.

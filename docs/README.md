@@ -27,3 +27,4 @@
 - [RUNBOOK.md](RUNBOOK.md) — what to do when something goes wrong: outages, sign-in problems, mistaken changes, restores, incidents
 - [../CONTRIBUTING.md](../CONTRIBUTING.md) — development workflow and schema-change process
 - [../backend/README.md](../backend/README.md) — running and testing the API
+- [../frontend/README.md](../frontend/README.md) — running and testing the web app

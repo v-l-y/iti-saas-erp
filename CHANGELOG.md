@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-20 (Phase 1B frontend)
+
+### Added
+- `frontend/`: Vue 3 + Vite + TypeScript web app with Vue Router and Pinia for sign-in, accepting
+  staff invitations, organization profile, institutes list/create/edit, staff list/invite/revoke,
+  shifts, and trade units (ITSU) with SIDH shift rules shown in the form.
+- API types generated from `docs/openapi.json` with openapi-typescript (`npm run gen:api`).
+- Typed API client with plain-language error messages mapped from error codes, database
+  constraints (for example `chk_tu_third_shift_dst`) and unique keys, showing the technical
+  code/constraint below the message.
+- Role-based UI visibility from the built-in role matrix, org-wide vs institute scope, and a
+  read-only banner for suspended/cancelled organizations. The API still enforces permissions.
+- Token kept in memory and sessionStorage only; any 401 clears the session and returns to sign-in.
+- Mobile-friendly responsive layout; English labels with Hindi hints where useful.
+- Vitest unit/component tests and a Playwright end-to-end test (login then create institute),
+  run by `npm run test:e2e` against a fresh e2e database, real backend and built frontend.
+
+### Changed
+- README, ARCHITECTURE.md, ROADMAP.md and docs/README.md updated for Phase 1B.
+
 ## 2026-12-20 (external review fixes)
 
 An independent review (OpenAI) reported 18 security findings, 11 backend findings, 11 regulatory-doc

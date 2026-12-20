@@ -30,7 +30,7 @@ flowchart LR
 |---|---|---|
 | API | Built (Phase 1A) | Authentication, tenancy, permissions, business rules, transactions, audit |
 | MySQL 8 | Built | Single shared database for all customers, isolated by `organization_id` |
-| Web app | Planned (Phase 1B) | Screens for platform, organization, institute and trainee users |
+| Web app | Built (Phase 1B) | Screens for sign-in, invitation acceptance, organization/institute setup, staff, shifts and trade units; platform and trainee screens follow in later phases |
 | Workers | Planned | Send queued messages (`notification_outbox`), SIDH sync, due-date and compliance reminders |
 | Object storage | Planned | Uploaded documents and photos; the database stores only `files.storage_key` |
 
@@ -110,6 +110,32 @@ backend/src/
 backend/scripts/db-setup.mjs   create the database from schema.sql + seeds
 backend/test/                  integration tests against a real database
 ```
+
+## Code layout (frontend)
+
+```
+frontend/src/
+  main.ts                create app, install Pinia and router, register the 401 handler
+  App.vue                root view
+  router/index.ts        routes and sign-in guard
+  stores/auth.ts         session, memberships, active organization and institute, UI permissions
+  auth/token.ts          in-memory + sessionStorage token (never localStorage)
+  auth/permissions.ts    built-in role matrix for showing/hiding actions
+  api/client.ts          fetch wrapper, bearer token, 401 auto sign-out
+  api/errors.ts          plain-language messages for error codes, constraints and keys
+  api/types.ts           request bodies from OpenAPI + response DTOs
+  api/schema.d.ts        generated from docs/openapi.json (do not edit)
+  api/index.ts           typed endpoint functions
+  views/*.vue            login, invitation, organization, institutes, staff, shifts, trade units
+  components/            layout and error alert
+  styles.css             responsive styles
+frontend/tests/          Vitest unit and component tests
+frontend/e2e/            Playwright spec and runner
+```
+
+The web app keeps the bearer token in memory and `sessionStorage` only. UI visibility follows the
+built-in role matrix in `docs/ROLES_AND_PERMISSIONS.md`; the API remains the authority for every
+permission check and tenancy rule.
 
 ## Data conventions
 

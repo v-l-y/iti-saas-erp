@@ -12,7 +12,7 @@
 2. [x] Masters read API; shifts and trade units (ITSU) — [ ] seat matrix, platform screens to edit masters
    - [ ] Platform masters API and screens: plans, trades and subjects, sessions and intakes, exam cycles
    - [ ] Message worker for `notification_outbox` (email/SMS), so invitations reach people in production
-   - [ ] Phase 1B: Vue frontend for login, organization/institute setup, staff, shifts, trade units
+   - [x] Phase 1B: Vue frontend for login, organization/institute setup, staff, shifts, trade units
 3. Admission and enrollment, document upload, SIDH trainee verification and PRN
 4. Fee: heads, structures (category-wise, normative cap), accounts, payments, receipts,
    cash drawer, waivers, refunds, reversals, ledger reports
