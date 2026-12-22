@@ -85,9 +85,9 @@ async function addApproved(s: { orgId: number; base: string; batchId: number; in
 
 /** Active structure: tuition 5000 + caution 1000 in year 1, tuition 4000 in year 2. */
 async function addStructure(s: { orgId: number; base: string; admin: string }) {
-  const head = async (code: string) => (await ok('POST', `/orgs/${s.orgId}/fee-heads`, s.admin, { head_code: `${code}${uniq()}`, head_name: code })).feeHeadId as number;
+  const head = async (code: string, is_refundable = false) => (await ok('POST', `/orgs/${s.orgId}/fee-heads`, s.admin, { head_code: `${code}${uniq()}`, head_name: code, is_refundable })).feeHeadId as number;
   const tuition = await head('TUI');
-  const caution = await head('CAU');
+  const caution = await head('CAU', true);
   const created = await ok('POST', `${s.base}/fee-structures`, s.admin, {
     cts_trade_id: w.m.trade2y, structure_code: 'ELEC', structure_name: 'Electrician fee', effective_from: '2026-04-01',
     items: [{ fee_head_id: tuition, course_year: 1, amount: 5000 }, { fee_head_id: caution, course_year: 1, amount: 1000 }, { fee_head_id: tuition, course_year: 2, amount: 4000 }],
@@ -336,5 +336,124 @@ describe('fees', () => {
     const a = await addApproved(inst);
     const res = await w.inject('POST', `${inst.base}/enrollments`, admin, { admission_id: a.admissionId });
     expect(res.json().error?.code).toBe('NORMATIVE_FEE_EXCEEDED');
+  });
+});
+
+describe('refund when a trainee leaves or completes', () => {
+  const withdraw = (s: School, enrollmentId: number) => ok('POST', `${s.base}/enrollments/${enrollmentId}/withdraw`, s.clerk.token, { reason: 'Left the ITI' });
+  const settle = (s: School, accountId: number, token = s.principal.token) =>
+    w.inject('POST', `${s.base}/fee-accounts/${accountId}/settlement`, token, { refund_method: 'UPI' });
+  const plan = async (s: School, accountId: number) => (await ok('GET', `${s.base}/fee-accounts/${accountId}/settlement`, s.accountant.token)).settlement;
+  const payRefund = (s: School, refundId: number) => w.inject('POST', `${s.base}/fee-refunds/${refundId}/pay`, s.accountant.token, { reference_number: `R${uniq()}` });
+  const trainingDates = (s: School, year: number, start: string, end: string) =>
+    app.db.updateTable('batch_course_years').set({ training_start_date: start, expected_end_date: end }).where('batch_id', '=', s.batchId).where('course_year', '=', year).execute();
+  const outstanding = async (s: School, accountId: number) =>
+    (await account(s, accountId)).charges.map((c: { outstanding_amount: string }) => c.outstanding_amount);
+  /** An enrolled trainee of a school whose training starts in the future, or started long ago. */
+  async function trainee(started: boolean) {
+    const s = await makeSchool();
+    const heads = await addStructure(s);
+    await trainingDates(s, 1, started ? '2020-09-01' : '2099-09-01', started ? '2099-08-31' : '2100-08-31');
+    return { s, heads, e: await enroll(s) };
+  }
+
+  it('gives everything back when the trainee leaves before training starts', async () => {
+    const { s, e } = await trainee(false);
+    await pay(s, e.accountId, 5500);
+    expect((await settle(s, e.accountId)).json().error.code).toBe('TRAINING_NOT_ENDED');
+    await withdraw(s, e.enrollmentId);
+    expect(await plan(s, e.accountId)).toMatchObject({ rule: 'FULL', blocked_code: null, refund_amount: '5500.00', due_amount: '0.00' });
+    expect((await settle(s, e.accountId, s.accountant.token)).statusCode).toBe(403);
+
+    const settled = await settle(s, e.accountId);
+    expect(settled.statusCode).toBe(201);
+    expect(settled.json()).toMatchObject({ refund_amount: '5500.00', due_amount: '0.00' });
+    expect((await payRefund(s, settled.json().feeRefundId)).statusCode).toBe(200);
+    expect((await account(s, e.accountId)).balance.balance).toBe('0.00');
+    expect((await settle(s, e.accountId)).json().error.code).toBe('NOTHING_TO_SETTLE');
+  });
+
+  it('counts the day training starts as started, in Indian time', async () => {
+    const { s, e } = await trainee(false);
+    await withdraw(s, e.enrollmentId);
+    // 18:29 UTC is still 31 August in India; 18:30 UTC is 1 September.
+    const endedAt = (time: string) => app.db.updateTable('enrollments').set({ ended_at: new Date(time) }).where('id', '=', e.enrollmentId).execute();
+    await endedAt('2099-08-31T18:29:00Z');
+    expect((await plan(s, e.accountId)).rule).toBe('FULL');
+    await endedAt('2099-08-31T18:30:00Z');
+    expect((await plan(s, e.accountId)).rule).toBe('REFUNDABLE_HEADS');
+  });
+
+  it('gives back only the caution money after training has started', async () => {
+    const { s, e } = await trainee(true);
+    await pay(s, e.accountId, 6000);
+    await withdraw(s, e.enrollmentId);
+    const settled = (await settle(s, e.accountId)).json();
+    expect(settled).toMatchObject({ refund_amount: '1000.00', due_amount: '0.00' });
+    await payRefund(s, settled.feeRefundId);
+    expect((await account(s, e.accountId)).balance.balance).toBe('0.00');
+    expect(await outstanding(s, e.accountId)).toEqual(['0.00', '0.00']);
+  });
+
+  it('takes unpaid dues out of the caution money', async () => {
+    const { s, e } = await trainee(true);
+    const cautionCharge = (await account(s, e.accountId)).charges[1];
+    // Caution money is paid in full, tuition only 4300 of 5000.
+    await pay(s, e.accountId, 5300, { allocations: [{ charge_id: cautionCharge.id, amount: 1000 }] });
+    expect(await outstanding(s, e.accountId)).toEqual(['700.00', '0.00']);
+    await withdraw(s, e.enrollmentId);
+    const settled = (await settle(s, e.accountId)).json();
+    expect(settled).toMatchObject({ refund_amount: '300.00', due_amount: '0.00' });
+    expect(await outstanding(s, e.accountId)).toEqual(['0.00', '0.00']);
+    await payRefund(s, settled.feeRefundId);
+    expect((await account(s, e.accountId)).balance.balance).toBe('0.00');
+  });
+
+  it('refunds nothing when the dues are larger than the caution money', async () => {
+    const { s, e } = await trainee(true);
+    await pay(s, e.accountId, 2000);
+    await withdraw(s, e.enrollmentId);
+    expect((await settle(s, e.accountId)).json()).toEqual({ feeRefundId: null, refund_amount: '0.00', due_amount: '3000.00' });
+    expect((await account(s, e.accountId)).balance.balance).toBe('3000.00');
+    expect(await outstanding(s, e.accountId)).toEqual(['3000.00', '0.00']);
+  });
+
+  it('never pays out a waived amount', async () => {
+    const { s, e } = await trainee(false);
+    const { feeWaiverId } = await ok('POST', `${s.base}/fee-waivers`, s.accountant.token, { student_fee_account_id: e.accountId, waiver_type: 'SCHOLARSHIP', amount: 1500, reason: 'State scheme' });
+    await ok('POST', `${s.base}/fee-waivers/${feeWaiverId}/approve`, s.principal.token);
+    await pay(s, e.accountId, 4500);
+    await withdraw(s, e.enrollmentId);
+    expect((await settle(s, e.accountId)).json().refund_amount).toBe('4500.00');
+  });
+
+  it('settles once when pressed twice, and again only after the refund is cancelled', async () => {
+    const { s, e } = await trainee(true);
+    await pay(s, e.accountId, 6000);
+    await withdraw(s, e.enrollmentId);
+    const results = await Promise.all([1, 2, 3].map(() => settle(s, e.accountId)));
+    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 422, 422]);
+    const refundId = results.find((r) => r.statusCode === 201)!.json().feeRefundId as number;
+    expect((await settle(s, e.accountId)).json().error.code).toBe('OPEN_REFUND_EXISTS');
+    await ok('POST', `${s.base}/fee-refunds/${refundId}/cancel`, s.accountant.token);
+    expect((await settle(s, e.accountId)).json().refund_amount).toBe('1000.00');
+  });
+
+  it('returns caution money to a trainee whose training period is over', async () => {
+    const { s, e } = await trainee(true);
+    await pay(s, e.accountId, 6000);
+    await ok('POST', `${s.base}/enrollments/${e.enrollmentId}/verification`, s.clerk.token, { method: 'AADHAAR', consent_collected_at: ADMISSION_DATE, prn_issued: `PRN${uniq()}` });
+    expect((await plan(s, e.accountId)).blocked_code).toBe('TRAINING_NOT_ENDED'); // Year 2 has no dates yet
+    await trainingDates(s, 2, '2021-09-01', '2022-08-31');
+    expect(await plan(s, e.accountId)).toMatchObject({ rule: 'REFUNDABLE_HEADS', blocked_code: null, refund_amount: '1000.00' });
+  });
+
+  it('lets the accountant request a refund of extra money on a closed account', async () => {
+    const { s, e } = await trainee(true);
+    await pay(s, e.accountId, 6500);
+    await withdraw(s, e.enrollmentId);
+    const refund = { student_fee_account_id: e.accountId, amount: 500, refund_method: 'UPI', reason: 'Paid extra' };
+    expect((await w.inject('POST', `${s.base}/fee-refunds`, s.accountant.token, { ...refund, amount: 501 })).json().error.code).toBe('REFUND_EXCEEDS_CREDIT');
+    expect((await w.inject('POST', `${s.base}/fee-refunds`, s.accountant.token, refund)).statusCode).toBe(201);
   });
 });

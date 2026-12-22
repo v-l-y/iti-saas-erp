@@ -8,6 +8,12 @@
 - Integration tests for admission and fees (`backend/test/admission-fees.test.ts`), and API
   documentation for all these routes.
 
+- Refund when a trainee leaves or completes: `GET/POST .../fee-accounts/:accountId/settlement` and
+  "Settle and refund" on the fee account. The rule is in `docs/modules/FEE.md`.
+
+### Changed
+- A refund of credit can be requested on a closed fee account.
+
 ### Fixed
 - Simultaneous submissions could fill more seats than a batch has.
 - Simultaneous payments could be allocated twice to the same charge. Transactions now use READ COMMITTED.

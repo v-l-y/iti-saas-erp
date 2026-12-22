@@ -19,10 +19,10 @@
 3. [x] Admission and enrollment, document upload, SIDH trainee verification and PRN
 4. [x] Fee: heads, structures (category-wise, normative cap), accounts, payments, receipts,
    cash drawer, waivers, refunds, reversals, ledger reports
-   - [ ] Refund path for fully paid fees: caution money, and trainees who withdraw (their account closes at once)
+   - [x] Refund path for fully paid fees: caution money, and trainees who withdraw (their account closes at once)
 
 ### Before the pilot
-- [ ] Decide the refund policy above
+- [ ] Confirm the refund rule with Bihar DET (`docs/modules/FEE.md`)
 - [ ] Confirm that fee dues do not block exams or NTC (`docs/modules/FEE.md`)
 - [ ] Message delivery: connect the outbox worker to a real email/SMS provider
 - [ ] Set up the server, HTTPS and daily backups, and practise one restore (`docs/DEPLOYMENT.md`)

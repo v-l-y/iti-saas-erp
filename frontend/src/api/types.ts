@@ -807,6 +807,19 @@ export interface FeeAccountDetail {
   dueUpdates: { id: number; change_source: string; previous_due_date: string | null; next_due_date: string | null; reason: string | null; created_at: string }[];
 }
 
+export interface FeeSettlement {
+  /** FULL: left before training started. REFUNDABLE_HEADS: only caution money, less dues. */
+  rule: 'FULL' | 'REFUNDABLE_HEADS';
+  blocked_code: 'TRAINING_NOT_ENDED' | 'OPEN_REFUND_EXISTS' | 'NOTHING_TO_SETTLE' | null;
+  training_start_date: string;
+  ended_on: string | null;
+  balance: string;
+  refund_amount: string;
+  due_amount: string;
+  open_refund: Pick<FeeRefund, 'id' | 'refund_number' | 'amount' | 'status'> | null;
+  lines: { charge_id: number; course_year: number; description: string; head_code: string; head_name: string; credit_amount: string }[];
+}
+
 export interface FeeChargeBody {
   fee_head_id: number;
   charge_type: 'MISC' | 'LATE_FINE';

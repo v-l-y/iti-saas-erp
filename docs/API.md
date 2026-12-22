@@ -108,6 +108,9 @@ Every error has the same shape:
 | 422 | `PRN_REQUIRED` | A verified trainee needs the issued PRN |
 | 422 | `PWD_CATEGORY_REQUIRED` | pwd_category is required exactly when is_pwd is true |
 | 422 | `RECEIPT_VOID` | A void receipt cannot be printed as valid |
+| 422 | `NOTHING_TO_SETTLE` | There is nothing to refund on this fee account |
+| 422 | `OPEN_REFUND_EXISTS` | Pay or cancel the open refund of this fee account first |
+| 422 | `TRAINING_NOT_ENDED` | Settle the fee account after the trainee has left or the training period is over |
 | 422 | `REFUND_EXCEEDS_CREDIT` | Refund amount exceeds the verified credit balance of the fee account |
 | 422 | `REFUND_REFERENCE_REQUIRED` | Non-cash refunds need a reference number |
 | 422 | `RESERVATION_RULE_MISMATCH` | Seat category / horizontal quota is not in the state reservation rules for this admission year |
@@ -394,6 +397,8 @@ Body fields are in [openapi.json](openapi.json); rules are in [modules/ADMISSION
 | POST | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/charges` | `fees.manage` | Add a miscellaneous charge or late fine |
 | POST | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/year2-charges` | `fees.manage` | Post Year 2 charges for one account |
 | PATCH | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/due-date` | `fees.manage` | Change the next due date |
+| GET | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement` | `fees.view` | What the refund rule gives back when training has ended |
+| POST | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement` | `fees.approve` | Settle the account: credit the refundable charges and approve the refund |
 | POST | `/orgs/:orgId/institutes/:instId/batches/:batchId/course-years/:courseYear/confirm` | `fees.manage` | Confirm a course year and post its charges for the batch |
 | GET | `/orgs/:orgId/institutes/:instId/cash-drawers` | `fees.view` | List cash drawers |
 | GET | `/orgs/:orgId/institutes/:instId/cash-drawers/current` | `fees.collect` | The caller's open drawer |

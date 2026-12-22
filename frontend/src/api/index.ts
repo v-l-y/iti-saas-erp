@@ -77,6 +77,7 @@ import type {
   FeeReportHeadWise,
   FeeReportOutstanding,
   FeeReportWaiverRefundRegister,
+  FeeSettlement,
   FeeStructure,
   FeeStructureBody,
   FeeStructureDetail,
@@ -346,6 +347,10 @@ export const api = {
     request<{ feeAccountId: number; feeStructureId: number; chargedAmount: string }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts`, { method: 'POST', body }),
   getFeeAccount: (orgId: number, instId: number, accountId: number) =>
     request<FeeAccountDetail>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}`),
+  getFeeSettlement: (orgId: number, instId: number, accountId: number) =>
+    request<{ settlement: FeeSettlement }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}/settlement`),
+  settleFeeAccount: (orgId: number, instId: number, accountId: number, body: { refund_method: string; reason?: string }) =>
+    request<{ feeRefundId: number | null; refund_amount: string; due_amount: string }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}/settlement`, { method: 'POST', body }),
   addFeeCharge: (orgId: number, instId: number, accountId: number, body: FeeChargeBody) =>
     request<{ chargeId: number }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}/charges`, { method: 'POST', body }),
   postYear2Charges: (orgId: number, instId: number, accountId: number) =>

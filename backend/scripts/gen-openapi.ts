@@ -14,6 +14,7 @@ import { feeHeadBody, feeHeadUpdate, feeStructureBody, feeStructureCopyBody, fee
 import { courseYearConfirmBody, dueDateBody, feeAccountOpenBody, feeChargeBody } from '../src/routes/fee-accounts.js';
 import { cashDrawerCloseBody, cashDrawerMovementBody, cashDrawerOpenBody, paymentBody } from '../src/routes/fee-collections.js';
 import { adjustmentRequestBody, cancelBody, decisionOptional, decisionRequired, refundPayBody, refundRequestBody, reversalRequestBody, waiverRequestBody } from '../src/routes/fee-approvals.js';
+import { settlementBody } from '../src/routes/fee-settlement.js';
 import { inviteBody } from '../src/routes/members.js';
 import { createOrg, updateOrg } from '../src/routes/organizations.js';
 import { cycleBody, cycleUpdate, intakeBody, intakeUpdate, normativeCapBody, normativeCapUpdate, normativeYearlyBody, planBody, planUpdate, sessionBody, sessionUpdate, subjectBody, subjectUpdate, tradeBody, tradeUpdate } from '../src/routes/platform-masters.js';
@@ -285,6 +286,8 @@ const routes: [string, string, string, string, z.ZodType?][] = [
   ['post', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/charges', 'Fees', "Add a miscellaneous charge or late fine", feeChargeBody],
   ['post', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/year2-charges', 'Fees', "Post Year 2 charges for one account"],
   ['patch', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/due-date', 'Fees', "Change the next due date", dueDateBody],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement', 'Fees', "What the refund rule gives back when training has ended"],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement', 'Fees', "Settle the account: credit the refundable charges and approve the refund", settlementBody],
   ['post', '/orgs/:orgId/institutes/:instId/batches/:batchId/course-years/:courseYear/confirm', 'Fees', "Confirm a course year and post its charges for the batch", courseYearConfirmBody],
   ['get', '/orgs/:orgId/institutes/:instId/cash-drawers', 'Fees', "List cash drawers"],
   ['get', '/orgs/:orgId/institutes/:instId/cash-drawers/current', 'Fees', "The caller's open drawer"],

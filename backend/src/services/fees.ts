@@ -201,6 +201,8 @@ export interface ChargeBalance {
   chargeId: number;
   feeHeadId: number;
   amountCents: number;
+  /** What the trainee has to pay for this charge: amount ± approved adjustments − waivers. */
+  netCents: number;
   outstandingCents: number;
   courseYear: number;
 }
@@ -257,6 +259,7 @@ export async function chargeBalances(db: Database | Tx, instId: number, accountI
       chargeId: Number(c.id),
       feeHeadId: Number(c.fee_head_id),
       amountCents: moneyToCents(c.amount),
+      netCents: 0,
       outstandingCents: moneyToCents(c.amount),
       courseYear: Number(c.course_year),
     });
@@ -271,8 +274,9 @@ export async function chargeBalances(db: Database | Tx, instId: number, accountI
     const entry = byId.get(Number(a.student_fee_charge_id));
     if (entry) entry.outstandingCents += (a.adjustment_type === 'DEBIT' ? 1 : -1) * moneyToCents(a.amount);
   }
-  add(paymentAllocs, -1, 'allocated_amount');
   add(waiverAllocs, -1, 'allocated_amount');
+  for (const entry of byId.values()) entry.netCents = entry.outstandingCents;
+  add(paymentAllocs, -1, 'allocated_amount');
   add(refundAllocs, 1, 'allocated_amount');
 
   return [...byId.values()].map((b) => ({ ...b, outstandingCents: Math.max(0, b.outstandingCents) }));

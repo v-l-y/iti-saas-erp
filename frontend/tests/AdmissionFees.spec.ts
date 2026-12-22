@@ -503,6 +503,61 @@ describe('FeeAccountsView', () => {
   });
 });
 
+describe('FeeAccountsView settlement', () => {
+  const row = {
+    id: 7, institute_id: 10, enrollment_id: 32, fee_structure_id: 1, batch_id: 3, academic_session_id: 1, account_status: 'CLOSED', next_due_date: null,
+    opening_reason: null, created_at: '2026-08-20T00:00:00Z', enrollment_status: 'WITHDRAWN', current_course_year: 1, prn: null, student_code: 'STU-1',
+    student_name: 'Asha Kumari', mobile: '9000000000', batch_code: 'B1', trade_name: 'Electrician', session_label: '2026-28', structure_code: 'ELEC',
+    structure_name: 'Fee', structure_version: 1, total_debit: '6000.00', total_credit: '6000.00', balance: '0.00',
+  };
+  const plan = {
+    rule: 'REFUNDABLE_HEADS', blocked_code: null, training_start_date: '2026-09-01', ended_on: '2026-10-05', balance: '0.00', refund_amount: '1000.00',
+    due_amount: '0.00', open_refund: null, lines: [{ charge_id: 2, course_year: 1, description: 'Fee', head_code: 'CAU', head_name: 'Caution money', credit_amount: '1000.00' }],
+  };
+
+  async function openSettlement(settlement: object) {
+    const { pinia, router } = await orgAdminContext();
+    const posted: unknown[] = [];
+    stubFetch((url, init) => {
+      if (url === '/api/orgs/1/institutes/10/fee-accounts') return mockResponse(200, { feeAccounts: [row] });
+      if (url === '/api/orgs/1/institutes/10/fee-accounts/7') {
+        return mockResponse(200, { account: row, balance: { total_debit: '6000.00', total_credit: '6000.00', balance: '0.00' }, charges: [], ledger: [], payments: [], waivers: [], refunds: [], adjustments: [], reversals: [], dueUpdates: [] });
+      }
+      if (url === '/api/orgs/1/institutes/10/fee-accounts/7/settlement') {
+        if (init?.method !== 'POST') return mockResponse(200, { settlement });
+        posted.push(JSON.parse(String(init.body)));
+        return mockResponse(201, { feeRefundId: 9, refund_amount: '1000.00', due_amount: '0.00' });
+      }
+      throw new Error(`Unexpected request ${url}`);
+    });
+    const wrapper = mount(FeeAccountsView, { global: { plugins: [pinia, router] } });
+    await flushPromises();
+    await wrapper.find('tbody tr').trigger('click');
+    await flushPromises();
+    await wrapper.findAll('button').find((b) => b.text() === 'Check refund')!.trigger('click');
+    await flushPromises();
+    return { wrapper, posted };
+  }
+
+  it('shows the refund first and approves it on confirmation', async () => {
+    const { wrapper, posted } = await openSettlement(plan);
+    expect(wrapper.text()).toContain('CAU — Caution money');
+    expect(wrapper.text()).toContain('To refund: 1000.00');
+    expect(posted).toEqual([]);
+    const button = wrapper.findAll('button').find((b) => b.text() === 'Settle and approve refund')!;
+    await button.element.closest('form')!.dispatchEvent(new Event('submit'));
+    await flushPromises();
+    expect(posted).toEqual([{ refund_method: 'CASH' }]);
+    expect(wrapper.text()).toContain('Refund of 1000.00 approved.');
+  });
+
+  it('explains why an account cannot be settled', async () => {
+    const { wrapper } = await openSettlement({ ...plan, blocked_code: 'OPEN_REFUND_EXISTS' });
+    expect(wrapper.text()).toContain('Pay or cancel the open refund of this fee account first');
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Settle and approve refund')).toBe(false);
+  });
+});
+
 describe('FeeCollectionView', () => {
   it('posts a cash payment with an idempotency key and shows the receipt number', async () => {
     const { pinia, router } = await orgAdminContext();

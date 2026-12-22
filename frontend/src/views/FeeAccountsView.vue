@@ -11,7 +11,8 @@ import Message from 'primevue/message';
 import Select from 'primevue/select';
 import Tag from 'primevue/tag';
 import { api } from '../api';
-import type { Batch, Enrollment, FeeAccount, FeeAccountDetail, FeeHead } from '../api/types';
+import { CODE_MESSAGES } from '../api/errors';
+import type { Batch, Enrollment, FeeAccount, FeeAccountDetail, FeeHead, FeeSettlement } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
 
@@ -20,6 +21,8 @@ const auth = useAuthStore();
 const instituteId = computed(() => auth.activeInstituteId);
 const canView = computed(() => instituteId.value !== null && auth.canInInstitute('fees.view', instituteId.value));
 const canManage = computed(() => instituteId.value !== null && auth.canInInstitute('fees.manage', instituteId.value));
+
+const canApprove = computed(() => instituteId.value !== null && auth.canInInstitute('fees.approve', instituteId.value));
 
 const accounts = ref<FeeAccount[]>([]);
 const loading = ref(false);
@@ -50,6 +53,11 @@ const chargeDescription = ref('');
 const chargeYear = ref('1');
 const dueDate = ref('');
 const dueReason = ref('');
+
+const settlement = ref<FeeSettlement | null>(null);
+const settlementError = ref<unknown>(null);
+const refundMethod = ref('CASH');
+const refundMethodOptions = ['CASH', 'UPI', 'BANK_TRANSFER', 'CHEQUE', 'OTHER'].map((value) => ({ value, label: t(value.replaceAll('_', ' ')) }));
 
 const showOpen = ref(false);
 const openError = ref<unknown>(null);
@@ -127,6 +135,8 @@ async function openAccount(account: FeeAccount): Promise<void> {
   selected.value = account;
   detail.value = null;
   detailError.value = null;
+  settlement.value = null;
+  settlementError.value = null;
   detailLoading.value = true;
   chargeHeadId.value = '';
   chargeType.value = 'MISC';
@@ -142,6 +152,38 @@ async function openAccount(account: FeeAccount): Promise<void> {
     detailError.value = err;
   } finally {
     detailLoading.value = false;
+  }
+}
+
+async function loadSettlement(): Promise<void> {
+  if (!auth.activeOrgId || instituteId.value === null || !detail.value) return;
+  settlementError.value = null;
+  refundMethod.value = 'CASH';
+  working.value = true;
+  try {
+    settlement.value = (await api.getFeeSettlement(auth.activeOrgId, instituteId.value, detail.value.account.id)).settlement;
+  } catch (err) {
+    settlementError.value = err;
+  } finally {
+    working.value = false;
+  }
+}
+
+async function settle(): Promise<void> {
+  if (!auth.activeOrgId || instituteId.value === null || !detail.value) return;
+  settlementError.value = null;
+  working.value = true;
+  try {
+    const result = await api.settleFeeAccount(auth.activeOrgId, instituteId.value, detail.value.account.id, { refund_method: refundMethod.value });
+    success.value = result.feeRefundId === null
+      ? t('Account settled. No refund; still due: {amount}', { amount: result.due_amount })
+      : t('Refund of {amount} approved. The accountant can now pay it from Fee approvals.', { amount: result.refund_amount });
+    await load();
+    await openAccount(detail.value.account);
+  } catch (err) {
+    settlementError.value = err;
+  } finally {
+    working.value = false;
   }
 }
 
@@ -481,6 +523,35 @@ watch(
                     <Button type="submit" :label="t('Update due date')" :disabled="working" />
                   </div>
                 </form>
+              </template>
+
+              <template v-if="canApprove && detail.account.enrollment_status !== 'PROVISIONAL'">
+                <h3 class="m-0">{{ t('Settle and refund') }}</h3>
+                <p class="m-0 text-sm">{{ t('Left before training started: everything paid is returned. After that: only refundable fee heads (caution money), less unpaid dues.') }}</p>
+                <FormAlert :error="settlementError" />
+                <div v-if="!settlement"><Button severity="secondary" :label="t('Check refund')" :disabled="working" @click="loadSettlement" /></div>
+                <p v-else-if="settlement.blocked_code" class="m-0" role="status">{{ t(CODE_MESSAGES[settlement.blocked_code]!) }}</p>
+                <template v-else>
+                  <p class="m-0">{{ settlement.rule === 'FULL' ? t('Left on {left}, before training started on {start}: full refund.', { left: formatDate(settlement.ended_on), start: formatDate(settlement.training_start_date) }) : t('Training had started: only refundable fee heads are returned.') }}</p>
+                  <DataTable v-if="settlement.lines.length > 0" :value="settlement.lines">
+                    <Column :header="t('Head')"><template #body="{ data }">{{ data.head_code }} — {{ data.head_name }}</template></Column>
+                    <Column :header="t('Year')"><template #body="{ data }">{{ data.course_year }}</template></Column>
+                    <Column :header="t('Charge cancelled')"><template #body="{ data }">{{ data.credit_amount }}</template></Column>
+                  </DataTable>
+                  <div class="flex flex-wrap gap-4">
+                    <span>{{ t('Balance before') }}: {{ settlement.balance }}</span>
+                    <span>{{ t('To refund') }}: <span class="font-semibold">{{ settlement.refund_amount }}</span></span>
+                    <span>{{ t('Still due') }}: <span class="font-semibold">{{ settlement.due_amount }}</span></span>
+                  </div>
+                  <form class="flex flex-wrap align-items-end gap-2" novalidate @submit.prevent="settle">
+                    <div v-if="Number(settlement.refund_amount) > 0" class="field m-0">
+                      <label for="fs-method" class="text-sm">{{ t('Refund method') }}</label>
+                      <Select v-model="refundMethod" input-id="fs-method" :options="refundMethodOptions" option-label="label" option-value="value" />
+                    </div>
+                    <Button type="submit" :label="working ? t('Saving…') : Number(settlement.refund_amount) > 0 ? t('Settle and approve refund') : t('Settle account')" :disabled="working" />
+                    <Button type="button" severity="secondary" :label="t('Cancel')" @click="settlement = null" />
+                  </form>
+                </template>
               </template>
 
               <h3 class="m-0">{{ t('Charges') }}</h3>

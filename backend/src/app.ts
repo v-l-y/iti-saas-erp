@@ -10,6 +10,7 @@ import { registerFeeAccountRoutes } from './routes/fee-accounts.js';
 import { registerFeeApprovalRoutes } from './routes/fee-approvals.js';
 import { registerFeeCollectionRoutes } from './routes/fee-collections.js';
 import { registerFeeReportRoutes } from './routes/fee-reports.js';
+import { registerFeeSettlementRoutes } from './routes/fee-settlement.js';
 import { registerFeeSetupRoutes } from './routes/fee-setup.js';
 import { fileRoutes } from './routes/files.js';
 import { instituteRoutes } from './routes/institutes.js';
@@ -54,6 +55,7 @@ export async function buildApp(config: Config, db: Database = createDatabase(con
   registerFeeAccountRoutes(app);
   registerFeeCollectionRoutes(app);
   registerFeeApprovalRoutes(app);
+  registerFeeSettlementRoutes(app);
   registerFeeReportRoutes(app);
 
   return app;

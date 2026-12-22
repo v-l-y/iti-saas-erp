@@ -38,7 +38,7 @@ function dbMoneyCents(value: string | number): number {
 }
 
 /** Verified account credit in cents (ledger credit minus debit). Lock the account before calling. */
-async function accountCreditCents(db: Database | Tx, instId: number, accountId: number): Promise<number> {
+export async function accountCreditCents(db: Database | Tx, instId: number, accountId: number): Promise<number> {
   const row = await db
     .selectFrom('student_fee_ledger_entries')
     .select([
@@ -685,7 +685,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
     const body = refundRequestBody.parse(request.body);
     const refundId = await inTransaction(app.db, async (tx) => {
       const account = await loadFeeAccount(tx, orgId, instId, body.student_fee_account_id, true);
-      if (account.account_status !== 'OPEN') throw new AppError(422, 'ACCOUNT_CLOSED', 'Cannot request a refund on a closed fee account');
+      // A closed account can still hold the trainee's money, so its credit stays refundable.
       const amountCents = moneyToCents(body.amount);
       const creditCents = await accountCreditCents(tx, instId, Number(account.id));
       if (amountCents > creditCents) {

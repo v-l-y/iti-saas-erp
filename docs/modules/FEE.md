@@ -50,6 +50,26 @@ flowchart TD
 | Money paid in advance is allocated to charges posted later | API |
 | Fee dues do not block exams or NTC | Project decision (carried over from the earlier ERP; confirm before go-live) |
 
+## Refund when a trainee leaves or completes
+
+Project decision (2026-12-22). No Bihar DET rule for this was found; confirm it with DET before the
+pilot. Some states are stricter: Delhi government ITIs return caution money only after successful
+completion ([fee page](https://itijaffarpur.delhi.gov.in/itijaffarpur/fee-structure)).
+
+| When the enrollment ended | What goes back |
+|---|---|
+| Before the Year 1 training start date (Indian date) | Everything paid |
+| On or after that date, on transfer or PRN deactivation, or when the training period is over | Fee heads marked refundable (caution money), less unpaid dues |
+
+- Waived amounts are never refunded. Money paid above the dues always goes back.
+- **Settle and refund** on the fee account shows the amounts first. A person with `fees.approve`
+  confirms; this cancels the refundable charges with credit adjustments and creates an approved refund.
+- The accountant then pays that refund under Fee approvals, as for any other refund.
+- If the dues are larger than the caution money, nothing is paid and the rest stays due.
+- The training period is over when the end date of the batch's last course year has passed. A 2-year
+  batch has none until its Year 2 is confirmed.
+- If a deactivated trainee is settled and later activated, charge the caution money again.
+
 ## Tables
 
 `fee_heads`, `fee_structures`, `fee_structure_items`, `student_fee_accounts`, `student_fee_charges`,
