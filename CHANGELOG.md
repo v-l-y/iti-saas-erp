@@ -15,6 +15,7 @@
 - A refund of credit can be requested on a closed fee account.
 
 ### Fixed
+- The accountant did not see "Mark paid" (refunds) and "Execute" (bounced payments) under Fee approvals.
 - Simultaneous submissions could fill more seats than a batch has.
 - Simultaneous payments could be allocated twice to the same charge. Transactions now use READ COMMITTED.
 - Creating a trainee without `is_pwd` failed with a server error.

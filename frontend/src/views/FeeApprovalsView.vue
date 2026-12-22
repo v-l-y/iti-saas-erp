@@ -697,7 +697,7 @@ watch(
                         <Button size="small" :label="t('Approve')" :disabled="working" @click="decideRefund(data, 'approve')" />
                         <Button size="small" severity="danger" :label="t('Reject')" :disabled="working" @click="decideRefund(data, 'reject')" />
                       </template>
-                      <Button v-if="data.status === 'APPROVED' && canApprove" size="small" :label="t('Mark paid')" :disabled="working" @click="decideRefund(data, 'pay')" />
+                      <Button v-if="data.status === 'APPROVED' && canManage" size="small" :label="t('Mark paid')" :disabled="working" @click="decideRefund(data, 'pay')" />
                       <Button v-if="['PENDING', 'APPROVED'].includes(data.status) && canManage" size="small" severity="secondary" :label="t('Cancel')" :disabled="working" @click="decideRefund(data, 'cancel')" />
                     </div>
                   </template>
@@ -758,7 +758,7 @@ watch(
                         <Button size="small" :label="t('Approve')" :disabled="working" @click="decideReversal(data, 'approve')" />
                         <Button size="small" severity="danger" :label="t('Reject')" :disabled="working" @click="decideReversal(data, 'reject')" />
                       </template>
-                      <Button v-if="data.status === 'APPROVED' && canApprove" size="small" :label="t('Execute')" :disabled="working" @click="decideReversal(data, 'execute')" />
+                      <Button v-if="data.status === 'APPROVED' && canManage" size="small" :label="t('Execute')" :disabled="working" @click="decideReversal(data, 'execute')" />
                       <Button v-if="['PENDING', 'APPROVED'].includes(data.status) && canManage" size="small" severity="secondary" :label="t('Cancel')" :disabled="working" @click="decideReversal(data, 'cancel')" />
                     </div>
                   </template>
