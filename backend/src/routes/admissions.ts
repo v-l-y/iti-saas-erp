@@ -461,7 +461,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
         orgId, instId: body.home_institute_id, docType: 'STUDENT',
         prefix: docPrefix('STU', inst.mis_code, today), date: today,
       });
-      const { student_code: _code, apaar_consent_at, is_ews, is_pwd, ...rest } = body;
+      const { student_code: _code, apaar_consent_at, is_ews, is_pwd: _pwd, ...rest } = body;
       const newId = insertedId(
         await tx
           .insertInto('students')
@@ -470,7 +470,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
             student_code: studentCode,
             organization_id: orgId,
             is_ews: Number(is_ews ?? false),
-            is_pwd: Number(is_pwd),
+            is_pwd: Number(isPwd),
             apaar_consent_at: toDateTime(apaar_consent_at),
             created_by: user.id,
           })
@@ -1349,7 +1349,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
         instId: Number(target.institute_id),
         admission: target,
         userId: user.id,
-        courseYear: 1,
+        courseYear: Number(source.current_course_year),
         transferredFromId: enrollmentId,
       });
       await audit(tx, request, {

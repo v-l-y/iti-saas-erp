@@ -61,6 +61,7 @@ export interface StructureMatch {
   structure_code: string;
   structure_name: string;
   version_no: number;
+  institute_id: number | null;
 }
 
 /** Structure ACTIVE on the admission date, preferring an institute and category specific version. */
@@ -70,7 +71,7 @@ export async function findApplicableStructure(
 ): Promise<StructureMatch | undefined> {
   let q = db
     .selectFrom('fee_structures')
-    .select(['id', 'cts_trade_id', 'reservation_category_id', 'effective_from', 'effective_to', 'structure_code', 'structure_name', 'version_no'])
+    .select(['id', 'cts_trade_id', 'reservation_category_id', 'effective_from', 'effective_to', 'structure_code', 'structure_name', 'version_no', 'institute_id'])
     .where('organization_id', '=', input.orgId)
     .where('cts_trade_id', '=', input.tradeId)
     .where('status', '=', 'ACTIVE')
@@ -131,6 +132,15 @@ export async function openFeeAccount(
   });
   if (!structure) return null;
 
+  const items = await structureItems(tx, structure.id);
+  if (structure.institute_id === null) {
+    // A template is not checked when activated, because it has no institute; check it where it is used.
+    await validateNormativeCap(tx, {
+      orgId: input.orgId, instId: input.instId, tradeId: input.tradeId, effectiveFrom: structure.effective_from,
+      items: items.map((i) => ({ course_year: Number(i.course_year), amount: i.amount })),
+    });
+  }
+
   const accountId = Number(
     (
       await tx
@@ -150,7 +160,6 @@ export async function openFeeAccount(
     ).insertId,
   );
 
-  const items = await structureItems(tx, structure.id);
   let chargedCents = 0;
   for (const item of items.filter((i) => Number(i.course_year) === input.courseYear)) {
     const amount = centsToMoney(moneyToCents(item.amount));
@@ -211,11 +220,14 @@ export async function chargeBalances(db: Database | Tx, instId: number, accountI
     .orderBy('id');
   if (lock) chargeQuery = chargeQuery.forUpdate();
   const charges = await chargeQuery.execute();
+  if (charges.length === 0) return [];
+  const chargeIds = charges.map((c) => c.id);
 
   const adjustments = await db
     .selectFrom('student_fee_charge_adjustments')
     .select(['student_fee_charge_id', 'adjustment_type', 'amount'])
     .where('institute_id', '=', instId)
+    .where('student_fee_charge_id', 'in', chargeIds)
     .where('status', '=', 'APPROVED')
     .execute();
   const paymentAllocs = await db
@@ -223,17 +235,20 @@ export async function chargeBalances(db: Database | Tx, instId: number, accountI
     .innerJoin('fee_payments as p', (j) => j.onRef('p.id', '=', 'fpa.fee_payment_id').onRef('p.institute_id', '=', 'fpa.institute_id'))
     .select(['fpa.student_fee_charge_id', 'fpa.allocated_amount'])
     .where('fpa.institute_id', '=', instId)
+    .where('fpa.student_fee_charge_id', 'in', chargeIds)
     .where('p.status', '=', 'POSTED')
     .execute();
   const waiverAllocs = await db
     .selectFrom('fee_waiver_allocations')
     .select(['student_fee_charge_id', 'allocated_amount'])
     .where('institute_id', '=', instId)
+    .where('student_fee_charge_id', 'in', chargeIds)
     .execute();
   const refundAllocs = await db
     .selectFrom('fee_refund_allocations')
     .select(['student_fee_charge_id', 'allocated_amount'])
     .where('institute_id', '=', instId)
+    .where('student_fee_charge_id', 'in', chargeIds)
     .execute();
 
   const byId = new Map<number, ChargeBalance>();
@@ -312,6 +327,69 @@ export async function allocateToCharges(
   return { lines, allocatedCents: input.amountCents - remaining };
 }
 
+/**
+ * Allocate money paid in advance to charges posted later, so charge-wise dues agree with the ledger
+ * balance. Lock the fee account before calling.
+ */
+export async function applyAdvance(tx: Tx, input: { orgId: number; instId: number; accountId: number }): Promise<void> {
+  const balances = await chargeBalances(tx, input.instId, input.accountId, true);
+  const outstanding = balances.reduce((sum, b) => sum + b.outstandingCents, 0);
+  const ledger = await tx
+    .selectFrom('student_fee_ledger_entries')
+    .select(['debit_amount', 'credit_amount'])
+    .where('institute_id', '=', input.instId)
+    .where('student_fee_account_id', '=', input.accountId)
+    .execute();
+  const due = ledger.reduce((sum, l) => sum + moneyToCents(l.debit_amount) - moneyToCents(l.credit_amount), 0);
+  let advance = Math.min(outstanding, outstanding - due);
+  if (advance <= 0) return;
+
+  const payments = await tx
+    .selectFrom('fee_payments')
+    .select(['id', 'amount'])
+    .where('institute_id', '=', input.instId)
+    .where('student_fee_account_id', '=', input.accountId)
+    .where('status', '=', 'POSTED')
+    .orderBy('id')
+    .execute();
+  for (const payment of payments) {
+    if (advance <= 0) break;
+    const existing = await tx
+      .selectFrom('fee_payment_allocations')
+      .select(['id', 'student_fee_charge_id', 'allocated_amount'])
+      .where('institute_id', '=', input.instId)
+      .where('fee_payment_id', '=', payment.id)
+      .execute();
+    let free = moneyToCents(payment.amount) - existing.reduce((sum, a) => sum + moneyToCents(a.allocated_amount), 0);
+    for (const balance of balances) {
+      const take = Math.min(free, advance, balance.outstandingCents);
+      if (take <= 0) continue;
+      const same = existing.find((a) => Number(a.student_fee_charge_id) === balance.chargeId);
+      if (same) {
+        await tx
+          .updateTable('fee_payment_allocations')
+          .set({ allocated_amount: centsToMoney(moneyToCents(same.allocated_amount) + take) })
+          .where('id', '=', same.id)
+          .execute();
+      } else {
+        await tx
+          .insertInto('fee_payment_allocations')
+          .values({
+            organization_id: input.orgId,
+            institute_id: input.instId,
+            fee_payment_id: payment.id,
+            student_fee_charge_id: balance.chargeId,
+            allocated_amount: centsToMoney(take),
+          })
+          .execute();
+      }
+      balance.outstandingCents -= take;
+      free -= take;
+      advance -= take;
+    }
+  }
+}
+
 /** Post the charges of one pinned structure for a course year, skipping structure items already charged. */
 export async function postStructureYearCharges(
   tx: Tx,
@@ -382,6 +460,7 @@ export async function postStructureYearCharges(
     posted += 1;
     chargedCents += moneyToCents(amount);
   }
+  if (posted > 0) await applyAdvance(tx, input);
   return { posted, chargedCents };
 }
 

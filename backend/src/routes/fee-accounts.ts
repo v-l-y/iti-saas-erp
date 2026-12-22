@@ -6,6 +6,7 @@ import { authorize } from '../auth/context.js';
 import { inTransaction, insertedId, type Database, type Tx } from '../db/index.js';
 import { AppError, notFound } from '../errors.js';
 import {
+  applyAdvance,
   centsToMoney,
   chargeBalances,
   openFeeAccount,
@@ -385,6 +386,7 @@ export function registerFeeAccountRoutes(app: FastifyInstance): void {
         orgId, instId, accountId, entryType: 'CHARGE', sourceType: 'CHARGE', sourceId: newId,
         debit: amount, narration: `${body.charge_type}: ${body.description}`, postedBy: user.id,
       });
+      await applyAdvance(tx, { orgId, instId, accountId });
       await audit(tx, request, {
         organizationId: orgId, instituteId: instId, action: 'FEE_CHARGE_CREATED', entityType: 'student_fee_charge', entityId: newId,
         newData: { ...body, amount, student_fee_account_id: accountId },

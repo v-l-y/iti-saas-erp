@@ -23,11 +23,13 @@ export function createDatabase(url: string, socketPath?: string): Database {
 }
 
 /**
- * Run work inside a transaction (MySQL default isolation, REPEATABLE READ). Code that checks a total
- * before writing must lock the rows it depends on with SELECT ... FOR UPDATE inside the transaction.
+ * Run work inside a READ COMMITTED transaction. Code that checks a total before writing must first
+ * lock a parent row (batch, fee account, drawer) with SELECT ... FOR UPDATE. Under REPEATABLE READ an
+ * earlier plain read would freeze the snapshot, and after waiting for that lock the total would still
+ * miss what the other transaction just committed.
  */
 export async function inTransaction<T>(db: Database, work: (tx: Tx) => Promise<T>): Promise<T> {
-  return db.transaction().execute(work);
+  return db.transaction().setIsolationLevel('read committed').execute(work);
 }
 
 export async function ping(db: Database): Promise<void> {

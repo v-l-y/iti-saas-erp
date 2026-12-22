@@ -7,6 +7,7 @@ import { inTransaction, insertedId, type Database, type Tx } from '../db/index.j
 import { AppError, notFound } from '../errors.js';
 import {
   allocateToCharges,
+  applyAdvance,
   chargeBalances,
   centsToMoney,
   moneyToCents,
@@ -541,6 +542,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
         narration: `Charge adjustment ${adj.adjustment_number} (${adj.adjustment_type})`,
         postedBy: user.id,
       });
+      if (isDebit) await applyAdvance(tx, { orgId, instId, accountId: Number(account.id) });
       await addDueUpdate(tx, {
         orgId, instId, accountId: Number(account.id), previousDueDate: account.next_due_date, nextDueDate: account.next_due_date,
         changeSource: 'ADJUSTMENT', reason: `Adjustment ${adj.adjustment_number} approved`, updatedBy: user.id,

@@ -234,7 +234,7 @@ export function authRoutes(app: FastifyInstance, config: Config) {
         .where('role_id', '=', invite.role_id)
         .where(invite.institute_id === null ? sql<boolean>`institute_id IS NULL` : sql<boolean>`institute_id = ${invite.institute_id}`)
         .executeTakeFirst();
-      if (membership?.status === 'REVOKED' && membership.revoked_at && new Date(membership.revoked_at) >= new Date(invite.created_at)) {
+      if (membership?.status === 'REVOKED' && membership.revoked_at && new Date(membership.revoked_at) > new Date(invite.created_at)) {
         // An invitation issued before the revocation must not undo it.
         throw new AppError(409, 'INVITATION_SUPERSEDED', 'This access was revoked after the invitation was sent; ask for a new invitation');
       }

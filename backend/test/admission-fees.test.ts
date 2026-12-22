@@ -1,0 +1,340 @@
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runPrnCutoff } from '../src/workers/prn-cutoff.js';
+import { makeWorld, uniq } from './helpers.js';
+
+type World = Awaited<ReturnType<typeof makeWorld>>;
+type Staff = { token: string; userId: number };
+
+let w: World;
+let app: FastifyInstance;
+let sessionId: number;
+let intakeId: number;
+let categoryId: number;
+let mobileSeq = 0;
+
+const ADMISSION_DATE = '2026-08-20';
+
+beforeAll(async () => {
+  w = await makeWorld();
+  app = w.app;
+  const session = await app.db.insertInto('academic_sessions').values({ session_year: 2026, session_code: 'T2026', label: '2026-28' }).executeTakeFirstOrThrow();
+  sessionId = Number(session.insertId);
+  const intake = await app.db.insertInto('academic_intakes').values({
+    academic_session_id: sessionId, training_pattern: 'REGULAR', admission_start_date: '2026-06-01', admission_end_date: '2026-10-15',
+    training_start_date: '2026-09-01', training_period_end_date: '2027-08-31', age_cutoff_date: '2026-08-17',
+    source_order_reference: 'Test order', status: 'ACTIVE',
+  }).executeTakeFirstOrThrow();
+  intakeId = Number(intake.insertId);
+  const category = await app.db.selectFrom('reservation_categories').select('id').where('state_id', '=', w.m.stateId).where('code', '=', 'UR').executeTakeFirstOrThrow();
+  categoryId = Number(category.id);
+});
+afterAll(async () => { await app?.close(); });
+
+async function ok(method: string, url: string, token: string, payload?: unknown) {
+  const res = await w.inject(method, url, token, payload);
+  if (res.statusCode >= 300) throw new Error(`${method} ${url} -> ${res.statusCode} ${res.body}`);
+  return res.json();
+}
+
+/** An institute with an Electrician unit, a batch of `seats`, and clerk / principal / accountant accounts. */
+async function makeInstitute(orgId: number, admin: string, seats = 5, ownership: 'GOVT' | 'PRIVATE' = 'GOVT') {
+  const inst = await ok('POST', `/orgs/${orgId}/institutes`, admin, { ...w.institutePayload(), ownership });
+  const instId = inst.instituteId as number;
+  const base = `/orgs/${orgId}/institutes/${instId}`;
+  const { shiftId } = await ok('POST', `${base}/shifts`, admin, { code: 'S1', name: 'First', start_time: '08:00', end_time: '14:00' });
+  const unit = await ok('POST', `${base}/trade-units`, admin, {
+    cts_trade_id: w.m.trade2y, shift_id: shiftId, sidh_shift_no: 1, unit_no: 1, affiliation_body: 'NCVT', training_mode: 'REGULAR', sanctioned_seats: 20,
+  });
+  const { batchId } = await ok('POST', `${base}/batches`, admin, { trade_unit_id: unit.tradeUnitId, academic_intake_id: intakeId, seat_capacity: seats });
+  return { instId, base, batchId: batchId as number };
+}
+
+async function makeSchool(seats = 5) {
+  const { orgId, token: admin } = await w.onboard('TRIAL');
+  const inst = await makeInstitute(orgId, admin, seats);
+  const clerk: Staff = await w.inviteAndAccept(orgId, admin, 'CLERK', inst.instId);
+  const principal: Staff = await w.inviteAndAccept(orgId, admin, 'PRINCIPAL', inst.instId);
+  const accountant: Staff = await w.inviteAndAccept(orgId, admin, 'ACCOUNTANT', inst.instId);
+  return { orgId, admin, ...inst, clerk, principal, accountant };
+}
+type School = Awaited<ReturnType<typeof makeSchool>>;
+
+const studentPayload = (instId: number, extra: object = {}) => ({
+  home_institute_id: instId, full_name: `Student ${uniq()}`, father_name: 'Father Name', mother_name: 'Mother Name',
+  date_of_birth: '2008-01-15', gender: 'MALE', reservation_category_id: categoryId, sidh_highest_qualification: '10TH',
+  mobile: `9${String(100000000 + mobileSeq++)}`, address_line: 'Main Road', village_city: 'Patna',
+  district_id: w.m.districtId, state_id: w.m.stateId, pin_code: '800001', ...extra,
+});
+
+async function addStudent(s: { orgId: number; instId: number; admin: string }, extra: object = {}) {
+  return (await ok('POST', `/orgs/${s.orgId}/students`, s.admin, studentPayload(s.instId, extra))).studentId as number;
+}
+async function addDraft(s: { orgId: number; base: string; batchId: number; admin: string }, studentId: number, extra: object = {}) {
+  return (await ok('POST', `${s.base}/admissions`, s.admin, {
+    student_id: studentId, batch_id: s.batchId, application_date: ADMISSION_DATE, admission_mode: 'MERIT', seat_category_id: categoryId, medical_fit_on: ADMISSION_DATE, ...extra,
+  })).admissionId as number;
+}
+async function addApproved(s: { orgId: number; base: string; batchId: number; instId: number; admin: string }, studentId?: number) {
+  const sid = studentId ?? await addStudent(s);
+  const admissionId = await addDraft(s, sid);
+  await ok('POST', `${s.base}/admissions/${admissionId}/submit`, s.admin);
+  await ok('POST', `${s.base}/admissions/${admissionId}/approve`, s.admin, { admission_date: ADMISSION_DATE });
+  return { studentId: sid, admissionId };
+}
+
+/** Active structure: tuition 5000 + caution 1000 in year 1, tuition 4000 in year 2. */
+async function addStructure(s: { orgId: number; base: string; admin: string }) {
+  const head = async (code: string) => (await ok('POST', `/orgs/${s.orgId}/fee-heads`, s.admin, { head_code: `${code}${uniq()}`, head_name: code })).feeHeadId as number;
+  const tuition = await head('TUI');
+  const caution = await head('CAU');
+  const created = await ok('POST', `${s.base}/fee-structures`, s.admin, {
+    cts_trade_id: w.m.trade2y, structure_code: 'ELEC', structure_name: 'Electrician fee', effective_from: '2026-04-01',
+    items: [{ fee_head_id: tuition, course_year: 1, amount: 5000 }, { fee_head_id: caution, course_year: 1, amount: 1000 }, { fee_head_id: tuition, course_year: 2, amount: 4000 }],
+  });
+  await ok('POST', `${s.base}/fee-structures/${created.feeStructureId}/activate`, s.admin);
+  return { tuition, caution };
+}
+async function enroll(s: School) {
+  const a = await addApproved(s);
+  const e = await ok('POST', `${s.base}/enrollments`, s.admin, { admission_id: a.admissionId });
+  return { ...a, enrollmentId: e.enrollmentId as number, accountId: e.feeAccountId as number };
+}
+const account = (s: School, accountId: number) => ok('GET', `${s.base}/fee-accounts/${accountId}`, s.accountant.token);
+const pay = (s: School, accountId: number, amount: number, extra: object = {}) =>
+  w.inject('POST', `${s.base}/fee-payments`, s.accountant.token, {
+    student_fee_account_id: accountId, amount, payment_method: 'UPI', reference_number: `U${uniq()}`, idempotency_key: uniq(), ...extra,
+  });
+
+describe('admission workflow', () => {
+  it('runs draft → submitted → approved → enrolled → active, with history and roles enforced', async () => {
+    const s = await makeSchool();
+    const studentId = (await ok('POST', `/orgs/${s.orgId}/students`, s.clerk.token, studentPayload(s.instId))).studentId as number;
+    const draft = await ok('POST', `${s.base}/admissions`, s.clerk.token, {
+      student_id: studentId, batch_id: s.batchId, application_date: ADMISSION_DATE, admission_mode: 'MERIT', seat_category_id: categoryId,
+    });
+    const url = `${s.base}/admissions/${draft.admissionId}`;
+    await ok('POST', `${url}/submit`, s.clerk.token);
+    expect((await w.inject('POST', `${url}/approve`, s.clerk.token, {})).statusCode).toBe(403);
+
+    const noMedical = await w.inject('POST', `${url}/approve`, s.principal.token, { admission_date: ADMISSION_DATE });
+    expect(noMedical.json().error.code).toBe('MEDICAL_FITNESS_REQUIRED');
+    await ok('POST', `${url}/approve`, s.principal.token, { admission_date: ADMISSION_DATE, medical_fit_on: ADMISSION_DATE });
+
+    const e = await ok('POST', `${s.base}/enrollments`, s.clerk.token, { admission_id: draft.admissionId });
+    expect(e.feeAccountId).toBeNull();
+    const verify = `${s.base}/enrollments/${e.enrollmentId}/verification`;
+    expect((await w.inject('POST', verify, s.clerk.token, { method: 'AADHAAR', prn_issued: 'P1' })).json().error.code).toBe('CONSENT_REQUIRED');
+    await ok('POST', verify, s.clerk.token, { method: 'AADHAAR', consent_collected_at: ADMISSION_DATE, prn_issued: `PRN${uniq()}` });
+    const detail = await ok('GET', `${s.base}/enrollments/${e.enrollmentId}`, s.clerk.token);
+    expect(detail.enrollment.status).toBe('ACTIVE');
+    const history = (await ok('GET', url, s.clerk.token)).statusHistory.map((h: { to_status: string }) => h.to_status);
+    expect(history).toEqual(['APPROVED', 'SUBMITTED', 'DRAFT']);
+  });
+
+  it('refuses under-age, under-qualified and out-of-window applications', async () => {
+    const s = await makeSchool();
+    const submitCode = async (student: object, admission: object = {}) => {
+      const id = await addDraft(s, await addStudent(s, student), admission);
+      return (await w.inject('POST', `${s.base}/admissions/${id}/submit`, s.clerk.token)).json().error?.code;
+    };
+    expect(await submitCode({ date_of_birth: '2012-08-18' })).toBe('NOT_ELIGIBLE_AGE');
+    expect(await submitCode({ sidh_highest_qualification: '8TH' })).toBe('NOT_ELIGIBLE_QUALIFICATION');
+    expect(await submitCode({}, { application_date: '2026-10-16' })).toBe('OUTSIDE_INTAKE_WINDOW');
+    expect(await submitCode({}, { application_date: '2026-05-31' })).toBe('OUTSIDE_INTAKE_WINDOW');
+  });
+
+  it('keeps organizations and institutes apart', async () => {
+    const a = await makeSchool();
+    const b = await makeSchool();
+    const studentId = await addStudent(a);
+    const admissionId = await addDraft(a, studentId);
+    expect((await w.inject('GET', `/orgs/${a.orgId}/students/${studentId}`, b.admin)).statusCode).toBe(403);
+    expect((await w.inject('GET', `/orgs/${b.orgId}/students/${studentId}`, b.admin)).statusCode).toBe(404);
+    expect((await w.inject('GET', `${b.base}/admissions/${admissionId}`, b.admin)).statusCode).toBe(404);
+    expect((await w.inject('POST', `${b.base}/admissions`, b.admin, {
+      student_id: studentId, batch_id: b.batchId, admission_mode: 'MERIT', seat_category_id: categoryId,
+    })).statusCode).toBe(404);
+  });
+
+  it('never fills more seats than the batch has, even for simultaneous submissions', async () => {
+    const s = await makeSchool(2);
+    const ids: number[] = [];
+    for (let i = 0; i < 6; i++) ids.push(await addDraft(s, await addStudent(s)));
+    const results = await Promise.all(ids.map((id) => w.inject('POST', `${s.base}/admissions/${id}/submit`, s.clerk.token)));
+    expect(results.filter((r) => r.statusCode === 200)).toHaveLength(2);
+    expect(results.filter((r) => r.statusCode === 409).every((r) => r.json().error.code === 'SEATS_FULL')).toBe(true);
+  });
+
+  it('withdrawal releases the seat for the next applicant', async () => {
+    const s = await makeSchool(1);
+    const first = await enroll(s);
+    const waiting = await addDraft(s, await addStudent(s));
+    expect((await w.inject('POST', `${s.base}/admissions/${waiting}/submit`, s.clerk.token)).json().error.code).toBe('SEATS_FULL');
+    await ok('POST', `${s.base}/enrollments/${first.enrollmentId}/withdraw`, s.clerk.token, { reason: 'Moved away' });
+    await ok('POST', `${s.base}/admissions/${waiting}/submit`, s.clerk.token);
+  });
+
+  it('transfers a Year 2 trainee into Year 2 of the receiving institute', async () => {
+    const s = await makeSchool();
+    const other = { orgId: s.orgId, admin: s.admin, ...(await makeInstitute(s.orgId, s.admin)) };
+    const a = await addApproved(s);
+    const e = await ok('POST', `${s.base}/enrollments`, s.admin, { admission_id: a.admissionId, current_course_year: 2 });
+    const target = await addApproved(other, a.studentId);
+    const moved = await ok('POST', `${s.base}/enrollments/${e.enrollmentId}/transfer`, s.admin, { to_admission_id: target.admissionId });
+    const detail = await ok('GET', `${other.base}/enrollments/${moved.enrollmentId}`, s.admin);
+    expect(detail.enrollment.transferred_from_enrollment_id).toBe(e.enrollmentId);
+    expect(detail.enrollment.current_course_year).toBe(2);
+  });
+
+  it('deactivates trainees without a PRN after the cut-off', async () => {
+    const s = await makeSchool();
+    const e = await enroll(s);
+    await app.db.updateTable('academic_intakes').set({ prn_cutoff_date: '2020-01-01' }).where('id', '=', intakeId).execute();
+    try {
+      expect((await runPrnCutoff(app.db)).deactivated).toBeGreaterThan(0);
+    } finally {
+      await app.db.updateTable('academic_intakes').set({ prn_cutoff_date: null }).where('id', '=', intakeId).execute();
+    }
+    expect((await ok('GET', `${s.base}/enrollments/${e.enrollmentId}`, s.admin)).enrollment.status).toBe('DEACTIVATED');
+  });
+
+  it('serves a document only through its signed link', async () => {
+    const s = await makeSchool();
+    const studentId = await addStudent(s);
+    const docs = `/orgs/${s.orgId}/students/${studentId}/documents`;
+    const { documentId } = await ok('POST', docs, s.clerk.token, { doc_type: 'MARKSHEET', original_name: 'm.pdf', mime_type: 'application/pdf', content_base64: Buffer.from('hello').toString('base64') });
+    const link = await ok('GET', `${docs}/${documentId}/url`, s.clerk.token);
+    expect((await app.inject({ method: 'GET', url: link.url })).body).toBe('hello');
+    expect((await app.inject({ method: 'GET', url: `${link.url.slice(0, -4)}0000` })).statusCode).toBe(403);
+  });
+});
+
+describe('fees', () => {
+  it('opens the account with Year 1 charges and splits a payment over them with a receipt', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    expect((await account(s, e.accountId)).balance.balance).toBe('6000.00');
+    expect((await w.inject('POST', `${s.base}/fee-payments`, s.clerk.token, { student_fee_account_id: e.accountId, amount: 1, payment_method: 'UPI', reference_number: 'x', idempotency_key: uniq() })).statusCode).toBe(403);
+    const paid = await pay(s, e.accountId, 5500.5);
+    expect(paid.statusCode).toBe(201);
+    expect(paid.json().receiptNumber).toMatch(/000001$/);
+    const after = await account(s, e.accountId);
+    expect(after.balance.balance).toBe('499.50');
+    expect(after.charges.map((c: { outstanding_amount: string }) => c.outstanding_amount)).toEqual(['0.00', '499.50']);
+  });
+
+  it('posts a repeated idempotency key once, also when sent at the same time', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    const same = { idempotency_key: uniq(), reference_number: 'SAME' };
+    const results = await Promise.all([1, 2, 3].map(() => pay(s, e.accountId, 100, same)));
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 200, 201]);
+    expect((await pay(s, e.accountId, 200, same)).json().error.code).toBe('IDEMPOTENCY_CONFLICT');
+    expect((await account(s, e.accountId)).balance.balance).toBe('5900.00');
+  });
+
+  it('never allocates more than a charge when payments arrive together, and numbers have no gaps', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    const results = await Promise.all([1, 2, 3, 4].map(() => pay(s, e.accountId, 2000)));
+    expect(results.map((r) => r.statusCode)).toEqual([201, 201, 201, 201]);
+    expect(results.map((r) => Number(r.json().receiptNumber.slice(-6))).sort()).toEqual([1, 2, 3, 4]);
+    const sums = await app.db.selectFrom('fee_payment_allocations as f').innerJoin('student_fee_charges as c', 'c.id', 'f.student_fee_charge_id')
+      .select(({ fn }) => ['c.amount', fn.sum<string>('f.allocated_amount').as('allocated')])
+      .where('c.student_fee_account_id', '=', e.accountId).groupBy(['c.id', 'c.amount']).execute();
+    for (const row of sums) expect(Number(row.allocated)).toBeLessThanOrEqual(Number(row.amount));
+    expect((await account(s, e.accountId)).balance.balance).toBe('-2000.00');
+  });
+
+  it('uses money paid in advance for the Year 2 charges', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    expect((await pay(s, e.accountId, 7000)).statusCode).toBe(201);
+    await ok('POST', `${s.base}/batches/${s.batchId}/course-years/2/confirm`, s.accountant.token, { training_start_date: '2027-09-01', expected_end_date: '2028-08-31' });
+    const after = await account(s, e.accountId);
+    expect(after.balance.balance).toBe('3000.00');
+    const outstanding = after.charges.reduce((sum: number, c: { outstanding_amount: string }) => sum + Number(c.outstanding_amount), 0);
+    expect(outstanding).toBe(3000);
+  });
+
+  it('requires an open drawer for cash and balances it on closing', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    const cash = { payment_method: 'CASH', reference_number: null };
+    expect((await pay(s, e.accountId, 1000, cash)).json().error.code).toBe('CASH_DRAWER_REQUIRED');
+    const { drawerId } = await ok('POST', `${s.base}/cash-drawers`, s.accountant.token, { opening_balance: 200 });
+    expect((await pay(s, e.accountId, 1000, cash)).statusCode).toBe(201);
+    const close = `${s.base}/cash-drawers/${drawerId}/close`;
+    expect((await w.inject('POST', close, s.accountant.token, { actual_closing_balance: 1100 })).json().error.code).toBe('CLOSING_NOTE_REQUIRED');
+    expect(await ok('POST', close, s.accountant.token, { actual_closing_balance: 1200 })).toMatchObject({ expected_closing_balance: '1200.00', difference_amount: '0.00' });
+  });
+
+  it('applies a waiver only after the principal approves it', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    const waiver = { student_fee_account_id: e.accountId, waiver_type: 'SCHOLARSHIP', amount: 1500, reason: 'State scheme' };
+    expect((await w.inject('POST', `${s.base}/fee-waivers`, s.accountant.token, { ...waiver, amount: 6001 })).json().error.code).toBe('WAIVER_EXCEEDS_OUTSTANDING');
+    const { feeWaiverId } = await ok('POST', `${s.base}/fee-waivers`, s.accountant.token, waiver);
+    const approve = `${s.base}/fee-waivers/${feeWaiverId}/approve`;
+    expect((await w.inject('POST', approve, s.accountant.token)).statusCode).toBe(403);
+    expect((await account(s, e.accountId)).balance.balance).toBe('6000.00');
+    await ok('POST', approve, s.principal.token);
+    expect((await account(s, e.accountId)).balance.balance).toBe('4500.00');
+    expect((await w.inject('POST', approve, s.principal.token)).json().error.code).toBe('INVALID_STATUS');
+  });
+
+  it('reverses a bounced cheque once and voids its receipt', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    const p = (await pay(s, e.accountId, 6000, { payment_method: 'CHEQUE', reference_number: '123456' })).json();
+    const { feePaymentReversalId } = await ok('POST', `${s.base}/fee-payment-reversals`, s.accountant.token, { original_payment_id: p.paymentId, reason: 'Cheque bounced' });
+    const url = `${s.base}/fee-payment-reversals/${feePaymentReversalId}`;
+    expect((await w.inject('POST', `${url}/execute`, s.accountant.token)).json().error.code).toBe('INVALID_STATUS');
+    await ok('POST', `${url}/approve`, s.principal.token);
+    const runs = await Promise.all([1, 2].map(() => w.inject('POST', `${url}/execute`, s.accountant.token)));
+    expect(runs.map((r) => r.statusCode).sort()).toEqual([200, 422]);
+    const after = await account(s, e.accountId);
+    expect(after.balance.balance).toBe('6000.00');
+    expect(after.payments[0]).toMatchObject({ status: 'REVERSED', receipt_status: 'VOID' });
+    expect(after.charges.every((c: { amount: string; outstanding_amount: string }) => c.amount === c.outstanding_amount)).toBe(true);
+  });
+
+  it('refunds only verified credit, once', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    await pay(s, e.accountId, 6500);
+    const refund = { student_fee_account_id: e.accountId, amount: 500, refund_method: 'UPI', reference_number: 'R1', reason: 'Paid twice' };
+    expect((await w.inject('POST', `${s.base}/fee-refunds`, s.accountant.token, { ...refund, amount: 501 })).json().error.code).toBe('REFUND_EXCEEDS_CREDIT');
+    const ids: number[] = [];
+    for (let i = 0; i < 2; i++) {
+      const { feeRefundId } = await ok('POST', `${s.base}/fee-refunds`, s.accountant.token, refund);
+      await ok('POST', `${s.base}/fee-refunds/${feeRefundId}/approve`, s.principal.token);
+      ids.push(feeRefundId);
+    }
+    const runs = await Promise.all(ids.map((id) => w.inject('POST', `${s.base}/fee-refunds/${id}/pay`, s.accountant.token)));
+    expect(runs.map((r) => r.statusCode).sort()).toEqual([200, 422]);
+    expect((await account(s, e.accountId)).balance.balance).toBe('0.00');
+  });
+
+  it('holds a private ITI to the normative fee, also through an organization template', async () => {
+    const { orgId, token: admin } = await w.onboard('TRIAL');
+    const inst = { orgId, admin, ...(await makeInstitute(orgId, admin, 5, 'PRIVATE')) };
+    const { feeHeadId } = await ok('POST', `/orgs/${orgId}/fee-heads`, admin, { head_code: 'TUITION', head_name: 'Tuition' });
+    const structure = { cts_trade_id: w.m.trade2y, structure_code: 'HIGH', structure_name: 'High fee', effective_from: '2026-04-01', items: [{ fee_head_id: feeHeadId, course_year: 1, amount: 900000 }] };
+    expect((await w.inject('POST', `${inst.base}/fee-structures`, admin, structure)).json().error.code).toBe('NORMATIVE_FEE_EXCEEDED');
+    const template = await ok('POST', `/orgs/${orgId}/fee-structures`, admin, structure);
+    await ok('POST', `/orgs/${orgId}/fee-structures/${template.feeStructureId}/activate`, admin);
+    const a = await addApproved(inst);
+    const res = await w.inject('POST', `${inst.base}/enrollments`, admin, { admission_id: a.admissionId });
+    expect(res.json().error?.code).toBe('NORMATIVE_FEE_EXCEEDED');
+  });
+});
