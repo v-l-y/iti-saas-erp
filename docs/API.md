@@ -53,6 +53,79 @@ Every error has the same shape:
 | 422 | `INVALID_TIME` | Shift ends before it starts |
 | 422 | `WEAK_PASSWORD` | Under 10 characters, or no letter or digit |
 | 422 | `NOTHING_TO_UPDATE` | PATCH with no fields |
+| 403 | `INVALID_SIGNATURE` | This file link is invalid or has expired |
+| 403 | `NOT_DRAWER_OWNER` | Only the collector who opened this drawer can operate it |
+| 409 | `ALREADY_OPEN` | This enrollment already has a fee account |
+| 409 | `DRAWER_ALREADY_OPEN` | You already have an open cash drawer in this institute |
+| 409 | `IDEMPOTENCY_CONFLICT` | This idempotency key was already used with a different payment payload |
+| 409 | `OPEN_REVERSAL_EXISTS` | This payment already has an open reversal request |
+| 409 | `SEATS_FULL` | No seats are available in this batch |
+| 422 | `AADHAAR_NUMBER_NOT_STORED` | Do not store the Aadhaar number in document_number; use the vault reference and last 4 digits on the student |
+| 422 | `ACCOUNT_CLOSED` | The fee account is closed |
+| 422 | `ADMISSION_NOT_APPROVED` | Enrollment can be created only from an approved admission |
+| 422 | `ALREADY_ACTIVE` | This enrollment is already active with a PRN |
+| 422 | `APPROVAL_REQUIRED` | Reversal approval record is missing |
+| 422 | `CAPACITY_ABOVE_SANCTIONED` | Batch capacity cannot exceed the sanctioned seats |
+| 422 | `CASH_DRAWER_REQUIRED` | Open your cash drawer before collecting cash |
+| 422 | `CHANGE_REASON_REQUIRED` | A change reason is required when an intake date changes |
+| 422 | `CLOSING_NOTE_REQUIRED` | A cash difference needs a closing note |
+| 422 | `CONSENT_REQUIRED` | Collect the consent form before Aadhaar / APAAR verification |
+| 422 | `COUNSELLING_DETAILS_REQUIRED` | ITICAT / counselling admissions need a counselling round and a DISTRICT or OPEN seat pool |
+| 422 | `COURSE_YEAR_DATES_REQUIRED` | Provide both training_start_date and expected_end_date to confirm the course year |
+| 422 | `DRAWER_CLOSED` | This cash drawer is closed |
+| 422 | `DUPLICATE_CHARGE_ALLOCATION` | A charge is listed twice in allocations |
+| 422 | `DUPLICATE_FEE_YEAR` | Each fee year can appear only once |
+| 422 | `DUPLICATE_STRUCTURE_ITEM` | One item per fee head and course year |
+| 422 | `EMPTY_FILE` | The uploaded file is empty |
+| 422 | `FEE_HEAD_INACTIVE` | Fee head is inactive |
+| 422 | `FEE_YEAR_MISMATCH` | fee_year in the body must match the URL |
+| 422 | `FILE_TOO_LARGE` | File exceeds `MAX_UPLOAD_BYTES` |
+| 422 | `IDEMPOTENCY_KEY_REQUIRED` | Send an idempotency_key or Idempotency-Key header |
+| 422 | `IDEMPOTENCY_KEY_TOO_LONG` | Idempotency key is limited to 100 characters |
+| 422 | `INSUFFICIENT_DRAWER_CASH` | Cash outflow cannot exceed the cash held in the drawer |
+| 422 | `INVALID_ALLOCATION` | Allocation amount must be positive |
+| 422 | `INVALID_CATEGORY` | Reservation category does not belong to the institute state |
+| 422 | `INVALID_COURSE_YEAR_DATES` | expected_end_date must be on or after training_start_date |
+| 422 | `INVALID_DATE_RANGE` | date_from must be on or before date_to |
+| 422 | `INVALID_EFFECTIVE_DATES` | effective_to must be on or after effective_from |
+| 422 | `INVALID_ENROLLMENT_STATUS` | A fee account can be opened only for a live or completed enrollment |
+| 422 | `INVALID_FILE_NAME` | Invalid file name |
+| 422 | `INVALID_QUOTA` | Horizontal quota does not belong to the institute state |
+| 422 | `INVALID_STATUS` | The record is not in a status that allows this action |
+| 422 | `ITICAT_ROLL_REQUIRED` | ITICAT admissions need the ITICAT roll number |
+| 422 | `MEDICAL_FITNESS_REQUIRED` | Bihar government ITIs need a medical fitness date before approval |
+| 422 | `NODAL_ITI_REQUIRED` | Non-Aadhaar verification needs the Nodal ITI MIS code and a reason |
+| 422 | `NORMATIVE_FEE_EXCEEDED` | A private ITI cannot charge above the applicable normative fee |
+| 422 | `NOT_ELIGIBLE_AGE` | Below the minimum age on the cut-off date |
+| 422 | `NOT_ELIGIBLE_QUALIFICATION` | Below the minimum qualification of the trade |
+| 422 | `NOT_ELIGIBLE_SCIENCE` | This trade requires 12th / science qualification in this state |
+| 422 | `NO_FEE_STRUCTURE` | No active fee structure applies to this enrollment on the admission date |
+| 422 | `OUTSIDE_INTAKE_WINDOW` | Date is outside the admission window |
+| 422 | `OVER_ADJUSTMENT` | Credit adjustment exceeds the charge outstanding |
+| 422 | `OVER_ALLOCATION` | Refund allocations cannot exceed the refund amount |
+| 422 | `PAYMENT_NOT_POSTED` | Only a posted payment can be reversed |
+| 422 | `PAYMENT_REFERENCE_REQUIRED` | Non-cash payments need a reference number |
+| 422 | `PRN_REQUIRED` | A verified trainee needs the issued PRN |
+| 422 | `PWD_CATEGORY_REQUIRED` | pwd_category is required exactly when is_pwd is true |
+| 422 | `RECEIPT_VOID` | A void receipt cannot be printed as valid |
+| 422 | `REFUND_EXCEEDS_CREDIT` | Refund amount exceeds the verified credit balance of the fee account |
+| 422 | `REFUND_REFERENCE_REQUIRED` | Non-cash refunds need a reference number |
+| 422 | `RESERVATION_RULE_MISMATCH` | Seat category / horizontal quota is not in the state reservation rules for this admission year |
+| 422 | `SAME_INSTITUTE` | Transfer must be to another institute |
+| 422 | `SEAT_DISTRICT_REQUIRED` | District seat pool needs the seat district |
+| 422 | `STRUCTURE_EMPTY` | Add at least one fee item before activation |
+| 422 | `STRUCTURE_NOT_DRAFT` | Only draft fee structures can be edited; create a new version instead |
+| 422 | `STUDENT_MISMATCH` | Target admission belongs to a different student |
+| 422 | `UNIT_NOT_ACTIVE` | Trade unit must be active |
+| 422 | `UNKNOWN_ADMISSION` | Target admission not found |
+| 422 | `UNKNOWN_CATEGORY` | Reservation category not found |
+| 422 | `UNKNOWN_CHARGE` | Charge not found in this institute |
+| 422 | `UNKNOWN_FEE_HEAD` | Fee head not found in this organization |
+| 422 | `UNKNOWN_FILE` | Supporting file not found in this organization |
+| 422 | `UNKNOWN_INSTITUTE` | Institute not found in this organization |
+| 422 | `UNKNOWN_INTAKE` | Academic intake not found |
+| 422 | `UNKNOWN_STATE` | State not found |
+| 422 | `WAIVER_EXCEEDS_OUTSTANDING` | Waiver amount exceeds the unpaid charges |
 | 429 | `TOO_MANY_ATTEMPTS` | 5 failed sign-ins from one address, or 20 from any addresses, for one login within 15 minutes (login and invitation acceptance) |
 
 The `constraint` names map to rules in [REGULATORY_COMPLIANCE.md](REGULATORY_COMPLIANCE.md) and the schema.
@@ -262,3 +335,126 @@ the wrong order (`chk_ec_exam`), a makeup limit above the minimum attendance (`c
 ## Health
 
 `GET /health` → `{ "status": "ok" }` when the database answers.
+
+## Admission and enrollment
+
+| Method | Path | Permission | What it does |
+|---|---|---|---|
+| GET | `/orgs/:orgId/students` | `admission.view` | List students |
+| POST | `/orgs/:orgId/students` | `admission.manage` | Add a trainee; the student code is numbered automatically |
+| GET | `/orgs/:orgId/students/:studentId` | `admission.view` | One student with details |
+| PATCH | `/orgs/:orgId/students/:studentId` | `admission.manage` | Change the student |
+| POST | `/orgs/:orgId/students/:studentId/documents` | `admission.manage` | Upload a document (base64) |
+| GET | `/orgs/:orgId/students/:studentId/documents` | `admission.view` | List documents |
+| PATCH | `/orgs/:orgId/students/:studentId/documents/:docId` | `admission.manage` | Change the document |
+| GET | `/orgs/:orgId/students/:studentId/documents/:docId/url` | `admission.view` | Short-lived signed link to the file |
+| GET | `/orgs/:orgId/institutes/:instId/batches` | `admission.view` | List batches |
+| POST | `/orgs/:orgId/institutes/:instId/batches` | `admission.manage` | Create a batch |
+| GET | `/orgs/:orgId/institutes/:instId/admissions` | `admission.view` | List admissions |
+| POST | `/orgs/:orgId/institutes/:instId/admissions` | `admission.manage` | Create a draft admission |
+| GET | `/orgs/:orgId/institutes/:instId/admissions/:admissionId` | `admission.view` | One admission with details |
+| PATCH | `/orgs/:orgId/institutes/:instId/admissions/:admissionId` | `admission.manage` | Change the admission |
+| POST | `/orgs/:orgId/institutes/:instId/admissions/:admissionId/submit` | `admission.manage` | Submit; checks age, qualification, window and seats |
+| POST | `/orgs/:orgId/institutes/:instId/admissions/:admissionId/review` | `admission.manage` | Move to under review |
+| POST | `/orgs/:orgId/institutes/:instId/admissions/:admissionId/approve` | `admission.approve` | Approve |
+| POST | `/orgs/:orgId/institutes/:instId/admissions/:admissionId/reject` | `admission.approve` | Reject with a reason |
+| POST | `/orgs/:orgId/institutes/:instId/admissions/:admissionId/return` | `admission.approve` | Return for correction |
+| GET | `/orgs/:orgId/institutes/:instId/enrollments` | `admission.view` | List enrollments |
+| POST | `/orgs/:orgId/institutes/:instId/enrollments` | `admission.manage` | Enroll from an approved admission; opens the fee account |
+| GET | `/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId` | `admission.view` | One enrollment with details |
+| POST | `/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/verification` | `admission.manage` | Record a SIDH verification attempt; a PRN activates the enrollment |
+| POST | `/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/withdraw` | `admission.manage` | Withdraw the trainee; releases the seat unless told otherwise |
+| POST | `/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/transfer` | `admission.manage` | Transfer to an approved admission in another institute |
+| GET | `/files/:fileId` | signed link | Download a file through its signed link |
+
+Body fields are in [openapi.json](openapi.json); rules are in [modules/ADMISSION.md](modules/ADMISSION.md).
+
+## Fees
+
+| Method | Path | Permission | What it does |
+|---|---|---|---|
+| GET | `/orgs/:orgId/fee-heads` | `fees.view` | List fee heads |
+| POST | `/orgs/:orgId/fee-heads` | `fees.manage` | Create: fee heads |
+| PATCH | `/orgs/:orgId/fee-heads/:headId` | `fees.manage` | Change the fee head |
+| GET | `/orgs/:orgId/fee-structures` | `fees.view` | List fee structures |
+| POST | `/orgs/:orgId/fee-structures` | `fees.manage` | Create: fee structures |
+| GET | `/orgs/:orgId/fee-structures/:structureId` | `fees.view` | One fee structure with details |
+| PATCH | `/orgs/:orgId/fee-structures/:structureId` | `fees.manage` | Change the fee structure |
+| POST | `/orgs/:orgId/fee-structures/:structureId/activate` | `fees.manage` | Activate a draft structure |
+| POST | `/orgs/:orgId/fee-structures/:structureId/copy` | `fees.manage` | Copy to a new draft version |
+| GET | `/orgs/:orgId/institutes/:instId/fee-structures` | `fees.view` | List fee structures |
+| POST | `/orgs/:orgId/institutes/:instId/fee-structures` | `fees.manage` | Create: fee structures |
+| GET | `/orgs/:orgId/institutes/:instId/fee-structures/:structureId` | `fees.view` | One fee structure with details |
+| PATCH | `/orgs/:orgId/institutes/:instId/fee-structures/:structureId` | `fees.manage` | Change the fee structure |
+| POST | `/orgs/:orgId/institutes/:instId/fee-structures/:structureId/activate` | `fees.manage` | Activate a draft structure |
+| POST | `/orgs/:orgId/institutes/:instId/fee-structures/:structureId/copy` | `fees.manage` | Copy to a new draft version |
+| GET | `/orgs/:orgId/institutes/:instId/fee-accounts` | `fees.view` | List fee accounts |
+| POST | `/orgs/:orgId/institutes/:instId/fee-accounts` | `fees.manage` | Open a fee account by hand |
+| GET | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId` | `fees.view` | One fee account with details |
+| POST | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/charges` | `fees.manage` | Add a miscellaneous charge or late fine |
+| POST | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/year2-charges` | `fees.manage` | Post Year 2 charges for one account |
+| PATCH | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/due-date` | `fees.manage` | Change the next due date |
+| POST | `/orgs/:orgId/institutes/:instId/batches/:batchId/course-years/:courseYear/confirm` | `fees.manage` | Confirm a course year and post its charges for the batch |
+| GET | `/orgs/:orgId/institutes/:instId/cash-drawers` | `fees.view` | List cash drawers |
+| GET | `/orgs/:orgId/institutes/:instId/cash-drawers/current` | `fees.collect` | The caller's open drawer |
+| POST | `/orgs/:orgId/institutes/:instId/cash-drawers` | `fees.collect` | Open a cash drawer |
+| GET | `/orgs/:orgId/institutes/:instId/cash-drawers/:drawerId` | `fees.view` | One cash drawer with details |
+| POST | `/orgs/:orgId/institutes/:instId/cash-drawers/:drawerId/movements` | `fees.collect` | Record a cash adjustment or bank deposit |
+| POST | `/orgs/:orgId/institutes/:instId/cash-drawers/:drawerId/close` | `fees.collect` | Close the drawer; a difference needs a note |
+| GET | `/orgs/:orgId/institutes/:instId/fee-payments` | `fees.view` | List fee payments |
+| POST | `/orgs/:orgId/institutes/:instId/fee-payments` | `fees.collect` | Collect a payment and issue its receipt; needs an idempotency key |
+| GET | `/orgs/:orgId/institutes/:instId/fee-payments/:paymentId` | `fees.view` | One fee payment with details |
+| GET | `/orgs/:orgId/institutes/:instId/fee-payments/:paymentId/receipt` | `fees.view` | Receipt of a payment |
+| POST | `/orgs/:orgId/institutes/:instId/fee-payments/:paymentId/receipt/print` | `fees.view` | Count a receipt print |
+| GET | `/orgs/:orgId/institutes/:instId/fee-receipts` | `fees.view` | List fee receipts |
+| GET | `/orgs/:orgId/institutes/:instId/fee-receipts/:receiptId` | `fees.view` | One fee receipt with details |
+| GET | `/orgs/:orgId/institutes/:instId/fee-waivers` | `fees.view` | List fee waivers |
+| GET | `/orgs/:orgId/institutes/:instId/fee-waivers/:waiverId` | `fees.view` | One fee waiver with details |
+| POST | `/orgs/:orgId/institutes/:instId/fee-waivers` | `fees.manage` | Request a waiver |
+| POST | `/orgs/:orgId/institutes/:instId/fee-waivers/:waiverId/approve` | `fees.approve` | Approve |
+| POST | `/orgs/:orgId/institutes/:instId/fee-waivers/:waiverId/reject` | `fees.approve` | Reject with a reason |
+| POST | `/orgs/:orgId/institutes/:instId/fee-waivers/:waiverId/cancel` | `fees.manage` | Cancel before completion |
+| GET | `/orgs/:orgId/institutes/:instId/fee-adjustments` | `fees.view` | List fee adjustments |
+| GET | `/orgs/:orgId/institutes/:instId/fee-adjustments/:adjustmentId` | `fees.view` | One fee adjustment with details |
+| POST | `/orgs/:orgId/institutes/:instId/fee-adjustments` | `fees.manage` | Request a charge adjustment |
+| POST | `/orgs/:orgId/institutes/:instId/fee-adjustments/:adjustmentId/approve` | `fees.approve` | Approve |
+| POST | `/orgs/:orgId/institutes/:instId/fee-adjustments/:adjustmentId/reject` | `fees.approve` | Reject with a reason |
+| GET | `/orgs/:orgId/institutes/:instId/fee-refunds` | `fees.view` | List fee refunds |
+| GET | `/orgs/:orgId/institutes/:instId/fee-refunds/:refundId` | `fees.view` | One fee refund with details |
+| POST | `/orgs/:orgId/institutes/:instId/fee-refunds` | `fees.manage` | Request a refund of credit |
+| POST | `/orgs/:orgId/institutes/:instId/fee-refunds/:refundId/approve` | `fees.approve` | Approve |
+| POST | `/orgs/:orgId/institutes/:instId/fee-refunds/:refundId/reject` | `fees.approve` | Reject with a reason |
+| POST | `/orgs/:orgId/institutes/:instId/fee-refunds/:refundId/cancel` | `fees.manage` | Cancel before completion |
+| POST | `/orgs/:orgId/institutes/:instId/fee-refunds/:refundId/pay` | `fees.manage` | Mark an approved refund paid |
+| GET | `/orgs/:orgId/institutes/:instId/fee-payment-reversals` | `fees.view` | List fee payment reversals |
+| GET | `/orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId` | `fees.view` | One fee payment reversal with details |
+| POST | `/orgs/:orgId/institutes/:instId/fee-payment-reversals` | `fees.manage` | Request a reversal, e.g. a bounced cheque |
+| POST | `/orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId/approve` | `fees.approve` | Approve |
+| POST | `/orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId/reject` | `fees.approve` | Reject with a reason |
+| POST | `/orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId/cancel` | `fees.manage` | Cancel before completion |
+| POST | `/orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId/execute` | `fees.manage` | Execute an approved reversal; voids the receipt |
+| GET | `/orgs/:orgId/institutes/:instId/fee-reports/day-book` | `fees.view` | Day book: collection by mode |
+| GET | `/orgs/:orgId/fee-reports/head-wise-collection` | `fees.view` | Collection by fee head |
+| GET | `/orgs/:orgId/institutes/:instId/fee-reports/outstanding` | `fees.view` | Outstanding by session and batch |
+| GET | `/orgs/:orgId/institutes/:instId/fee-reports/defaulters` | `fees.view` | Accounts past their due date |
+| GET | `/orgs/:orgId/institutes/:instId/fee-reports/drawer-reconciliation` | `fees.view` | Drawer reconciliation |
+| GET | `/orgs/:orgId/fee-reports/waiver-refund-register` | `fees.view` | Register of waivers and refunds |
+
+Send `idempotency_key` (or an `Idempotency-Key` header) with every payment: repeating the same request
+returns the first payment with `200`, and a changed request gets `409 IDEMPOTENCY_CONFLICT`. Rules are in
+[modules/FEE.md](modules/FEE.md).
+
+## Platform plans, intakes and normative fees
+
+| Method | Path | Permission | What it does |
+|---|---|---|---|
+| GET | `/platform/plans/manage` | platform administrator | All plans, including inactive |
+| POST | `/platform/plans` | platform administrator | Create: plans |
+| PATCH | `/platform/plans/:planId` | platform administrator | Change the plan |
+| POST | `/platform/intakes` | platform administrator | Create: intakes |
+| GET | `/platform/intakes/:intakeId/history` | platform administrator | Date changes of an intake with their source orders |
+| PATCH | `/platform/intakes/:intakeId` | platform administrator | Change the intake |
+| GET | `/platform/normative-fees` | platform administrator | List normative fees |
+| POST | `/platform/normative-fees` | platform administrator | Create: normative fees |
+| PATCH | `/platform/normative-fees/:capId` | platform administrator | Change the normative fee |
+| PUT | `/platform/normative-fees/:capId/yearly/:feeYear` | platform administrator | Set the confirmed fee of one year |

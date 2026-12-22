@@ -1,6 +1,6 @@
 # Module: Admission and enrollment
 
-Status: schema ready and tested; API planned for Phase 1 (step 3).
+Status: API and screens built; covered by `backend/test/admission-fees.test.ts`. The trainee portal comes later.
 
 ## Actors
 

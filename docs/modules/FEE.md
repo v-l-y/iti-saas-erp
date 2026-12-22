@@ -1,6 +1,6 @@
 # Module: Fee management
 
-Status: schema ready and tested; API planned for Phase 1 (step 4).
+Status: API and screens built; covered by `backend/test/admission-fees.test.ts`.
 
 ## Concepts
 
@@ -46,7 +46,8 @@ flowchart TD
 | One open and one executed reversal per payment | DB generated unique keys |
 | Ledger entry is one-sided | DB `chk_led_side` |
 | Cash drawer closing: expected = opening + in − out ± adjustments; difference needs a note | DB `chk_cds_close` + API |
-| Private ITI total per course year ≤ normative fee | API |
+| Private ITI total per course year ≤ normative fee (organization templates: checked when an account opens) | API |
+| Money paid in advance is allocated to charges posted later | API |
 | Fee dues do not block exams or NTC | Project decision (carried over from the earlier ERP; confirm before go-live) |
 
 ## Tables
@@ -58,7 +59,7 @@ flowchart TD
 `student_fee_ledger_entries`, `document_sequences`, `normative_fee_caps`, `normative_fee_yearly`,
 view `v_fee_account_balances`.
 
-## Reports (planned)
+## Reports
 
 Day book (collection by mode), head-wise collection across ITIs, outstanding by session/batch,
 defaulters with next due date, drawer reconciliation, waivers/refunds register.

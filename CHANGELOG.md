@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-23 (admission and fees)
+
+### Added
+- Admission, enrollment, SIDH verification, documents, batches and fee APIs with their web screens;
+  background workers for messages, subscriptions and the PRN cut-off.
+- Integration tests for admission and fees (`backend/test/admission-fees.test.ts`), and API
+  documentation for all these routes.
+
+### Fixed
+- Simultaneous submissions could fill more seats than a batch has.
+- Simultaneous payments could be allocated twice to the same charge. Transactions now use READ COMMITTED.
+- Creating a trainee without `is_pwd` failed with a server error.
+- A transfer put a Year 2 trainee back into Year 1.
+- Money paid in advance was not used for Year 2 charges, so charge-wise dues were too high.
+- A private ITI could pass the normative fee by using an organization fee template.
+- An invitation sent in the same second as a revocation was refused.
+
 ## 2026-12-20 (roles, Hindi, platform screens, E2E)
 
 ### Added

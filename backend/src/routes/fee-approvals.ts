@@ -51,13 +51,13 @@ async function accountCreditCents(db: Database | Tx, instId: number, accountId: 
   return dbMoneyCents(row.total_credit) - dbMoneyCents(row.total_debit);
 }
 
-const decisionOptional = z.object({
+export const decisionOptional = z.object({
   decision_reason: z.string().trim().min(2).max(1000).optional(),
 });
-const decisionRequired = z.object({
+export const decisionRequired = z.object({
   decision_reason: z.string().trim().min(2).max(1000),
 });
-const cancelBody = z.object({
+export const cancelBody = z.object({
   reason: z.string().trim().min(2).max(1000).optional(),
 });
 

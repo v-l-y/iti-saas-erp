@@ -91,5 +91,5 @@ Checks: `npm run typecheck`, `npm test` (Vitest), `npm run build`, and `npm run 
 Phase 0 (foundation), Phase 1A (auth, organizations, institutes, built-in and custom roles,
 permission overrides, invitations, masters, shifts, trade units, seat matrix and platform master
 editing API) and Phase 1B (Vue frontend for login, organization/institute setup, staff, shifts,
-trade units, seat matrix, platform administration and masters) are done. Admission, fee, training
-and examination modules come next. See `docs/ROADMAP.md`.
+trade units, seat matrix, platform administration and masters) are done, and so are admission,
+enrollment and fees. Training and examination modules come next. See `docs/ROADMAP.md`.

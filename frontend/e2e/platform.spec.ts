@@ -21,7 +21,7 @@ test('platform admin → all organizations → onboard a new organization', asyn
   await page.getByLabel('Legal name').fill('E2E UI Shiksha Society');
   await page.getByLabel('Display name').fill('E2E UI Shiksha Society');
   await page.getByTestId('org-plan').click();
-  await page.getByRole('option', { name: /Trial/ }).click();
+  await page.getByRole('option', { name: /trial/i }).click();
   await page.getByLabel('Administrator email').fill('admin-ui@e2e.test');
   await page.getByRole('button', { name: 'Create organization' }).click();
 

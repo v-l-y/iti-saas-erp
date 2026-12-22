@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import { hashPassword } from '../src/auth/crypto.js';
@@ -12,6 +14,7 @@ export function testConfig(): Config {
     DATABASE_URL: `${base.replace(/\/$/, '')}/${TEST_DB}`,
     LOGIN_MAX_FAILURES: '5',
     OUTBOX_DRY_RUN: 'true',
+    UPLOAD_DIR: join(tmpdir(), 'iti-erp-test-uploads'),
   });
 }
 

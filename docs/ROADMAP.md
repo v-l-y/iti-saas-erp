@@ -13,12 +13,20 @@
 2. [x] Masters read API; shifts and trade units (ITSU); seat matrix (SIDH seats and approved instructors per trade unit and session)
    - [x] Platform masters screens (read-only): plans, trades and subjects, sessions and intakes, exam cycles
    - [x] Platform masters editing (create and change trades, subjects, sessions, exam cycles)
-   - [ ] Change intakes (keeps a source-order date history) and plans
-   - [ ] Message worker for `notification_outbox` (email/SMS), so invitations reach people in production
+   - [x] Change intakes (keeps a source-order date history) and plans
+   - [x] Message worker for `notification_outbox` (email/SMS), so invitations reach people in production
    - [x] Phase 1B: Vue frontend for login, organization/institute setup, staff, shifts, trade units
-3. Admission and enrollment, document upload, SIDH trainee verification and PRN
-4. Fee: heads, structures (category-wise, normative cap), accounts, payments, receipts,
+3. [x] Admission and enrollment, document upload, SIDH trainee verification and PRN
+4. [x] Fee: heads, structures (category-wise, normative cap), accounts, payments, receipts,
    cash drawer, waivers, refunds, reversals, ledger reports
+   - [ ] Refund path for fully paid fees: caution money, and trainees who withdraw (their account closes at once)
+
+### Before the pilot
+- [ ] Decide the refund policy above
+- [ ] Confirm that fee dues do not block exams or NTC (`docs/modules/FEE.md`)
+- [ ] Message delivery: connect the outbox worker to a real email/SMS provider
+- [ ] Set up the server, HTTPS and daily backups, and practise one restore (`docs/DEPLOYMENT.md`)
+- [ ] Load the ITI's real trade units, seat matrix and fee structure, and check them with its Principal
 
 ## Phase 2 — Training and examination
 5. Working days, attendance (daily and monthly), makeup

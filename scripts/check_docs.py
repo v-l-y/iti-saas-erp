@@ -75,7 +75,7 @@ for f in (ROOT / "backend/src").rglob("*.ts"):
 route_paths = {p for _, p in routes}
 
 api_doc = (ROOT / "docs/API.md").read_text(encoding="utf-8") + (ROOT / "backend/README.md").read_text(encoding="utf-8")
-doc_paths = set(re.findall(r"`(/(?:auth|platform|orgs|masters|health)[^`\s?]*)", api_doc))
+doc_paths = set(re.findall(r"`(/(?:auth|platform|orgs|masters|health|files)[^`\s?]*)", api_doc))
 doc_paths |= set(re.findall(r"### (?:GET|POST|PATCH|PUT|DELETE) (/\S+)", api_doc))
 expanded = set()
 for p in doc_paths:

@@ -9,9 +9,14 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { acceptBody, loginBody } from '../src/auth/routes.js';
 import { createInstitute, updateInstitute } from '../src/routes/institutes.js';
+import { admissionBody, admissionUpdate, approveBody, batchBody, documentBody, documentUpdate, enrollBody, rejectBody, returnBody, studentBody, studentUpdate, transferBody, verificationBody, withdrawBody } from '../src/routes/admissions.js';
+import { feeHeadBody, feeHeadUpdate, feeStructureBody, feeStructureCopyBody, feeStructureUpdate } from '../src/routes/fee-setup.js';
+import { courseYearConfirmBody, dueDateBody, feeAccountOpenBody, feeChargeBody } from '../src/routes/fee-accounts.js';
+import { cashDrawerCloseBody, cashDrawerMovementBody, cashDrawerOpenBody, paymentBody } from '../src/routes/fee-collections.js';
+import { adjustmentRequestBody, cancelBody, decisionOptional, decisionRequired, refundPayBody, refundRequestBody, reversalRequestBody, waiverRequestBody } from '../src/routes/fee-approvals.js';
 import { inviteBody } from '../src/routes/members.js';
 import { createOrg, updateOrg } from '../src/routes/organizations.js';
-import { cycleBody, cycleUpdate, sessionBody, sessionUpdate, subjectBody, subjectUpdate, tradeBody, tradeUpdate } from '../src/routes/platform-masters.js';
+import { cycleBody, cycleUpdate, intakeBody, intakeUpdate, normativeCapBody, normativeCapUpdate, normativeYearlyBody, planBody, planUpdate, sessionBody, sessionUpdate, subjectBody, subjectUpdate, tradeBody, tradeUpdate } from '../src/routes/platform-masters.js';
 import { overrideBody, roleBody, roleUpdateBody } from '../src/routes/roles.js';
 import { seatMatrixBody, shiftBody, unitBody, unitUpdate } from '../src/routes/setup.js';
 
@@ -231,16 +236,136 @@ for (const [path, key, params] of masters) {
   paths[path] = { get: { tags: ['Masters'], summary: `List ${key}`, security: secured, parameters: params, responses: { ...ok(key, listOf(key)), '401': err(['UNAUTHORIZED']) } } };
 }
 
+// Admission, fee and platform routes: [method, path, tag, summary, body?]
+const routes: [string, string, string, string, z.ZodType?][] = [
+  ['get', '/orgs/:orgId/students', 'Admissions', "List students"],
+  ['post', '/orgs/:orgId/students', 'Admissions', "Add a trainee; the student code is numbered automatically", studentBody],
+  ['get', '/orgs/:orgId/students/:studentId', 'Admissions', "One student with details"],
+  ['patch', '/orgs/:orgId/students/:studentId', 'Admissions', "Change the student", studentUpdate],
+  ['post', '/orgs/:orgId/students/:studentId/documents', 'Admissions', "Upload a document (base64)", documentBody],
+  ['get', '/orgs/:orgId/students/:studentId/documents', 'Admissions', "List documents"],
+  ['patch', '/orgs/:orgId/students/:studentId/documents/:docId', 'Admissions', "Change the document", documentUpdate],
+  ['get', '/orgs/:orgId/students/:studentId/documents/:docId/url', 'Admissions', "Short-lived signed link to the file"],
+  ['get', '/orgs/:orgId/institutes/:instId/batches', 'Admissions', "List batches"],
+  ['post', '/orgs/:orgId/institutes/:instId/batches', 'Admissions', "Create a batch", batchBody],
+  ['get', '/orgs/:orgId/institutes/:instId/admissions', 'Admissions', "List admissions"],
+  ['post', '/orgs/:orgId/institutes/:instId/admissions', 'Admissions', "Create a draft admission", admissionBody],
+  ['get', '/orgs/:orgId/institutes/:instId/admissions/:admissionId', 'Admissions', "One admission with details"],
+  ['patch', '/orgs/:orgId/institutes/:instId/admissions/:admissionId', 'Admissions', "Change the admission", admissionUpdate],
+  ['post', '/orgs/:orgId/institutes/:instId/admissions/:admissionId/submit', 'Admissions', "Submit; checks age, qualification, window and seats"],
+  ['post', '/orgs/:orgId/institutes/:instId/admissions/:admissionId/review', 'Admissions', "Move to under review"],
+  ['post', '/orgs/:orgId/institutes/:instId/admissions/:admissionId/approve', 'Admissions', "Approve", approveBody],
+  ['post', '/orgs/:orgId/institutes/:instId/admissions/:admissionId/reject', 'Admissions', "Reject with a reason", rejectBody],
+  ['post', '/orgs/:orgId/institutes/:instId/admissions/:admissionId/return', 'Admissions', "Return for correction", returnBody],
+  ['get', '/orgs/:orgId/institutes/:instId/enrollments', 'Admissions', "List enrollments"],
+  ['post', '/orgs/:orgId/institutes/:instId/enrollments', 'Admissions', "Enroll from an approved admission; opens the fee account", enrollBody],
+  ['get', '/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId', 'Admissions', "One enrollment with details"],
+  ['post', '/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/verification', 'Admissions', "Record a SIDH verification attempt; a PRN activates the enrollment", verificationBody],
+  ['post', '/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/withdraw', 'Admissions', "Withdraw the trainee; releases the seat unless told otherwise", withdrawBody],
+  ['post', '/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/transfer', 'Admissions', "Transfer to an approved admission in another institute", transferBody],
+  ['get', '/files/:fileId', 'Admissions', "Download a file through its signed link"],
+  ['get', '/orgs/:orgId/fee-heads', 'Fees', "List fee heads"],
+  ['post', '/orgs/:orgId/fee-heads', 'Fees', "Create: fee heads", feeHeadBody],
+  ['patch', '/orgs/:orgId/fee-heads/:headId', 'Fees', "Change the fee head", feeHeadUpdate],
+  ['get', '/orgs/:orgId/fee-structures', 'Fees', "List fee structures"],
+  ['post', '/orgs/:orgId/fee-structures', 'Fees', "Create: fee structures", feeStructureBody],
+  ['get', '/orgs/:orgId/fee-structures/:structureId', 'Fees', "One fee structure with details"],
+  ['patch', '/orgs/:orgId/fee-structures/:structureId', 'Fees', "Change the fee structure", feeStructureUpdate],
+  ['post', '/orgs/:orgId/fee-structures/:structureId/activate', 'Fees', "Activate a draft structure"],
+  ['post', '/orgs/:orgId/fee-structures/:structureId/copy', 'Fees', "Copy to a new draft version", feeStructureCopyBody],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-structures', 'Fees', "List fee structures"],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-structures', 'Fees', "Create: fee structures", feeStructureBody],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-structures/:structureId', 'Fees', "One fee structure with details"],
+  ['patch', '/orgs/:orgId/institutes/:instId/fee-structures/:structureId', 'Fees', "Change the fee structure", feeStructureUpdate],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-structures/:structureId/activate', 'Fees', "Activate a draft structure"],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-structures/:structureId/copy', 'Fees', "Copy to a new draft version", feeStructureCopyBody],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-accounts', 'Fees', "List fee accounts"],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-accounts', 'Fees', "Open a fee account by hand", feeAccountOpenBody],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId', 'Fees', "One fee account with details"],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/charges', 'Fees', "Add a miscellaneous charge or late fine", feeChargeBody],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/year2-charges', 'Fees', "Post Year 2 charges for one account"],
+  ['patch', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/due-date', 'Fees', "Change the next due date", dueDateBody],
+  ['post', '/orgs/:orgId/institutes/:instId/batches/:batchId/course-years/:courseYear/confirm', 'Fees', "Confirm a course year and post its charges for the batch", courseYearConfirmBody],
+  ['get', '/orgs/:orgId/institutes/:instId/cash-drawers', 'Fees', "List cash drawers"],
+  ['get', '/orgs/:orgId/institutes/:instId/cash-drawers/current', 'Fees', "The caller's open drawer"],
+  ['post', '/orgs/:orgId/institutes/:instId/cash-drawers', 'Fees', "Open a cash drawer", cashDrawerOpenBody],
+  ['get', '/orgs/:orgId/institutes/:instId/cash-drawers/:drawerId', 'Fees', "One cash drawer with details"],
+  ['post', '/orgs/:orgId/institutes/:instId/cash-drawers/:drawerId/movements', 'Fees', "Record a cash adjustment or bank deposit", cashDrawerMovementBody],
+  ['post', '/orgs/:orgId/institutes/:instId/cash-drawers/:drawerId/close', 'Fees', "Close the drawer; a difference needs a note", cashDrawerCloseBody],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-payments', 'Fees', "List fee payments"],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-payments', 'Fees', "Collect a payment and issue its receipt; needs an idempotency key", paymentBody],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-payments/:paymentId', 'Fees', "One fee payment with details"],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-payments/:paymentId/receipt', 'Fees', "Receipt of a payment"],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-payments/:paymentId/receipt/print', 'Fees', "Count a receipt print"],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-receipts', 'Fees', "List fee receipts"],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-receipts/:receiptId', 'Fees', "One fee receipt with details"],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-waivers', 'Fees', "List fee waivers"],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-waivers/:waiverId', 'Fees', "One fee waiver with details"],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-waivers', 'Fees', "Request a waiver", waiverRequestBody],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-waivers/:waiverId/approve', 'Fees', "Approve", decisionOptional],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-waivers/:waiverId/reject', 'Fees', "Reject with a reason", decisionRequired],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-waivers/:waiverId/cancel', 'Fees', "Cancel before completion", cancelBody],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-adjustments', 'Fees', "List fee adjustments"],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-adjustments/:adjustmentId', 'Fees', "One fee adjustment with details"],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-adjustments', 'Fees', "Request a charge adjustment", adjustmentRequestBody],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-adjustments/:adjustmentId/approve', 'Fees', "Approve", decisionOptional],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-adjustments/:adjustmentId/reject', 'Fees', "Reject with a reason", decisionRequired],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-refunds', 'Fees', "List fee refunds"],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-refunds/:refundId', 'Fees', "One fee refund with details"],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-refunds', 'Fees', "Request a refund of credit", refundRequestBody],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-refunds/:refundId/approve', 'Fees', "Approve", decisionOptional],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-refunds/:refundId/reject', 'Fees', "Reject with a reason", decisionRequired],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-refunds/:refundId/cancel', 'Fees', "Cancel before completion", cancelBody],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-refunds/:refundId/pay', 'Fees', "Mark an approved refund paid", refundPayBody],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-payment-reversals', 'Fees', "List fee payment reversals"],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId', 'Fees', "One fee payment reversal with details"],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-payment-reversals', 'Fees', "Request a reversal, e.g. a bounced cheque", reversalRequestBody],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId/approve', 'Fees', "Approve", decisionOptional],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId/reject', 'Fees', "Reject with a reason", decisionRequired],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId/cancel', 'Fees', "Cancel before completion", cancelBody],
+  ['post', '/orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId/execute', 'Fees', "Execute an approved reversal; voids the receipt"],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-reports/day-book', 'Fees', "Day book: collection by mode"],
+  ['get', '/orgs/:orgId/fee-reports/head-wise-collection', 'Fees', "Collection by fee head"],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-reports/outstanding', 'Fees', "Outstanding by session and batch"],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-reports/defaulters', 'Fees', "Accounts past their due date"],
+  ['get', '/orgs/:orgId/institutes/:instId/fee-reports/drawer-reconciliation', 'Fees', "Drawer reconciliation"],
+  ['get', '/orgs/:orgId/fee-reports/waiver-refund-register', 'Fees', "Register of waivers and refunds"],
+  ['get', '/platform/plans/manage', 'Platform', "All plans, including inactive"],
+  ['post', '/platform/plans', 'Platform', "Create: plans", planBody],
+  ['patch', '/platform/plans/:planId', 'Platform', "Change the plan", planUpdate],
+  ['post', '/platform/intakes', 'Platform', "Create: intakes", intakeBody],
+  ['get', '/platform/intakes/:intakeId/history', 'Platform', "Date changes of an intake with their source orders"],
+  ['patch', '/platform/intakes/:intakeId', 'Platform', "Change the intake", intakeUpdate],
+  ['get', '/platform/normative-fees', 'Platform', "List normative fees"],
+  ['post', '/platform/normative-fees', 'Platform', "Create: normative fees", normativeCapBody],
+  ['patch', '/platform/normative-fees/:capId', 'Platform', "Change the normative fee", normativeCapUpdate],
+  ['put', '/platform/normative-fees/:capId/yearly/:feeYear', 'Platform', "Set the confirmed fee of one year", normativeYearlyBody],
+];
+for (const [method, route, tag, summary, schema] of routes) {
+  const params = [...route.matchAll(/:(\w+)/g)].map((m) => idParam(m[1]!));
+  const path = route.replace(/:(\w+)/g, '{$1}');
+  const item = (paths[path] ??= params.length ? { parameters: params } : {}) as Json;
+  const file = route.startsWith('/files/');
+  item[method] = {
+    tags: [tag], summary, security: file ? [] : secured,
+    ...(file ? { parameters: [{ name: 'expires', in: 'query', required: true, schema: { type: 'integer' } }, { name: 'signature', in: 'query', required: true, schema: { type: 'string' } }] } : {}),
+    ...(schema ? { requestBody: { ...body(schema), required: !schema.safeParse({}).success } } : {}),
+    responses: file
+      ? { '200': { description: 'The file' }, '403': err(['INVALID_SIGNATURE']), '404': err(['NOT_FOUND']) }
+      : { ...ok(summary), ...(method === 'get' ? authErrors : writeErrors), ...(params.length ? { '404': err(['NOT_FOUND']) } : {}) },
+  };
+}
+
 const spec = {
   openapi: '3.1.0',
   info: {
     title: 'ITI SaaS ERP API',
     version: '0.1.0',
-    description: 'Phase 1A. Generated by backend/scripts/gen-openapi.ts from the validation schemas. See docs/API.md for rules and error meanings.',
+    description: 'Phase 1. Generated by backend/scripts/gen-openapi.ts from the validation schemas. See docs/API.md for rules and error meanings.',
   },
   servers: [{ url: '/api', description: 'Behind Nginx' }, { url: 'http://localhost:3000', description: 'Local development' }],
   security: secured,
-  tags: ['System', 'Auth', 'Platform', 'Organization', 'Institutes', 'Staff', 'Institute setup', 'Masters'].map((name) => ({ name })),
+  tags: ['System', 'Auth', 'Platform', 'Organization', 'Institutes', 'Staff', 'Institute setup', 'Masters', 'Admissions', 'Fees'].map((name) => ({ name })),
   paths,
   components: {
     securitySchemes: { bearer: { type: 'http', scheme: 'bearer', description: 'Token from POST /auth/login' } },
