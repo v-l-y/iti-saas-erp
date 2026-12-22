@@ -2232,10 +2232,7 @@ export interface paths {
                         itsu_code?: string | null;
                         /** @enum {string} */
                         affiliation_body?: "NCVT" | "SCVT";
-                        /**
-                         * @default REGULAR
-                         * @enum {string}
-                         */
+                        /** @enum {string} */
                         training_mode?: "REGULAR" | "DST";
                         affiliation_order_ref?: string | null;
                         affiliated_from?: string | null;

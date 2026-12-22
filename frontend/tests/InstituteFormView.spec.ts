@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import InstituteFormView from '../src/views/InstituteFormView.vue';
 import { clearToken } from '../src/auth/token';
-import { createTestContext, membership, mockResponse, stubFetch } from './helpers';
+import { chooseSelect, createTestContext, membership, mockResponse, selectDisabled, stubFetch } from './helpers';
 
 afterEach(() => {
   clearToken();
@@ -32,9 +32,9 @@ async function fillRequired(wrapper: Awaited<ReturnType<typeof mount>>) {
   await wrapper.find('#inst-mis-code').setValue('GR10000099');
   await wrapper.find('#inst-address').setValue('Main Road, Patna');
   await wrapper.find('#inst-village-city').setValue('Patna');
-  await wrapper.find('#inst-state').setValue('4');
+  await chooseSelect(wrapper, '[data-testid="inst-state"]', '4');
   await flushPromises();
-  await wrapper.find('#inst-district').setValue('26');
+  await chooseSelect(wrapper, '[data-testid="inst-district"]', '26');
   await wrapper.find('#inst-pin').setValue('800001');
 }
 
@@ -70,9 +70,9 @@ describe('InstituteFormView', () => {
     await flushPromises();
 
     // District is disabled until a state is picked.
-    expect(wrapper.find('#inst-district').attributes('disabled')).toBeDefined();
+    expect(selectDisabled(wrapper, '[data-testid="inst-district"]')).toBe(true);
     await fillRequired(wrapper);
-    expect(wrapper.find('#inst-district').text()).toContain('Patna');
+    expect(wrapper.find('[data-testid="inst-district"]').text()).toContain('Patna');
 
     await wrapper.find('form').trigger('submit');
     await flushPromises();

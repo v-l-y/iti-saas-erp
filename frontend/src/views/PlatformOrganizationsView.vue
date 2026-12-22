@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { RouterLink } from 'vue-router';
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import Tag from 'primevue/tag';
 import { api } from '../api';
 import type { PlatformOrganization } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
@@ -38,52 +42,58 @@ onMounted(() => void load());
 </script>
 
 <template>
-  <section class="page">
-    <div class="page-head">
+  <section class="flex flex-column gap-3">
+    <div class="flex flex-wrap align-items-start justify-content-between gap-3">
       <div>
-        <h1>{{ t('All organizations') }}</h1>
-        <p class="muted">{{ t('Every customer on the platform, with its plan and subscription status.') }}</p>
+        <h1 class="m-0">{{ t('All organizations') }}</h1>
+        <p class="m-0 mt-1">{{ t('Every customer on the platform, with its plan and subscription status.') }}</p>
       </div>
-      <RouterLink :to="{ name: 'platform-organization-new' }" class="btn btn-primary" data-testid="onboard-org">
-        {{ t('New organization') }}
-      </RouterLink>
+      <Button
+        as="router-link"
+        :to="{ name: 'platform-organization-new' }"
+        data-testid="onboard-org"
+        :label="t('New organization')"
+      />
     </div>
 
-    <div v-if="!isPlatform" class="card">
-      <p>{{ t('Only platform administrators can see this page.') }}</p>
-    </div>
+    <Card v-if="!isPlatform">
+      <template #content>
+        <p class="m-0">{{ t('Only platform administrators can see this page.') }}</p>
+      </template>
+    </Card>
 
     <template v-else>
       <FormAlert :error="error" />
-      <div class="card">
-        <p v-if="loading && organizations.length === 0" class="muted">{{ t('Loading…') }}</p>
-        <p v-else-if="organizations.length === 0" class="muted">{{ t('No organizations yet. Add the first customer.') }}</p>
-        <div v-else class="table-wrap">
-          <table class="data-table" data-testid="platform-organizations">
-            <thead>
-              <tr>
-                <th>{{ t('Organization') }}</th>
-                <th>{{ t('Plan') }}</th>
-                <th>{{ t('Subscription') }}</th>
-                <th>{{ t('Paid until') }}</th>
-                <th>{{ t('Status') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="org in organizations" :key="org.id">
-                <td>
-                  <strong>{{ org.display_name }}</strong>
-                  <div class="muted small"><code>{{ org.code }}</code></div>
-                </td>
-                <td>{{ org.plan_code ?? '—' }}</td>
-                <td>{{ org.subscription_status ? t(org.subscription_status) : '—' }}</td>
-                <td>{{ formatDate(org.current_period_end) }}</td>
-                <td>{{ t(org.status) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <Card>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <p v-if="loading && organizations.length === 0" class="m-0">{{ t('Loading…') }}</p>
+            <p v-else-if="organizations.length === 0" class="m-0">{{ t('No organizations yet. Add the first customer.') }}</p>
+            <DataTable v-else :value="organizations" data-testid="platform-organizations">
+              <Column :header="t('Organization')">
+                <template #body="{ data }">
+                  <span class="font-semibold">{{ data.display_name }}</span>
+                  <div class="text-sm"><code>{{ data.code }}</code></div>
+                </template>
+              </Column>
+              <Column :header="t('Plan')">
+                <template #body="{ data }">{{ data.plan_code ?? '—' }}</template>
+              </Column>
+              <Column :header="t('Subscription')">
+                <template #body="{ data }">{{ data.subscription_status ? t(data.subscription_status) : '—' }}</template>
+              </Column>
+              <Column :header="t('Paid until')">
+                <template #body="{ data }">{{ formatDate(data.current_period_end) }}</template>
+              </Column>
+              <Column :header="t('Status')">
+                <template #body="{ data }">
+                  <Tag :value="t(data.status)" :severity="data.status === 'ACTIVE' ? 'success' : data.status === 'TRIAL' ? 'info' : 'secondary'" />
+                </template>
+              </Column>
+            </DataTable>
+          </div>
+        </template>
+      </Card>
     </template>
   </section>
 </template>

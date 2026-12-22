@@ -11,6 +11,7 @@ export function testConfig(): Config {
     NODE_ENV: 'test',
     DATABASE_URL: `${base.replace(/\/$/, '')}/${TEST_DB}`,
     LOGIN_MAX_FAILURES: '5',
+    OUTBOX_DRY_RUN: 'true',
   });
 }
 

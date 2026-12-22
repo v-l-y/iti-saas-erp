@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import RolesView from '../src/views/RolesView.vue';
 import MemberPermissionsView from '../src/views/MemberPermissionsView.vue';
-import { createTestContext, membership, mockResponse, stubFetch } from './helpers';
+import { chooseSelect, createTestContext, membership, mockResponse, stubFetch } from './helpers';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -36,10 +36,10 @@ describe('RolesView', () => {
     const wrapper = mount(RolesView, { global: { plugins: [pinia, router] } });
     await flushPromises();
     await wrapper.find('[data-testid="new-role"]').trigger('click');
-    expect((wrapper.find('[data-testid="perm-org.manage"]').element as HTMLInputElement).disabled).toBe(true);
+    expect((wrapper.find('[data-testid="perm-org.manage"] input').element as HTMLInputElement).disabled).toBe(true);
     await wrapper.find('#role-code').setValue('cashier');
     await wrapper.find('#role-name').setValue('Cashier');
-    await wrapper.find('[data-testid="perm-fees.collect"]').setValue(true);
+    await wrapper.find('[data-testid="perm-fees.collect"] input').setValue(true);
     await wrapper.find('form').trigger('submit');
     await flushPromises();
     expect(created).toEqual({ code: 'CASHIER', name: 'Cashier', scope: 'INSTITUTE', permissions: ['fees.collect'] });
@@ -72,8 +72,8 @@ describe('MemberPermissionsView', () => {
 
     const wrapper = mount(MemberPermissionsView, { global: { plugins: [pinia, router] } });
     await flushPromises();
-    await wrapper.find('[data-testid="choice-fees.collect"]').setValue('GRANT');
-    await wrapper.find('[data-testid="choice-fees.view"]').setValue('DENY');
+    await chooseSelect(wrapper, '[data-testid="choice-fees.collect"]', 'GRANT');
+    await chooseSelect(wrapper, '[data-testid="choice-fees.view"]', 'DENY');
     await wrapper.find('[data-testid="save-overrides"]').trigger('click');
     await flushPromises();
     expect(saved).toEqual({ overrides: [{ permission_code: 'fees.collect', effect: 'GRANT' }, { permission_code: 'fees.view', effect: 'DENY' }] });

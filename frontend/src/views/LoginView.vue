@@ -3,6 +3,11 @@ import { t } from '../i18n';
 import { safeRedirect } from '../auth/redirect';
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import InputText from 'primevue/inputtext';
+import Message from 'primevue/message';
+import Tag from 'primevue/tag';
 import FormAlert from '../components/FormAlert.vue';
 import LanguageToggle from '../components/LanguageToggle.vue';
 import { useAuthStore } from '../stores/auth';
@@ -39,59 +44,61 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <div class="auth-page">
-    <div class="auth-card card">
-      <div class="auth-brand">
-        <span class="brand-mark" aria-hidden="true">ITI</span>
-        <div>
-          <h1>{{ t('Sign in') }}</h1>
-          <p class="muted">{{ t('ITI SaaS ERP') }}</p>
+  <div class="flex align-items-center justify-content-center min-h-screen p-3">
+    <Card class="w-full max-w-28rem">
+      <template #content>
+        <div class="flex flex-column gap-3">
+          <div class="flex align-items-center gap-3">
+            <Tag value="ITI" />
+            <div>
+              <h1 class="m-0">{{ t('Sign in') }}</h1>
+              <p class="m-0 text-sm">{{ t('ITI SaaS ERP') }}</p>
+            </div>
+          </div>
+
+          <div><LanguageToggle /></div>
+
+          <Message v-if="sessionExpired" severity="warn" :closable="false" role="status">
+            <span class="font-semibold">{{ t('Your session has expired. Please sign in again.') }}</span>
+          </Message>
+
+          <FormAlert :error="error" />
+
+          <form class="flex flex-column gap-3" novalidate @submit.prevent="onSubmit">
+            <div class="field m-0">
+              <label for="login-id">{{ t('Email or mobile') }}</label>
+              <InputText
+                id="login-id"
+                v-model="loginId"
+                name="login"
+                type="text"
+                autocomplete="username"
+                placeholder="you@example.in or 9876543210"
+                fluid
+              />
+              <small>{{ t('Use your email or 10-digit mobile number') }}</small>
+            </div>
+
+            <div class="field m-0">
+              <label for="login-password">{{ t('Password') }}</label>
+              <InputText
+                id="login-password"
+                v-model="password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                fluid
+              />
+            </div>
+
+            <Button type="submit" :label="busy ? t('Signing in…') : t('Sign in')" :disabled="busy" fluid />
+          </form>
+
+          <p class="m-0 text-sm">
+            {{ t('Received a staff invitation? Open the invitation link from your email or SMS to set your password.') }}
+          </p>
         </div>
-      </div>
-
-      <div class="auth-lang"><LanguageToggle /></div>
-
-      <div v-if="sessionExpired" class="alert alert-warning" role="status">
-        <p class="alert-message">{{ t('Your session has expired. Please sign in again.') }}</p>
-      </div>
-
-      <FormAlert :error="error" />
-
-      <form class="form-stack" novalidate @submit.prevent="onSubmit">
-        <div class="field">
-          <label for="login-id">{{ t('Email or mobile') }}</label>
-          <input
-            id="login-id"
-            v-model="loginId"
-            name="login"
-            type="text"
-            autocomplete="username"
-            placeholder="you@example.in or 9876543210"
-            required
-          />
-          <p class="hint">{{ t('Use your email or 10-digit mobile number') }}</p>
-        </div>
-
-        <div class="field">
-          <label for="login-password">{{ t('Password') }}</label>
-          <input
-            id="login-password"
-            v-model="password"
-            name="password"
-            type="password"
-            autocomplete="current-password"
-            required
-          />
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-block" :disabled="busy">
-          {{ busy ? t('Signing in…') : t('Sign in') }}
-        </button>
-      </form>
-
-      <p class="auth-help">
-        {{ t('Received a staff invitation? Open the invitation link from your email or SMS to set your password.') }}
-      </p>
-    </div>
+      </template>
+    </Card>
   </div>
 </template>

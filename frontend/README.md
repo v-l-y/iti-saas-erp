@@ -1,7 +1,15 @@
 # Frontend
 
 Vue 3 + Vite + TypeScript web app (Vue Router, Pinia). Screens: sign in, accept invitation,
-organization profile, institutes, staff, shifts and trade units (ITSU).
+organization profile, institutes, staff, shifts, trade units (ITSU), seat matrix, students,
+batches, admissions, enrollments, fee setup, fee accounts, fee collection, fee approvals,
+fee reports and the platform administration screens.
+
+## UI
+
+The UI uses PrimeVue 4 components with the Aura theme (brand primary colour in `src/primevue.ts`)
+and PrimeFlex utility classes for layout. Do not add a custom CSS file: use PrimeVue components and
+PrimeFlex classes instead.
 
 ## Run locally
 
@@ -57,6 +65,5 @@ line with every new label. The choice is kept in localStorage (`iti-saas-erp.loc
 MySQL-compatible server; set `E2E_DATABASE_URL` (or `TEST_DATABASE_URL`) to its URL, e.g.
 mysql://root@127.0.0.1:3306. The runner creates and drops the `iti_erp_e2e` database, inserts a
 platform admin and sample trades, and starts the backend on port 3100 and the preview on port 4173.
-The spec onboards an organization through the platform API (there are no platform-admin screens
-yet), then signs in as the invited organization administrator and creates an institute through
-the UI.
+The spec onboards an organization through the platform API, then signs in as the invited
+organization administrator and creates an institute through the UI.

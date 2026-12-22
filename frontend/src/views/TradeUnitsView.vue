@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { t } from '../i18n';
 import { computed, onMounted, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import InputText from 'primevue/inputtext';
+import Message from 'primevue/message';
+import Select from 'primevue/select';
+import Tag from 'primevue/tag';
 import { api } from '../api';
 import type {
   AffiliationBody,
@@ -72,6 +79,35 @@ const form = ref<TradeUnitForm>(emptyForm());
 const formError = ref<unknown>(null);
 const saving = ref(false);
 
+const tradeSelectOptions = computed(() => [
+  { value: '', label: t('Select trade') },
+  ...trades.value.map((trade) => ({
+    value: String(trade.id),
+    label: `${trade.name}${trade.name_hi ? ` / ${trade.name_hi}` : ''} (${t('{n} months', { n: trade.duration_months })})`,
+  })),
+]);
+const shiftSelectOptions = computed(() => [
+  { value: '', label: shifts.value.length === 0 ? t('No shifts yet') : t('Select shift') },
+  ...shifts.value.map((shift) => ({ value: String(shift.id), label: `${shift.name} (${shift.code})` })),
+]);
+const sidhSelectOptions = SIDH_SHIFT_OPTIONS.map((option) => ({
+  value: String(option.value),
+  label: option.label,
+}));
+const affiliationBodyOptions = computed(() => [
+  { value: 'NCVT', label: t('NCVT (central)') },
+  { value: 'SCVT', label: t('SCVT (state)') },
+]);
+const trainingModeOptions = computed(() => [
+  { value: 'REGULAR', label: t('REGULAR') },
+  { value: 'DST', label: t('DST — Dual System of Training') },
+]);
+const statusOptions = computed(() => [
+  { value: 'ACTIVE', label: t('ACTIVE') },
+  { value: 'SUSPENDED', label: t('SUSPENDED') },
+  { value: 'DE_AFFILIATED', label: t('DE_AFFILIATED') },
+]);
+
 const instituteId = computed(() => auth.activeInstituteId);
 const canView = computed(
   () => instituteId.value !== null && auth.canInInstitute('setup.view', instituteId.value),
@@ -86,7 +122,7 @@ const originalDeAffiliated = computed(() => editingUnit.value?.status === 'DE_AF
 /** Trade duration for the current form, used for the SIDH shift 6/7/8 hint. */
 const tradeDuration = computed<number | null>(() => {
   if (form.value.cts_trade_id) {
-    const trade = trades.value.find((t) => String(t.id) === form.value.cts_trade_id);
+    const trade = trades.value.find((tr) => String(tr.id) === form.value.cts_trade_id);
     if (trade) return trade.duration_months;
   }
   if (editingUnit.value) return editingUnit.value.duration_months;
@@ -129,8 +165,11 @@ function nullableText(value: string): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
-function statusClass(status: string): string {
-  return `badge-${status.toLowerCase().replace(/_/g, '-')}`;
+function statusSeverity(status: string): 'success' | 'warn' | 'danger' | 'secondary' {
+  if (status === 'ACTIVE') return 'success';
+  if (status === 'SUSPENDED') return 'warn';
+  if (status === 'DE_AFFILIATED') return 'danger';
+  return 'secondary';
 }
 
 async function load(): Promise<void> {
@@ -265,227 +304,269 @@ watch(
 </script>
 
 <template>
-  <section class="page">
-    <div class="page-head">
+  <section class="flex flex-column gap-3">
+    <div class="flex flex-wrap align-items-start justify-content-between gap-3">
       <div>
-        <h1>{{ t('Trade units (ITSU)') }}</h1>
-        <p class="muted">
+        <h1 class="m-0">{{ t('Trade units (ITSU)') }}</h1>
+        <p class="m-0 mt-1">
           {{ auth.activeInstitute?.official_name ?? t('No institute selected') }} · {{ t('affiliated trade units in each shift') }} · {{ t('ITSU = trade + shift + unit') }}
         </p>
       </div>
-      <button v-if="canManage && canView" type="button" class="btn btn-primary" @click="openAdd">
-        {{ t('Add trade unit') }}
-      </button>
+      <Button v-if="canManage && canView" :label="t('Add trade unit')" @click="openAdd" />
     </div>
 
-    <div v-if="instituteId === null" class="card empty-state">
-      <p>{{ t('Select an institute in the header to manage trade units.') }}</p>
-      <RouterLink v-if="auth.canOrg('institute.manage')" :to="{ name: 'institute-new' }" class="btn btn-primary">
-        {{ t('Add institute') }}
-      </RouterLink>
-    </div>
+    <Card v-if="instituteId === null">
+      <template #content>
+        <div class="flex flex-column gap-3 align-items-start">
+          <p class="m-0">{{ t('Select an institute in the header to manage trade units.') }}</p>
+          <Button
+            v-if="auth.canOrg('institute.manage')"
+            as="router-link"
+            :to="{ name: 'institute-new' }"
+            :label="t('Add institute')"
+          />
+        </div>
+      </template>
+    </Card>
 
-    <div v-else-if="!canView" class="card">
-      <p>{{ t('You do not have permission to view trade units for this institute.') }}</p>
-    </div>
+    <Card v-else-if="!canView">
+      <template #content>
+        <p class="m-0">{{ t('You do not have permission to view trade units for this institute.') }}</p>
+      </template>
+    </Card>
 
     <template v-else>
-      <div v-if="success" class="alert alert-success" role="status">{{ success }}</div>
+      <Message v-if="success" severity="success" :closable="false" role="status">{{ success }}</Message>
       <FormAlert :error="error" />
 
-      <div v-if="showForm && canManage" class="card">
-        <div class="section-head">
-          <h2>{{ editingId === null ? t('Add trade unit (ITSU)') : t('Edit trade unit (ITSU)') }}</h2>
-          <button type="button" class="btn btn-secondary btn-small" @click="closeForm">{{ t('Close') }}</button>
-        </div>
-
-        <div v-if="shifts.length === 0" class="alert alert-warning" role="status">
-          <p class="alert-message">
-            {{ t('No shifts exist for this institute yet. Add a shift before adding a trade unit.') }}
-          </p>
-          <RouterLink :to="{ name: 'shifts' }" class="btn btn-secondary btn-small">{{ t('Go to shifts') }}</RouterLink>
-        </div>
-
-        <div class="info-box" data-testid="sidh-rules">
-          <h3>{{ t('SIDH shift rules') }}</h3>
-          <ul>
-            <li>{{ t('SIDH shift number must be 1, 2, 3, 6, 7 or 8.') }}</li>
-            <li>
-              {{ t('Shifts 6, 7 and 8 are allowed only for 6-month trades (session II).') }}
-            </li>
-            <li>
-              {{ t('Third shift (SIDH shift 3 or 8) is allowed only in DST mode.') }}
-            </li>
-            <li>{{ t('Unit number 1–40; sanctioned seats 1–60; affiliation end date cannot be before the start date.') }}</li>
-            <li>{{ t('A de-affiliated unit cannot be reactivated; record a new affiliation instead.') }}</li>
-          </ul>
-        </div>
-
-        <div v-if="ruleProblems.length > 0" class="alert alert-warning" role="alert" data-testid="rule-warning">
-          <p class="alert-message">{{ t('Please fix these rules before saving:') }}</p>
-          <ul>
-            <li v-for="problem in ruleProblems" :key="problem">{{ problem }}</li>
-          </ul>
-        </div>
-
-        <FormAlert :error="formError" />
-
-        <form class="form-grid" novalidate @submit.prevent="save">
-          <div class="field">
-            <label for="tu-trade">{{ t('Trade *') }}</label>
-            <select v-if="editingId === null" id="tu-trade" v-model="form.cts_trade_id" required>
-              <option value="">{{ t('Select trade') }}</option>
-              <option v-for="trade in trades" :key="trade.id" :value="String(trade.id)">
-                {{ trade.name }}{{ trade.name_hi ? ` / ${trade.name_hi}` : '' }} ({{ t('{n} months', { n: trade.duration_months }) }})
-              </option>
-            </select>
-            <input v-else id="tu-trade" :value="`${editingUnit?.trade_name ?? ''} (${editingUnit?.duration_months ?? ''} months)`" type="text" disabled />
-            <p v-if="editingId !== null" class="hint">{{ t('The trade of a trade unit cannot be changed.') }}</p>
+      <Card v-if="showForm && canManage">
+        <template #title>
+          <div class="flex flex-wrap align-items-center justify-content-between gap-2">
+            <span>{{ editingId === null ? t('Add trade unit (ITSU)') : t('Edit trade unit (ITSU)') }}</span>
+            <Button size="small" severity="secondary" :label="t('Close')" @click="closeForm" />
           </div>
+        </template>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <Message v-if="shifts.length === 0" severity="warn" :closable="false" role="status">
+              <div class="flex flex-column gap-2 align-items-start">
+                <span class="font-semibold">
+                  {{ t('No shifts exist for this institute yet. Add a shift before adding a trade unit.') }}
+                </span>
+                <Button as="router-link" :to="{ name: 'shifts' }" size="small" severity="secondary" :label="t('Go to shifts')" />
+              </div>
+            </Message>
 
-          <div class="field">
-            <label for="tu-shift">{{ t('Institute shift *') }}</label>
-            <select id="tu-shift" v-model="form.shift_id" required :disabled="shifts.length === 0">
-              <option value="">{{ shifts.length === 0 ? t('No shifts yet') : t('Select shift') }}</option>
-              <option v-for="shift in shifts" :key="shift.id" :value="String(shift.id)">
-                {{ shift.name }} ({{ shift.code }})
-              </option>
-            </select>
+            <div class="p-2 border-1 border-round" data-testid="sidh-rules">
+              <h3 class="mt-0">{{ t('SIDH shift rules') }}</h3>
+              <ul class="m-0 pl-3">
+                <li>{{ t('SIDH shift number must be 1, 2, 3, 6, 7 or 8.') }}</li>
+                <li>{{ t('Shifts 6, 7 and 8 are allowed only for 6-month trades (session II).') }}</li>
+                <li>{{ t('Third shift (SIDH shift 3 or 8) is allowed only in DST mode.') }}</li>
+                <li>{{ t('Unit number 1–40; sanctioned seats 1–60; affiliation end date cannot be before the start date.') }}</li>
+                <li>{{ t('A de-affiliated unit cannot be reactivated; record a new affiliation instead.') }}</li>
+              </ul>
+            </div>
+
+            <Message
+              v-if="ruleProblems.length > 0"
+              severity="warn"
+              :closable="false"
+              role="alert"
+              data-testid="rule-warning"
+            >
+              <div class="flex flex-column gap-1">
+                <span class="font-semibold">{{ t('Please fix these rules before saving:') }}</span>
+                <ul class="m-0 pl-3">
+                  <li v-for="problem in ruleProblems" :key="problem">{{ problem }}</li>
+                </ul>
+              </div>
+            </Message>
+
+            <FormAlert :error="formError" />
+
+            <form class="grid formgrid" novalidate @submit.prevent="save">
+              <div class="field col-12 md:col-6">
+                <label for="tu-trade">{{ t('Trade *') }}</label>
+                <Select
+                  v-if="editingId === null"
+                  v-model="form.cts_trade_id"
+                  input-id="tu-trade"
+                  :options="tradeSelectOptions"
+                  option-label="label"
+                  option-value="value"
+                />
+                <InputText
+                  v-else
+                  id="tu-trade"
+                  :model-value="`${editingUnit?.trade_name ?? ''} (${editingUnit?.duration_months ?? ''} months)`"
+                  type="text"
+                  disabled
+                  fluid
+                />
+                <small v-if="editingId !== null">{{ t('The trade of a trade unit cannot be changed.') }}</small>
+              </div>
+
+              <div class="field col-12 md:col-6">
+                <label for="tu-shift">{{ t('Institute shift *') }}</label>
+                <Select
+                  v-model="form.shift_id"
+                  input-id="tu-shift"
+                  :options="shiftSelectOptions"
+                  option-label="label"
+                  option-value="value"
+                  :disabled="shifts.length === 0"
+                />
+              </div>
+
+              <div class="field col-12 md:col-6">
+                <label for="tu-sidh-shift">{{ t('SIDH shift number *') }}</label>
+                <Select
+                  v-model="form.sidh_shift_no"
+                  input-id="tu-sidh-shift"
+                  :options="sidhSelectOptions"
+                  option-label="label"
+                  option-value="value"
+                />
+                <small>
+                  <template v-if="tradeDuration === 6">{{ t('Selected trade is 6 months.') }}</template>
+                  <template v-else-if="tradeDuration !== null">{{ t('Selected trade is {n} months; shifts 6, 7 and 8 need a 6-month trade.', { n: tradeDuration ?? '' }) }}</template>
+                </small>
+              </div>
+
+              <div class="field col-12 md:col-6">
+                <label for="tu-unit-no">{{ t('Unit number *') }}</label>
+                <InputText id="tu-unit-no" v-model="form.unit_no" type="number" min="1" max="40" step="1" required fluid />
+                <small>{{ t('1 to 40') }}</small>
+              </div>
+
+              <div class="field col-12 md:col-6">
+                <label for="tu-itsu-code">{{ t('ITSU code') }}</label>
+                <InputText id="tu-itsu-code" v-model="form.itsu_code" type="text" maxlength="50" :placeholder="t('As on NCVT MIS')" fluid />
+              </div>
+
+              <div class="field col-12 md:col-6">
+                <label for="tu-affiliation-body">{{ t('Affiliation body *') }}</label>
+                <Select
+                  v-model="form.affiliation_body"
+                  input-id="tu-affiliation-body"
+                  :options="affiliationBodyOptions"
+                  option-label="label"
+                  option-value="value"
+                />
+              </div>
+
+              <div class="field col-12 md:col-6">
+                <label for="tu-training-mode">{{ t('Training mode *') }}</label>
+                <Select
+                  v-model="form.training_mode"
+                  input-id="tu-training-mode"
+                  :options="trainingModeOptions"
+                  option-label="label"
+                  option-value="value"
+                />
+              </div>
+
+              <div class="field col-12 md:col-6">
+                <label for="tu-seats">{{ t('Sanctioned seats *') }}</label>
+                <InputText id="tu-seats" v-model="form.sanctioned_seats" type="number" min="1" max="60" step="1" required fluid />
+                <small>{{ t('1 to 60') }}</small>
+              </div>
+
+              <div class="field col-12">
+                <label for="tu-order-ref">{{ t('Affiliation order reference') }}</label>
+                <InputText id="tu-order-ref" v-model="form.affiliation_order_ref" type="text" maxlength="255" :placeholder="t('DGT / state order number')" fluid />
+              </div>
+
+              <div class="field col-12 md:col-6">
+                <label for="tu-from">{{ t('Affiliated from') }}</label>
+                <InputText id="tu-from" v-model="form.affiliated_from" type="date" fluid />
+              </div>
+
+              <div class="field col-12 md:col-6">
+                <label for="tu-to">{{ t('Affiliated to') }}</label>
+                <InputText id="tu-to" v-model="form.affiliated_to" type="date" fluid />
+              </div>
+
+              <div v-if="editingId !== null" class="field col-12 md:col-6">
+                <label for="tu-status">{{ t('Status') }}</label>
+                <Select
+                  v-model="form.status"
+                  input-id="tu-status"
+                  :options="statusOptions"
+                  option-label="label"
+                  option-value="value"
+                  :disabled="originalDeAffiliated"
+                />
+                <small v-if="originalDeAffiliated">
+                  {{ t('This unit is de-affiliated and cannot be reactivated; record a new affiliation instead.') }}
+                </small>
+              </div>
+
+              <div class="col-12 flex flex-wrap gap-2">
+                <Button
+                  type="submit"
+                  :label="saving ? t('Saving…') : editingId === null ? t('Add trade unit') : t('Save changes')"
+                  :disabled="saving || ruleProblems.length > 0 || shifts.length === 0"
+                />
+                <Button type="button" severity="secondary" :label="t('Cancel')" :disabled="saving" @click="closeForm" />
+              </div>
+            </form>
           </div>
+        </template>
+      </Card>
 
-          <div class="field">
-            <label for="tu-sidh-shift">{{ t('SIDH shift number *') }}</label>
-            <select id="tu-sidh-shift" v-model="form.sidh_shift_no" required>
-              <option v-for="option in SIDH_SHIFT_OPTIONS" :key="option.value" :value="String(option.value)">
-                {{ option.label }}
-              </option>
-            </select>
-            <p class="hint">
-              <template v-if="tradeDuration === 6">{{ t('Selected trade is 6 months.') }}</template>
-              <template v-else-if="tradeDuration !== null">{{ t('Selected trade is {n} months; shifts 6, 7 and 8 need a 6-month trade.', { n: tradeDuration ?? '' }) }}</template>
-            </p>
+      <Card>
+        <template #title>{{ t('Trade units') }}</template>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <p v-if="loading && tradeUnits.length === 0" class="m-0">{{ t('Loading trade units…') }}</p>
+            <p v-else-if="tradeUnits.length === 0" class="m-0">{{ t('No trade units added yet.') }}</p>
+            <DataTable v-else :value="tradeUnits">
+              <Column :header="t('Trade')">
+                <template #body="{ data }">
+                  <span class="font-semibold">{{ data.trade_name }}</span>
+                  <div class="text-sm">{{ t(data.trade_type) }} · {{ t('{n} months', { n: data.duration_months }) }}</div>
+                </template>
+              </Column>
+              <Column :header="t('Shift / SIDH')">
+                <template #body="{ data }">
+                  {{ data.shift_name }}
+                  <div class="text-sm">{{ t('SIDH shift {n}', { n: data.sidh_shift_no }) }}</div>
+                </template>
+              </Column>
+              <Column :header="t('Unit')">
+                <template #body="{ data }">
+                  {{ t('Unit {n}', { n: data.unit_no }) }}
+                  <div v-if="data.itsu_code" class="text-sm"><code>{{ data.itsu_code }}</code></div>
+                </template>
+              </Column>
+              <Column :header="t('Affiliation')">
+                <template #body="{ data }">{{ data.affiliation_body }} · {{ data.training_mode }}</template>
+              </Column>
+              <Column :header="t('Seats')">
+                <template #body="{ data }">{{ data.sanctioned_seats }}</template>
+              </Column>
+              <Column :header="t('Valid')">
+                <template #body="{ data }">
+                  {{ data.affiliated_from ?? '—' }}
+                  <div class="text-sm">{{ t('to {date}', { date: data.affiliated_to ?? '—' }) }}</div>
+                </template>
+              </Column>
+              <Column :header="t('Status')">
+                <template #body="{ data }">
+                  <Tag :value="t(data.status)" :severity="statusSeverity(data.status)" />
+                </template>
+              </Column>
+              <Column v-if="canManage" :header="t('Actions')">
+                <template #body="{ data }">
+                  <Button size="small" severity="secondary" :label="t('Edit')" @click="openEdit(data)" />
+                </template>
+              </Column>
+            </DataTable>
           </div>
-
-          <div class="field">
-            <label for="tu-unit-no">{{ t('Unit number *') }}</label>
-            <input id="tu-unit-no" v-model="form.unit_no" type="number" min="1" max="40" step="1" required />
-            <p class="hint">{{ t('1 to 40') }}</p>
-          </div>
-
-          <div class="field">
-            <label for="tu-itsu-code">{{ t('ITSU code') }}</label>
-            <input id="tu-itsu-code" v-model="form.itsu_code" type="text" maxlength="50" :placeholder="t('As on NCVT MIS')" />
-          </div>
-
-          <div class="field">
-            <label for="tu-affiliation-body">{{ t('Affiliation body *') }}</label>
-            <select id="tu-affiliation-body" v-model="form.affiliation_body" required>
-              <option value="NCVT">{{ t('NCVT (central)') }}</option>
-              <option value="SCVT">{{ t('SCVT (state)') }}</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="tu-training-mode">{{ t('Training mode *') }}</label>
-            <select id="tu-training-mode" v-model="form.training_mode" required>
-              <option value="REGULAR">{{ t('REGULAR') }}</option>
-              <option value="DST">{{ t('DST — Dual System of Training') }}</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="tu-seats">{{ t('Sanctioned seats *') }}</label>
-            <input id="tu-seats" v-model="form.sanctioned_seats" type="number" min="1" max="60" step="1" required />
-            <p class="hint">{{ t('1 to 60') }}</p>
-          </div>
-
-          <div class="field field-wide">
-            <label for="tu-order-ref">{{ t('Affiliation order reference') }}</label>
-            <input id="tu-order-ref" v-model="form.affiliation_order_ref" type="text" maxlength="255" :placeholder="t('DGT / state order number')" />
-          </div>
-
-          <div class="field">
-            <label for="tu-from">{{ t('Affiliated from') }}</label>
-            <input id="tu-from" v-model="form.affiliated_from" type="date" />
-          </div>
-
-          <div class="field">
-            <label for="tu-to">{{ t('Affiliated to') }}</label>
-            <input id="tu-to" v-model="form.affiliated_to" type="date" />
-          </div>
-
-          <div v-if="editingId !== null" class="field">
-            <label for="tu-status">{{ t('Status') }}</label>
-            <select id="tu-status" v-model="form.status" :disabled="originalDeAffiliated">
-              <option value="ACTIVE">{{ t('ACTIVE') }}</option>
-              <option value="SUSPENDED">{{ t('SUSPENDED') }}</option>
-              <option value="DE_AFFILIATED">{{ t('DE_AFFILIATED') }}</option>
-            </select>
-            <p v-if="originalDeAffiliated" class="hint">
-              {{ t('This unit is de-affiliated and cannot be reactivated; record a new affiliation instead.') }}
-            </p>
-          </div>
-
-          <div class="form-actions field-wide">
-            <button type="submit" class="btn btn-primary" :disabled="saving || ruleProblems.length > 0 || shifts.length === 0">
-              {{ saving ? t('Saving…') : editingId === null ? t('Add trade unit') : t('Save changes') }}
-            </button>
-            <button type="button" class="btn btn-secondary" :disabled="saving" @click="closeForm">{{ t('Cancel') }}</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>{{ t('Trade units') }}</h2>
-        <div v-if="loading && tradeUnits.length === 0" class="muted">{{ t('Loading trade units…') }}</div>
-        <p v-else-if="tradeUnits.length === 0" class="muted">{{ t('No trade units added yet.') }}</p>
-        <div v-else class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>{{ t('Trade') }}</th>
-                <th>{{ t('Shift / SIDH') }}</th>
-                <th>{{ t('Unit') }}</th>
-                <th>{{ t('Affiliation') }}</th>
-                <th>{{ t('Seats') }}</th>
-                <th>{{ t('Valid') }}</th>
-                <th>{{ t('Status') }}</th>
-                <th v-if="canManage">{{ t('Actions') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="unit in tradeUnits" :key="unit.id">
-                <td>
-                  <strong>{{ unit.trade_name }}</strong>
-                  <div class="muted small">{{ t(unit.trade_type) }} · {{ t('{n} months', { n: unit.duration_months }) }}</div>
-                </td>
-                <td>
-                  {{ unit.shift_name }}
-                  <div class="muted small">{{ t('SIDH shift {n}', { n: unit.sidh_shift_no }) }}</div>
-                </td>
-                <td>
-                  {{ t('Unit {n}', { n: unit.unit_no }) }}
-                  <div v-if="unit.itsu_code" class="muted small"><code>{{ unit.itsu_code }}</code></div>
-                </td>
-                <td>
-                  {{ unit.affiliation_body }} · {{ unit.training_mode }}
-                </td>
-                <td>{{ unit.sanctioned_seats }}</td>
-                <td>
-                  {{ unit.affiliated_from ?? '—' }}
-                  <div class="muted small">{{ t('to {date}', { date: unit.affiliated_to ?? '—' }) }}</div>
-                </td>
-                <td>
-                  <span class="badge" :class="statusClass(unit.status)">{{ t(unit.status) }}</span>
-                </td>
-                <td v-if="canManage">
-                  <button type="button" class="btn btn-secondary btn-small" @click="openEdit(unit)">{{ t('Edit') }}</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+        </template>
+      </Card>
     </template>
   </section>
 </template>

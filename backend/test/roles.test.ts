@@ -100,6 +100,97 @@ describe('custom roles and permission overrides', () => {
     expect(adminEmail).toContain('@');
   });
 
+  it('honours GRANT and DENY overrides when listing reachable institutes', async () => {
+    const { orgId, token } = await w.onboard();
+    const inst = await w.addInstitute(orgId, token);
+    const principal = await w.inviteAndAccept(orgId, token, 'PRINCIPAL', inst);
+    const findMembership = async (roleCode: string, userId: number) => {
+      const members = (await w.inject('GET', `/orgs/${orgId}/members`, token)).json().members as
+        { id: number; user_id: number; role_code: string; status: string }[];
+      const membership = members.find((m) => m.role_code === roleCode && m.status === 'ACTIVE' && m.user_id === userId);
+      expect(membership, `${roleCode} membership`).toBeTruthy();
+      return membership!.id;
+    };
+
+    // A DENY removes institute.view everywhere, including the list endpoint.
+    const principalMembership = await findMembership('PRINCIPAL', principal.userId);
+    const deny = await w.inject('PUT', `/orgs/${orgId}/members/${principalMembership}/permissions`, token, {
+      overrides: [{ permission_code: 'institute.view', effect: 'DENY' }],
+    });
+    expect(deny.statusCode, deny.body).toBe(200);
+    const meAfterDeny = (await w.inject('GET', '/auth/me', principal.token)).json();
+    expect(meAfterDeny.memberships[0].permissions).not.toContain('institute.view');
+    expect((await w.inject('GET', `/orgs/${orgId}/institutes/${inst}`, principal.token)).statusCode).toBe(403);
+    const listAfterDeny = await w.inject('GET', `/orgs/${orgId}/institutes`, principal.token);
+    expect(listAfterDeny.statusCode, listAfterDeny.body).toBe(200);
+    expect(listAfterDeny.json().institutes).toEqual([]);
+
+    // A GRANT gives institute.view to a custom role that has no role permissions of its own.
+    const code = `LIMITED_${uniq().toUpperCase()}`.slice(0, 40);
+    const role = await w.inject('POST', `/orgs/${orgId}/roles`, token, { code, name: 'Limited viewer', scope: 'INSTITUTE', permissions: [] });
+    expect(role.statusCode, role.body).toBe(201);
+    const limited = await w.inviteAndAccept(orgId, token, code, inst);
+    const limitedMembership = await findMembership(code, limited.userId);
+    const grant = await w.inject('PUT', `/orgs/${orgId}/members/${limitedMembership}/permissions`, token, {
+      overrides: [{ permission_code: 'institute.view', effect: 'GRANT' }],
+    });
+    expect(grant.statusCode, grant.body).toBe(200);
+    const meAfterGrant = (await w.inject('GET', '/auth/me', limited.token)).json();
+    expect(meAfterGrant.memberships[0].permissions).toContain('institute.view');
+    expect((await w.inject('GET', `/orgs/${orgId}/institutes/${inst}`, limited.token)).statusCode).toBe(200);
+    const listAfterGrant = await w.inject('GET', `/orgs/${orgId}/institutes`, limited.token);
+    expect(listAfterGrant.statusCode, listAfterGrant.body).toBe(200);
+    expect(listAfterGrant.json().institutes.map((i: { id: number }) => i.id)).toEqual([inst]);
+  });
+
+  it('lists members of permitted institutes for institute-level staff without a filter', async () => {
+    const { orgId, token } = await w.onboard('TRIAL');
+    const instA = await w.addInstitute(orgId, token);
+    const instB = await w.addInstitute(orgId, token);
+    const principal = await w.inviteAndAccept(orgId, token, 'PRINCIPAL', instA);
+    await w.inviteAndAccept(orgId, token, 'CLERK', instA);
+    const clerkB = await w.inviteAndAccept(orgId, token, 'CLERK', instB);
+
+    const list = await w.inject('GET', `/orgs/${orgId}/members`, principal.token);
+    expect(list.statusCode, list.body).toBe(200);
+    const members = list.json().members as { id: number; user_id: number; role_code: string; status: string; institute_id: number | null }[];
+    expect(members.map((m) => m.role_code).sort()).toEqual(['CLERK', 'PRINCIPAL']);
+    expect(members.every((m) => m.institute_id === instA)).toBe(true);
+    expect(members.some((m) => m.user_id === clerkB.userId)).toBe(false);
+
+    const ownInstitute = await w.inject('GET', `/orgs/${orgId}/members?institute_id=${instA}`, principal.token);
+    expect(ownInstitute.statusCode, ownInstitute.body).toBe(200);
+    expect(ownInstitute.json().members.every((m: { institute_id: number }) => m.institute_id === instA)).toBe(true);
+    expect((await w.inject('GET', `/orgs/${orgId}/members?institute_id=${instB}`, principal.token)).statusCode).toBe(403);
+
+    const principalMembership = members.find((m) => m.role_code === 'PRINCIPAL')!;
+    const deny = await w.inject('PUT', `/orgs/${orgId}/members/${principalMembership.id}/permissions`, token, {
+      overrides: [{ permission_code: 'members.view', effect: 'DENY' }],
+    });
+    expect(deny.statusCode, deny.body).toBe(200);
+    expect((await w.inject('GET', `/orgs/${orgId}/members`, principal.token)).statusCode).toBe(403);
+  });
+
+  it('scopes permission-override reads to the target membership institute', async () => {
+    const { orgId, token } = await w.onboard('TRIAL');
+    const instA = await w.addInstitute(orgId, token);
+    const instB = await w.addInstitute(orgId, token);
+    const principal = await w.inviteAndAccept(orgId, token, 'PRINCIPAL', instA);
+    const clerkA = await w.inviteAndAccept(orgId, token, 'CLERK', instA);
+    const clerkB = await w.inviteAndAccept(orgId, token, 'CLERK', instB);
+    const all = (await w.inject('GET', `/orgs/${orgId}/members`, token)).json().members as
+      { id: number; user_id: number; role_code: string; status: string }[];
+    const membershipId = (roleCode: string, userId: number) =>
+      all.find((m) => m.role_code === roleCode && m.status === 'ACTIVE' && m.user_id === userId)!.id;
+
+    const own = await w.inject('GET', `/orgs/${orgId}/members/${membershipId('CLERK', clerkA.userId)}/permissions`, principal.token);
+    expect(own.statusCode, own.body).toBe(200);
+    expect(own.json().overrides).toEqual([]);
+    expect((await w.inject('GET', `/orgs/${orgId}/members/${membershipId('CLERK', clerkB.userId)}/permissions`, principal.token)).statusCode).toBe(403);
+    const adminMembership = all.find((m) => m.role_code === 'ORG_ADMIN' && m.status === 'ACTIVE')!;
+    expect((await w.inject('GET', `/orgs/${orgId}/members/${adminMembership.id}/permissions`, principal.token)).statusCode).toBe(403);
+  });
+
   it('keeps custom roles inside their organization', async () => {
     const a = await w.onboard();
     const b = await w.onboard();

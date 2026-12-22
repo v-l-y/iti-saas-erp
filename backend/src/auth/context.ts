@@ -63,6 +63,33 @@ export function requirePlatformAdmin(request: FastifyRequest): AuthUser {
   return user;
 }
 
+/**
+ * A subscription counts as live only while its status is live AND its paid/trial period has not
+ * ended. The generated live_org_id only checks the status, and no background job changes the dates,
+ * so authorization must check the dates itself.
+ */
+export async function hasLiveSubscription(db: Database, organizationId: number): Promise<boolean> {
+  const subscription = await db
+    .selectFrom('subscriptions')
+    .select('id')
+    .where('organization_id', '=', organizationId)
+    .where('live_org_id', 'is not', null)
+    .where((eb) =>
+      eb.or([
+        eb.and([
+          eb('status', '=', 'TRIALING'),
+          eb('trial_ends_at', '>', sql<Date>`UTC_TIMESTAMP()`),
+        ]),
+        eb.and([
+          eb('status', 'in', ['ACTIVE', 'PAST_DUE']),
+          eb('current_period_end', '>=', sql<string>`UTC_DATE()`),
+        ]),
+      ]),
+    )
+    .executeTakeFirst();
+  return subscription !== undefined;
+}
+
 export interface Access {
   organizationId: number;
   instituteId: number | null;
@@ -168,6 +195,9 @@ export async function authorize(
   }
   if (access.readOnly && !permission.endsWith('.view')) {
     throw new AppError(403, 'ORGANIZATION_READ_ONLY', 'This organization is suspended; changes are not allowed');
+  }
+  if (!permission.endsWith('.view') && !(await hasLiveSubscription(request.server.db, organizationId))) {
+    throw new AppError(403, 'NO_SUBSCRIPTION', 'This organization has no active subscription');
   }
   return { user, access };
 }

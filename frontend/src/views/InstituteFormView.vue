@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { t } from '../i18n';
 import { computed, onMounted, ref, watch } from 'vue';
-import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import InputText from 'primevue/inputtext';
+import Select from 'primevue/select';
 import { api } from '../api';
 import type {
   District,
@@ -75,6 +79,23 @@ const loadError = ref<unknown>(null);
 const saving = ref(false);
 const saveError = ref<unknown>(null);
 
+const ownershipOptions = computed(() => [
+  { value: 'GOVT', label: t('Government (GOVT)') },
+  { value: 'PRIVATE', label: t('Private (PRIVATE)') },
+]);
+const stateOptions = computed(() => [
+  { value: '', label: t('Select state') },
+  ...states.value.map((state) => ({ value: String(state.id), label: state.name })),
+]);
+const districtOptions = computed(() => [
+  { value: '', label: form.value.state_id ? t('Select district') : t('Choose a state first') },
+  ...districts.value.map((district) => ({ value: String(district.id), label: district.name })),
+]);
+const statusOptions = computed(() => [
+  { value: 'ACTIVE', label: t('ACTIVE') },
+  { value: 'INACTIVE', label: t('INACTIVE') },
+]);
+
 function nullableText(value: string): string | null {
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
@@ -133,7 +154,8 @@ async function load(): Promise<void> {
   }
 }
 
-async function onStateChange(): Promise<void> {
+async function onStateChange(value: string | null): Promise<void> {
+  form.value.state_id = value ?? '';
   form.value.district_id = '';
   await loadDistricts(form.value.state_id);
 }
@@ -198,131 +220,146 @@ watch(
 </script>
 
 <template>
-  <section class="page">
-    <div class="page-head">
+  <section class="flex flex-column gap-3">
+    <div class="flex flex-wrap align-items-start justify-content-between gap-3">
       <div>
-        <h1>{{ isNew ? t('Add institute') : t('Edit institute') }}</h1>
+        <h1 class="m-0">{{ isNew ? t('Add institute') : t('Edit institute') }}</h1>
       </div>
-      <RouterLink :to="{ name: 'institutes' }" class="btn btn-secondary">{{ t('Back to institutes') }}</RouterLink>
+      <Button as="router-link" :to="{ name: 'institutes' }" severity="secondary" :label="t('Back to institutes')" />
     </div>
 
-    <div v-if="!canManage" class="card">
-      <p>{{ t('You do not have permission to create or edit institutes.') }}</p>
-      <RouterLink :to="{ name: 'institutes' }" class="btn btn-secondary">{{ t('Back to institutes') }}</RouterLink>
-    </div>
+    <Card v-if="!canManage">
+      <template #content>
+        <div class="flex flex-column gap-3 align-items-start">
+          <p class="m-0">{{ t('You do not have permission to create or edit institutes.') }}</p>
+          <Button as="router-link" :to="{ name: 'institutes' }" severity="secondary" :label="t('Back to institutes')" />
+        </div>
+      </template>
+    </Card>
 
     <template v-else>
       <FormAlert :error="loadError" />
 
-      <div v-if="!isNew && loading && !form.official_name" class="card">
-        <p class="muted">{{ t('Loading institute…') }}</p>
-      </div>
+      <Card v-if="!isNew && loading && !form.official_name">
+        <template #content>
+          <p class="m-0">{{ t('Loading institute…') }}</p>
+        </template>
+      </Card>
 
-      <div v-else class="card">
-        <FormAlert :error="saveError" />
-        <form class="form-grid" novalidate @submit.prevent="save">
-          <div class="field field-wide">
-            <label for="inst-official-name">{{ t('Official name *') }}</label>
-            <input id="inst-official-name" v-model="form.official_name" type="text" required minlength="3" maxlength="200" />
+      <Card v-else>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <FormAlert :error="saveError" />
+            <form class="grid formgrid" novalidate @submit.prevent="save">
+              <div class="field col-12">
+                <label for="inst-official-name">{{ t('Official name *') }}</label>
+                <InputText id="inst-official-name" v-model="form.official_name" type="text" required minlength="3" maxlength="200" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="inst-short-name">{{ t('Short name') }}</label>
+                <InputText id="inst-short-name" v-model="form.short_name" type="text" maxlength="60" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="inst-mis-code">{{ t('MIS code *') }}</label>
+                <InputText
+                  id="inst-mis-code"
+                  v-model="form.mis_code"
+                  type="text"
+                  required
+                  maxlength="30"
+                  placeholder="GR10000032"
+                  :disabled="!isNew"
+                  pattern="[A-Z0-9]{6,30}"
+                  fluid
+                />
+                <small>
+                  {{ t('6–30 capital letters and digits.') }} <template v-if="!isNew">{{ t('This code cannot be changed.') }}</template>
+                  <template v-else>{{ t('MIS code cannot be changed after creation.') }}</template>
+                </small>
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="inst-ownership">{{ t('Ownership *') }}</label>
+                <Select v-model="form.ownership" input-id="inst-ownership" :options="ownershipOptions" option-label="label" option-value="value" />
+              </div>
+              <div class="field col-12">
+                <label for="inst-address">{{ t('Address *') }}</label>
+                <InputText id="inst-address" v-model="form.address_line" type="text" required minlength="3" maxlength="255" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="inst-village-city">{{ t('Village / city *') }}</label>
+                <InputText id="inst-village-city" v-model="form.village_city" type="text" required minlength="2" maxlength="150" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="inst-block">{{ t('Block / locality') }}</label>
+                <InputText id="inst-block" v-model="form.block_locality" type="text" maxlength="150" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="inst-state">{{ t('State *') }}</label>
+                <Select
+                  :model-value="form.state_id"
+                  input-id="inst-state"
+                  data-testid="inst-state"
+                  :options="stateOptions"
+                  option-label="label"
+                  option-value="value"
+                  @update:model-value="onStateChange"
+                />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="inst-district">{{ t('District *') }}</label>
+                <Select
+                  v-model="form.district_id"
+                  input-id="inst-district"
+                  data-testid="inst-district"
+                  :options="districtOptions"
+                  option-label="label"
+                  option-value="value"
+                  :disabled="!form.state_id"
+                />
+                <small v-if="!form.state_id">{{ t('Choose a state before choosing a district.') }}</small>
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="inst-pin">{{ t('PIN code *') }}</label>
+                <InputText id="inst-pin" v-model="form.pin_code" type="text" inputmode="numeric" required maxlength="6" placeholder="800001" fluid />
+                <small>{{ t('6 digits') }}</small>
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="inst-contact">{{ t('Contact number') }}</label>
+                <InputText id="inst-contact" v-model="form.contact_number" type="tel" inputmode="numeric" maxlength="10" placeholder="9876543210" fluid />
+                <small>{{ t('10 digits, without +91 or 0') }}</small>
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="inst-email">{{ t('Email') }}</label>
+                <InputText id="inst-email" v-model="form.email" type="email" maxlength="191" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="inst-established">{{ t('Established year') }}</label>
+                <InputText id="inst-established" v-model="form.established_year" type="number" min="1900" max="2100" step="1" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="inst-aff-from">{{ t('Affiliation granted on') }}</label>
+                <InputText id="inst-aff-from" v-model="form.affiliation_granted_on" type="date" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="inst-aff-until">{{ t('Affiliation valid until') }}</label>
+                <InputText id="inst-aff-until" v-model="form.affiliation_valid_until" type="date" fluid />
+              </div>
+              <div v-if="!isNew" class="field col-12 md:col-6">
+                <label for="inst-status">{{ t('Status') }}</label>
+                <Select v-model="form.status" input-id="inst-status" :options="statusOptions" option-label="label" option-value="value" />
+              </div>
+              <div class="col-12 flex flex-wrap gap-2">
+                <Button
+                  type="submit"
+                  :label="saving ? t('Saving…') : isNew ? t('Create institute') : t('Save changes')"
+                  :disabled="saving"
+                />
+                <Button as="router-link" :to="{ name: 'institutes' }" severity="secondary" :label="t('Cancel')" />
+              </div>
+            </form>
           </div>
-          <div class="field">
-            <label for="inst-short-name">{{ t('Short name') }}</label>
-            <input id="inst-short-name" v-model="form.short_name" type="text" maxlength="60" />
-          </div>
-          <div class="field">
-            <label for="inst-mis-code">{{ t('MIS code *') }}</label>
-            <input
-              id="inst-mis-code"
-              v-model="form.mis_code"
-              type="text"
-              required
-              maxlength="30"
-              placeholder="GR10000032"
-              :disabled="!isNew"
-              pattern="[A-Z0-9]{6,30}"
-            />
-            <p class="hint">
-              {{ t('6–30 capital letters and digits.') }} <template v-if="!isNew">{{ t('This code cannot be changed.') }}</template>
-              <template v-else>{{ t('MIS code cannot be changed after creation.') }}</template>
-            </p>
-          </div>
-          <div class="field">
-            <label for="inst-ownership">{{ t('Ownership *') }}</label>
-            <select id="inst-ownership" v-model="form.ownership" required>
-              <option value="GOVT">{{ t('Government (GOVT)') }}</option>
-              <option value="PRIVATE">{{ t('Private (PRIVATE)') }}</option>
-            </select>
-          </div>
-          <div class="field field-wide">
-            <label for="inst-address">{{ t('Address *') }}</label>
-            <input id="inst-address" v-model="form.address_line" type="text" required minlength="3" maxlength="255" />
-          </div>
-          <div class="field">
-            <label for="inst-village-city">{{ t('Village / city *') }}</label>
-            <input id="inst-village-city" v-model="form.village_city" type="text" required minlength="2" maxlength="150" />
-          </div>
-          <div class="field">
-            <label for="inst-block">{{ t('Block / locality') }}</label>
-            <input id="inst-block" v-model="form.block_locality" type="text" maxlength="150" />
-          </div>
-          <div class="field">
-            <label for="inst-state">{{ t('State *') }}</label>
-            <select id="inst-state" v-model="form.state_id" required @change="onStateChange">
-              <option value="">{{ t('Select state') }}</option>
-              <option v-for="state in states" :key="state.id" :value="String(state.id)">{{ state.name }}</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="inst-district">{{ t('District *') }}</label>
-            <select id="inst-district" v-model="form.district_id" required :disabled="!form.state_id">
-              <option value="">{{ form.state_id ? t('Select district') : t('Choose a state first') }}</option>
-              <option v-for="district in districts" :key="district.id" :value="String(district.id)">
-                {{ district.name }}
-              </option>
-            </select>
-            <p v-if="!form.state_id" class="hint">{{ t('Choose a state before choosing a district.') }}</p>
-          </div>
-          <div class="field">
-            <label for="inst-pin">{{ t('PIN code *') }}</label>
-            <input id="inst-pin" v-model="form.pin_code" type="text" inputmode="numeric" required maxlength="6" placeholder="800001" />
-            <p class="hint">{{ t('6 digits') }}</p>
-          </div>
-          <div class="field">
-            <label for="inst-contact">{{ t('Contact number') }}</label>
-            <input id="inst-contact" v-model="form.contact_number" type="tel" inputmode="numeric" maxlength="10" placeholder="9876543210" />
-            <p class="hint">{{ t('10 digits, without +91 or 0') }}</p>
-          </div>
-          <div class="field">
-            <label for="inst-email">{{ t('Email') }}</label>
-            <input id="inst-email" v-model="form.email" type="email" maxlength="191" />
-          </div>
-          <div class="field">
-            <label for="inst-established">{{ t('Established year') }}</label>
-            <input id="inst-established" v-model="form.established_year" type="number" min="1900" max="2100" step="1" />
-          </div>
-          <div class="field">
-            <label for="inst-aff-from">{{ t('Affiliation granted on') }}</label>
-            <input id="inst-aff-from" v-model="form.affiliation_granted_on" type="date" />
-          </div>
-          <div class="field">
-            <label for="inst-aff-until">{{ t('Affiliation valid until') }}</label>
-            <input id="inst-aff-until" v-model="form.affiliation_valid_until" type="date" />
-          </div>
-          <div v-if="!isNew" class="field">
-            <label for="inst-status">{{ t('Status') }}</label>
-            <select id="inst-status" v-model="form.status">
-              <option value="ACTIVE">{{ t('ACTIVE') }}</option>
-              <option value="INACTIVE">{{ t('INACTIVE') }}</option>
-            </select>
-          </div>
-          <div class="form-actions field-wide">
-            <button type="submit" class="btn btn-primary" :disabled="saving">
-              {{ saving ? t('Saving…') : isNew ? t('Create institute') : t('Save changes') }}
-            </button>
-            <RouterLink :to="{ name: 'institutes' }" class="btn btn-secondary">{{ t('Cancel') }}</RouterLink>
-          </div>
-        </form>
-      </div>
+        </template>
+      </Card>
     </template>
   </section>
 </template>

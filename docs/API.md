@@ -20,7 +20,7 @@ Every error has the same shape:
 | 401 | `INVALID_LOGIN` | Wrong login or password (also when accepting an invite with a wrong existing password) |
 | 403 | `FORBIDDEN` | Signed in, but no permission or no role in that organization/institute |
 | 403 | `ORGANIZATION_READ_ONLY` | Organization suspended or cancelled; only reads allowed |
-| 403 | `NO_SUBSCRIPTION` | No live subscription |
+| 403 | `NO_SUBSCRIPTION` | No live, unexpired subscription; organization writes only (reads still work) |
 | 403 | `PLAN_LIMIT` | Plan limit reached (e.g. number of institutes) |
 | 403 | `CANNOT_GRANT` | Tried to give (by role, custom role or override) a permission you do not hold yourself |
 | 403 | `USER_NOT_ACTIVE` | The invited person's account is disabled or is not a staff account |
@@ -39,6 +39,11 @@ Every error has the same shape:
 | 422 | `INVALID_VALUE` | A value is not valid for its column (e.g. out of range) |
 | 422 | `THIRD_SHIFT_DST_ONLY` | Third-shift unit (SIDH shift 3, and 8 by default) outside DST mode |
 | 422 | `UNIT_DE_AFFILIATED` | A de-affiliated trade unit cannot be reactivated |
+| 422 | `DUPLICATE_UNIT` | Seat matrix has more than one row for the same trade unit |
+| 422 | `UNKNOWN_TRADE_UNIT` | Seat-matrix unit does not exist in this institute |
+| 422 | `MATRIX_ABOVE_SANCTIONED` | Seat-matrix seats exceed the unit's sanctioned seats |
+| 422 | `MATRIX_NO_INSTRUCTOR` | Seat-matrix seats need at least one mapped instructor |
+| 422 | `UNKNOWN_SESSION` | Seat-matrix academic session does not exist |
 | 422 | `UNKNOWN_PERMISSION` | A permission code that does not exist |
 | 422 | `DUPLICATE_OVERRIDE` | The same permission listed twice in one override request |
 | 422 | `ADMIN_OVERRIDE` | Overrides cannot be set on an ORG_ADMIN membership; give another role instead |
@@ -51,6 +56,11 @@ Every error has the same shape:
 | 429 | `TOO_MANY_ATTEMPTS` | 5 failed sign-ins from one address, or 20 from any addresses, for one login within 15 minutes (login and invitation acceptance) |
 
 The `constraint` names map to rules in [REGULATORY_COMPLIANCE.md](REGULATORY_COMPLIANCE.md) and the schema.
+
+Organization writes (anything other than `*.view`) need a live subscription that has not expired:
+`TRIALING` while `trial_ends_at` is in the future, or `ACTIVE`/`PAST_DUE` while `current_period_end`
+is today or later. Otherwise they return `403 NO_SUBSCRIPTION`. Reads stay available, and
+platform-administrator routes are not tied to an organization subscription.
 
 ## Authentication
 
@@ -223,7 +233,9 @@ Trade:
   "duration_months": 24, "min_qualification": "10TH", "seats_per_unit": 20, "min_age_years": 14
 }
 ```
-`duration_months` is 6, 12 or 24; `min_age_years` defaults to 14 and `status` to `ACTIVE`.
+`duration_months` is 6, 12 or 24; `min_age_years` defaults to 14 and `status` to `ACTIVE`. A trade
+that still has units on SIDH shift 6, 7 or 8 cannot be changed away from a 6-month duration
+(`422 SHIFT_NOT_ALLOWED`).
 
 Trade subject:
 ```json

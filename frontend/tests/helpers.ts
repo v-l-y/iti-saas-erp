@@ -1,6 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import { defineComponent } from 'vue';
+import { defineComponent, nextTick } from 'vue';
+import type { VueWrapper } from '@vue/test-utils';
+import Select from 'primevue/select';
 import { vi } from 'vitest';
 import { clearToken } from '../src/auth/token';
 import { useAuthStore } from '../src/stores/auth';
@@ -53,6 +55,35 @@ export async function createTestContext(
   await router.push(initialRoute);
   await router.isReady();
   return { pinia, auth, router };
+}
+
+/** Find the PrimeVue Select that contains the element matched by the selector. */
+function findSelect(wrapper: VueWrapper, selector: string) {
+  const target = wrapper.find(selector).element;
+  const select = wrapper.findAllComponents(Select).find((c) => c.element === target || c.element.contains(target));
+  if (!select) throw new Error(`No PrimeVue Select found for ${selector}`);
+  return select;
+}
+
+/** Choose a value in a PrimeVue Select (it has no native <select> to setValue on). */
+export async function chooseSelect(wrapper: VueWrapper, selector: string, value: unknown): Promise<void> {
+  findSelect(wrapper, selector).vm.$emit('update:modelValue', value);
+  await nextTick();
+}
+
+/** Read the current value of a PrimeVue Select. */
+export function selectValue(wrapper: VueWrapper, selector: string): unknown {
+  return findSelect(wrapper, selector).props('modelValue');
+}
+
+/** Whether a PrimeVue Select is disabled. */
+export function selectDisabled(wrapper: VueWrapper, selector: string): boolean {
+  return Boolean(findSelect(wrapper, selector).props('disabled'));
+}
+
+/** The options offered by a PrimeVue Select. */
+export function selectOptions(wrapper: VueWrapper, selector: string): { value: unknown; label: string }[] {
+  return (findSelect(wrapper, selector).props('options') ?? []) as { value: unknown; label: string }[];
 }
 
 export function stubFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {

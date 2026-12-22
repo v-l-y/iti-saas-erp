@@ -39,6 +39,22 @@ const schema = z.object({
   SMS_WEBHOOK_TOKEN: z.string().optional(),
   // Platform GST rate used when generating subscription invoices.
   PLATFORM_GST_RATE_PCT: z.coerce.number().min(0).max(28).default(18),
+  // Days a paid subscription stays usable after its period ends before it is marked EXPIRED.
+  SUBSCRIPTION_GRACE_DAYS: z.coerce.number().int().min(0).default(7),
+  // Reminder is queued this many days before current_period_end.
+  RENEWAL_REMINDER_DAYS: z.coerce.number().int().min(1).default(7),
+  // Outbox worker interval, and the delay before a failed message is retried (doubles per attempt).
+  OUTBOX_RETRY_BASE_SECONDS: z.coerce.number().int().positive().default(60),
+  OUTBOX_STALE_SECONDS: z.coerce.number().int().positive().default(600),
+  // Development/test only: mark outbox messages SENT without contacting SMTP/SMS.
+  OUTBOX_DRY_RUN: z.enum(['true', 'false']).default('false'),
+  // Worker loop interval for the combined worker process.
+  WORKER_INTERVAL_SECONDS: z.coerce.number().int().positive().default(30),
+  // HMAC secret for short-lived signed document URLs.
+  FILE_SIGNING_SECRET: z.string().min(16).default('dev-file-signing-secret-change-me'),
+  FILE_URL_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+  // Maximum uploaded document size in bytes.
+  MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
 });
 
 export type Config = z.infer<typeof schema>;

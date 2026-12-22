@@ -1,5 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import Checkbox from 'primevue/checkbox';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import InputText from 'primevue/inputtext';
+import Message from 'primevue/message';
+import Select from 'primevue/select';
 import { api } from '../api';
 import type { PermissionInfo, RoleInfo } from '../api/types';
 import type { Permission } from '../auth/permissions';
@@ -29,6 +37,11 @@ const pendingDeleteId = ref<number | null>(null);
 const canView = computed(() => auth.canOrg('members.view'));
 const canManage = computed(() => auth.canOrg('members.manage'));
 
+const scopeOptions = computed(() => [
+  { value: 'INSTITUTE', label: t('One institute') },
+  { value: 'ORGANIZATION', label: t('Whole organization') },
+]);
+
 const byModule = computed(() => {
   const groups = new Map<string, PermissionInfo[]>();
   for (const p of catalogue.value) {
@@ -44,6 +57,13 @@ const custom = computed(() => roles.value.filter((r) => r.custom));
 /** The API refuses to give a permission you do not hold yourself, so those boxes are disabled. */
 function heldByMe(code: string): boolean {
   return auth.canOrg(code as Permission);
+}
+
+function toggle(perm: string, on: boolean): void {
+  const next = new Set(chosen.value);
+  if (on) next.add(perm);
+  else next.delete(perm);
+  chosen.value = next;
 }
 
 async function load(): Promise<void> {
@@ -82,13 +102,6 @@ function openEdit(role: RoleInfo): void {
   chosen.value = new Set(role.permissions);
   formError.value = null;
   showForm.value = true;
-}
-
-function toggle(perm: string, on: boolean): void {
-  const next = new Set(chosen.value);
-  if (on) next.add(perm);
-  else next.delete(perm);
-  chosen.value = next;
 }
 
 async function save(): Promise<void> {
@@ -140,122 +153,146 @@ watch(() => auth.activeOrgId, () => {
 </script>
 
 <template>
-  <section class="page">
-    <div class="page-head">
+  <section class="flex flex-column gap-3">
+    <div class="flex flex-wrap align-items-start justify-content-between gap-3">
       <div>
-        <h1>{{ t('Roles and permissions') }}</h1>
-        <p class="muted">{{ t('Built-in roles and your own roles. What each role can do.') }}</p>
+        <h1 class="m-0">{{ t('Roles and permissions') }}</h1>
+        <p class="m-0 mt-1">{{ t('Built-in roles and your own roles. What each role can do.') }}</p>
       </div>
-      <button v-if="canManage && !auth.readOnly" type="button" class="btn btn-primary" data-testid="new-role" @click="openNew()">
-        {{ t('New role') }}
-      </button>
+      <Button
+        v-if="canManage && !auth.readOnly"
+        data-testid="new-role"
+        :label="t('New role')"
+        @click="openNew()"
+      />
     </div>
 
-    <div v-if="!canView" class="card">
-      <p>{{ t('Only organization-wide staff with permission to view staff can see roles.') }}</p>
-    </div>
+    <Card v-if="!canView">
+      <template #content>
+        <p class="m-0">{{ t('Only organization-wide staff with permission to view staff can see roles.') }}</p>
+      </template>
+    </Card>
 
     <template v-else>
-      <div v-if="success" class="alert alert-success" role="status">{{ success }}</div>
+      <Message v-if="success" severity="success" :closable="false" role="status">{{ success }}</Message>
       <FormAlert :error="error" />
 
-      <div v-if="showForm" class="card" data-testid="role-form">
-        <h2>{{ editingId === null ? t('New role') : t('Edit role') }}</h2>
-        <FormAlert :error="formError" />
-        <form class="form-grid" novalidate @submit.prevent="save">
-          <div class="field">
-            <label for="role-code">{{ t('Role code') }} *</label>
-            <input id="role-code" v-model="code" type="text" maxlength="50" placeholder="CASHIER" :disabled="editingId !== null" />
-            <p class="hint">{{ t('Capital letters, digits and underscore. Cannot be changed later.') }}</p>
+      <Card v-if="showForm" data-testid="role-form">
+        <template #title>{{ editingId === null ? t('New role') : t('Edit role') }}</template>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <FormAlert :error="formError" />
+            <form class="grid formgrid" novalidate @submit.prevent="save">
+              <div class="field col-12 md:col-6">
+                <label for="role-code">{{ t('Role code') }} *</label>
+                <InputText id="role-code" v-model="code" type="text" maxlength="50" placeholder="CASHIER" :disabled="editingId !== null" fluid />
+                <small>{{ t('Capital letters, digits and underscore. Cannot be changed later.') }}</small>
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="role-name">{{ t('Role name') }} *</label>
+                <InputText id="role-name" v-model="name" type="text" maxlength="100" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="role-scope">{{ t('Given for') }} *</label>
+                <Select v-model="scope" input-id="role-scope" :options="scopeOptions" option-label="label" option-value="value" :disabled="editingId !== null" />
+              </div>
+              <div class="field col-12">
+                <span class="font-semibold">{{ t('Permissions') }}</span>
+                <small>{{ t('You can only give permissions that you have yourself.') }}</small>
+                <div class="flex flex-column gap-3">
+                  <fieldset v-for="[module, perms] in byModule" :key="module" class="m-0 p-2 border-1 border-round">
+                    <legend class="text-sm font-semibold">{{ t(module) }}</legend>
+                    <div class="flex flex-wrap gap-3">
+                      <label v-for="p in perms" :key="p.code" class="flex align-items-center gap-2 text-sm">
+                        <Checkbox
+                          :input-id="`perm-${p.code}`"
+                          :data-testid="`perm-${p.code}`"
+                          :model-value="chosen.has(p.code)"
+                          :binary="true"
+                          :disabled="!heldByMe(p.code) && !chosen.has(p.code)"
+                          @update:model-value="toggle(p.code, $event === true)"
+                        />
+                        <span><code>{{ p.code }}</code> <span class="text-sm">{{ p.description }}</span></span>
+                      </label>
+                    </div>
+                  </fieldset>
+                </div>
+              </div>
+              <div class="col-12 flex flex-wrap gap-2">
+                <Button type="submit" :label="saving ? t('Saving…') : t('Save role')" :disabled="saving" />
+                <Button type="button" severity="secondary" :label="t('Cancel')" @click="showForm = false" />
+              </div>
+            </form>
           </div>
-          <div class="field">
-            <label for="role-name">{{ t('Role name') }} *</label>
-            <input id="role-name" v-model="name" type="text" maxlength="100" />
-          </div>
-          <div class="field">
-            <label for="role-scope">{{ t('Given for') }} *</label>
-            <select id="role-scope" v-model="scope" :disabled="editingId !== null">
-              <option value="INSTITUTE">{{ t('One institute') }}</option>
-              <option value="ORGANIZATION">{{ t('Whole organization') }}</option>
-            </select>
-          </div>
-          <div class="field field-wide">
-            <span class="label">{{ t('Permissions') }}</span>
-            <p class="hint">{{ t('You can only give permissions that you have yourself.') }}</p>
-            <div class="perm-groups">
-              <fieldset v-for="[module, perms] in byModule" :key="module" class="perm-group">
-                <legend>{{ t(module) }}</legend>
-                <label v-for="p in perms" :key="p.code" class="check" :class="{ disabled: !heldByMe(p.code) && !chosen.has(p.code) }">
-                  <input
-                    type="checkbox"
-                    :value="p.code"
-                    :checked="chosen.has(p.code)"
-                    :disabled="!heldByMe(p.code) && !chosen.has(p.code)"
-                    :data-testid="`perm-${p.code}`"
-                    @change="toggle(p.code, ($event.target as HTMLInputElement).checked)"
-                  />
-                  <span><code>{{ p.code }}</code> <span class="muted small">{{ p.description }}</span></span>
-                </label>
-              </fieldset>
-            </div>
-          </div>
-          <div class="form-actions field-wide">
-            <button type="submit" class="btn btn-primary" :disabled="saving">{{ saving ? t('Saving…') : t('Save role') }}</button>
-            <button type="button" class="btn btn-secondary" @click="showForm = false">{{ t('Cancel') }}</button>
-          </div>
-        </form>
-      </div>
+        </template>
+      </Card>
 
-      <div class="card">
-        <h2>{{ t('Your roles') }}</h2>
-        <p v-if="loading && roles.length === 0" class="muted">{{ t('Loading…') }}</p>
-        <p v-else-if="custom.length === 0" class="muted">{{ t('No custom roles yet. Make one from a built-in role with “Copy”.') }}</p>
-        <div v-else class="table-wrap">
-          <table class="data-table" data-testid="custom-roles">
-            <thead>
-              <tr><th>{{ t('Role') }}</th><th>{{ t('Given for') }}</th><th>{{ t('Permissions') }}</th><th></th></tr>
-            </thead>
-            <tbody>
-              <tr v-for="role in custom" :key="role.id">
-                <td><strong>{{ role.name }}</strong><div class="muted small"><code>{{ role.code }}</code></div></td>
-                <td>{{ role.scope === 'ORGANIZATION' ? t('Whole organization') : t('One institute') }}</td>
-                <td class="small">{{ role.permissions.join(', ') || '—' }}</td>
-                <td class="actions">
-                  <template v-if="canManage && !auth.readOnly">
-                    <button type="button" class="btn btn-secondary btn-small" @click="openEdit(role)">{{ t('Edit') }}</button>
-                    <template v-if="pendingDeleteId === role.id">
-                      <button type="button" class="btn btn-danger btn-small" @click="remove(role)">{{ t('Confirm delete') }}</button>
-                      <button type="button" class="btn btn-secondary btn-small" @click="pendingDeleteId = null">{{ t('Cancel') }}</button>
+      <Card>
+        <template #title>{{ t('Your roles') }}</template>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <p v-if="loading && roles.length === 0" class="m-0">{{ t('Loading…') }}</p>
+            <p v-else-if="custom.length === 0" class="m-0">{{ t('No custom roles yet. Make one from a built-in role with “Copy”.') }}</p>
+            <DataTable v-else :value="custom" data-testid="custom-roles">
+              <Column :header="t('Role')">
+                <template #body="{ data }">
+                  <span class="font-semibold">{{ data.name }}</span>
+                  <div class="text-sm"><code>{{ data.code }}</code></div>
+                </template>
+              </Column>
+              <Column :header="t('Given for')">
+                <template #body="{ data }">{{ data.scope === 'ORGANIZATION' ? t('Whole organization') : t('One institute') }}</template>
+              </Column>
+              <Column :header="t('Permissions')">
+                <template #body="{ data }"><span class="text-sm">{{ data.permissions.join(', ') || '—' }}</span></template>
+              </Column>
+              <Column>
+                <template #body="{ data }">
+                  <div v-if="canManage && !auth.readOnly" class="flex flex-wrap gap-2">
+                    <Button size="small" severity="secondary" :label="t('Edit')" @click="openEdit(data)" />
+                    <template v-if="pendingDeleteId === data.id">
+                      <Button size="small" severity="danger" :label="t('Confirm delete')" @click="remove(data)" />
+                      <Button size="small" severity="secondary" :label="t('Cancel')" @click="pendingDeleteId = null" />
                     </template>
-                    <button v-else type="button" class="btn btn-secondary btn-small" @click="pendingDeleteId = role.id">{{ t('Delete') }}</button>
-                  </template>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+                    <Button v-else size="small" severity="secondary" :label="t('Delete')" @click="pendingDeleteId = data.id" />
+                  </div>
+                </template>
+              </Column>
+            </DataTable>
+          </div>
+        </template>
+      </Card>
 
-      <div class="card">
-        <h2>{{ t('Built-in roles') }}</h2>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr><th>{{ t('Role') }}</th><th>{{ t('Given for') }}</th><th>{{ t('Permissions') }}</th><th></th></tr>
-            </thead>
-            <tbody>
-              <tr v-for="role in builtIn" :key="role.id">
-                <td><strong>{{ t(role.name) }}</strong><div class="muted small"><code>{{ role.code }}</code></div></td>
-                <td>{{ role.scope === 'ORGANIZATION' ? t('Whole organization') : t('One institute') }}</td>
-                <td class="small">{{ role.permissions.join(', ') }}</td>
-                <td class="actions">
-                  <button v-if="canManage && !auth.readOnly" type="button" class="btn btn-secondary btn-small" @click="openNew(role)">{{ t('Copy') }}</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <Card>
+        <template #title>{{ t('Built-in roles') }}</template>
+        <template #content>
+          <DataTable :value="builtIn">
+            <Column :header="t('Role')">
+              <template #body="{ data }">
+                <span class="font-semibold">{{ t(data.name) }}</span>
+                <div class="text-sm"><code>{{ data.code }}</code></div>
+              </template>
+            </Column>
+            <Column :header="t('Given for')">
+              <template #body="{ data }">{{ data.scope === 'ORGANIZATION' ? t('Whole organization') : t('One institute') }}</template>
+            </Column>
+            <Column :header="t('Permissions')">
+              <template #body="{ data }"><span class="text-sm">{{ data.permissions.join(', ') }}</span></template>
+            </Column>
+            <Column>
+              <template #body="{ data }">
+                <Button
+                  v-if="canManage && !auth.readOnly"
+                  size="small"
+                  severity="secondary"
+                  :label="t('Copy')"
+                  @click="openNew(data)"
+                />
+              </template>
+            </Column>
+          </DataTable>
+        </template>
+      </Card>
     </template>
   </section>
 </template>

@@ -18,6 +18,9 @@
 - [modules/TRAINING_AND_EXAM.md](modules/TRAINING_AND_EXAM.md) — calendar, attendance, assessment, eligibility, results
 - [modules/COMPLIANCE.md](modules/COMPLIANCE.md) — affiliation, instructors (NIMS), DST, records, grading
 
+## Testing
+- [testing/E2E_TEST_SUITE.md](testing/E2E_TEST_SUITE.md) — official end-to-end scenarios and test cases mapped to DGT, MSDE, NCVT/SCVT and SIDH rules
+
 ## Technical
 - [API.md](API.md) — endpoints, request/response examples, error codes
 - [openapi.json](openapi.json) — OpenAPI 3.1 spec generated from the validation schemas (import into Swagger UI, Postman, Insomnia)

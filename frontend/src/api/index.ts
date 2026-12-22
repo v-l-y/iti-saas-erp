@@ -15,6 +15,12 @@ import type {
   LoginResult,
   MasterCycleBody,
   MasterCycleUpdateBody,
+  MasterIntakeBody,
+  MasterIntakeUpdateBody,
+  IntakeDateHistoryRow,
+  NormativeCapBody,
+  NormativeCapUpdateBody,
+  NormativeYearlyBody,
   MasterSessionBody,
   MasterSessionUpdateBody,
   MasterSubjectBody,
@@ -23,11 +29,15 @@ import type {
   MasterTradeUpdateBody,
   MeResponse,
   Member,
+  NormativeFeeCap,
   Organization,
   OrgUpdateBody,
   PermissionInfo,
   PermissionOverride,
+  ManagedPlan,
+  PlanBody,
   PlanSummary,
+  PlanUpdateBody,
   PlatformOrganization,
   RoleBody,
   RoleInfo,
@@ -43,7 +53,53 @@ import type {
   TradeUnit,
   TradeUnitCreateBody,
   TradeUnitUpdateBody,
+  Admission,
+  AdmissionBody,
+  AdmissionStatusHistory,
+  Batch,
+  BatchBody,
+  CashDrawer,
+  CashDrawerMovement,
+  Enrollment,
+  FeeAccount,
+  FeeAccountDetail,
+  FeeAdjustment,
+  FeeChargeBody,
+  FeeHead,
+  FeeHeadBody,
+  FeePayment,
+  FeePaymentReversal,
+  FeeReceipt,
+  FeeRefund,
+  FeeReportDayBook,
+  FeeReportDefaulters,
+  FeeReportDrawerReconciliation,
+  FeeReportHeadWise,
+  FeeReportOutstanding,
+  FeeReportWaiverRefundRegister,
+  FeeStructure,
+  FeeStructureBody,
+  FeeStructureDetail,
+  FeeWaiver,
+  PaymentBody,
+  PaymentResult,
+  ReservationCategory,
+  Student,
+  StudentBody,
+  StudentDocument,
+  StudentDocumentBody,
+  TraineeVerification,
+  VerificationBody,
 } from './types';
+
+function queryString(params: Record<string, string | number | boolean | undefined | null>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
+  }
+  const text = query.toString();
+  return text ? `?${text}` : '';
+}
 
 export const api = {
   // Auth
@@ -61,6 +117,10 @@ export const api = {
   listPlatformOrganizations: () =>
     request<{ organizations: PlatformOrganization[] }>('/platform/organizations'),
   listPlans: () => request<{ plans: PlanSummary[] }>('/platform/plans'),
+  listManagedPlans: () => request<{ plans: ManagedPlan[] }>('/platform/plans/manage'),
+  createPlan: (body: PlanBody) => request<{ planId: number }>('/platform/plans', { method: 'POST', body }),
+  updatePlan: (planId: number, body: PlanUpdateBody) =>
+    request<{ ok: true }>(`/platform/plans/${planId}`, { method: 'PATCH', body }),
   createOrganization: (body: CreateOrgBody) =>
     request<{ organizationId: number; invitation: { invitationId: number; token?: string } }>('/platform/organizations', {
       method: 'POST',
@@ -84,6 +144,19 @@ export const api = {
     request<{ cycleId: number }>('/platform/exam-cycles', { method: 'POST', body }),
   updateExamCycle: (cycleId: number, body: MasterCycleUpdateBody) =>
     request<{ ok: true }>(`/platform/exam-cycles/${cycleId}`, { method: 'PATCH', body }),
+  createIntake: (body: MasterIntakeBody) =>
+    request<{ intakeId: number }>('/platform/intakes', { method: 'POST', body }),
+  updateIntake: (intakeId: number, body: MasterIntakeUpdateBody) =>
+    request<{ ok: true }>(`/platform/intakes/${intakeId}`, { method: 'PATCH', body }),
+  listIntakeHistory: (intakeId: number) =>
+    request<{ history: IntakeDateHistoryRow[] }>(`/platform/intakes/${intakeId}/history`),
+  listPlatformNormativeFees: () => request<{ caps: NormativeFeeCap[] }>('/platform/normative-fees'),
+  createNormativeCap: (body: NormativeCapBody) =>
+    request<{ capId: number }>('/platform/normative-fees', { method: 'POST', body }),
+  updateNormativeCap: (capId: number, body: NormativeCapUpdateBody) =>
+    request<{ ok: true }>(`/platform/normative-fees/${capId}`, { method: 'PATCH', body }),
+  setNormativeYearly: (capId: number, feeYear: number, body: NormativeYearlyBody) =>
+    request<{ ok: true }>(`/platform/normative-fees/${capId}/yearly/${feeYear}`, { method: 'PUT', body }),
 
   // Organization
   getOrganization: (orgId: number) =>
@@ -171,4 +244,215 @@ export const api = {
   listAcademicSessions: () => request<{ sessions: AcademicSession[] }>('/masters/academic-sessions'),
   listIntakes: () => request<{ intakes: Intake[] }>('/masters/intakes'),
   listExamCycles: () => request<{ examCycles: ExamCycle[] }>('/masters/exam-cycles'),
+  listReservationCategories: (stateId?: number) =>
+    request<{ categories: ReservationCategory[] }>(`/masters/reservation-categories${queryString({ state_id: stateId })}`),
+  listNormativeFees: (stateId?: number) =>
+    request<{ normativeFees: NormativeFeeCap[] }>(`/masters/normative-fees${queryString({ state_id: stateId })}`),
+
+  // Students
+  listStudents: (orgId: number, params: { q?: string; institute_id?: number; limit?: number } = {}) =>
+    request<{ students: Student[] }>(`/orgs/${orgId}/students${queryString(params)}`),
+  createStudent: (orgId: number, body: StudentBody) =>
+    request<{ studentId: number; studentCode: string }>(`/orgs/${orgId}/students`, { method: 'POST', body }),
+  getStudent: (orgId: number, studentId: number) =>
+    request<{ student: Student; documents: StudentDocument[] }>(`/orgs/${orgId}/students/${studentId}`),
+  updateStudent: (orgId: number, studentId: number, body: Partial<StudentBody>) =>
+    request<{ ok: true }>(`/orgs/${orgId}/students/${studentId}`, { method: 'PATCH', body }),
+  uploadStudentDocument: (orgId: number, studentId: number, body: StudentDocumentBody) =>
+    request<{ documentId: number }>(`/orgs/${orgId}/students/${studentId}/documents`, { method: 'POST', body }),
+  updateStudentDocument: (orgId: number, studentId: number, docId: number, body: { status: 'UPLOADED' | 'VERIFIED' | 'REJECTED'; remarks?: string | null }) =>
+    request<{ ok: true }>(`/orgs/${orgId}/students/${studentId}/documents/${docId}`, { method: 'PATCH', body }),
+  getStudentDocumentUrl: (orgId: number, studentId: number, docId: number) =>
+    request<{ url: string; expires_at: string; file_id: number }>(`/orgs/${orgId}/students/${studentId}/documents/${docId}/url`),
+
+  // Batches, admissions and enrollments
+  listBatches: (orgId: number, instId: number) =>
+    request<{ batches: Batch[] }>(`/orgs/${orgId}/institutes/${instId}/batches`),
+  createBatch: (orgId: number, instId: number, body: BatchBody) =>
+    request<{ batchId: number; batchCode: string }>(`/orgs/${orgId}/institutes/${instId}/batches`, { method: 'POST', body }),
+  listAdmissions: (orgId: number, instId: number, params: { status?: string; batch_id?: number } = {}) =>
+    request<{ admissions: Admission[] }>(`/orgs/${orgId}/institutes/${instId}/admissions${queryString(params)}`),
+  createAdmission: (orgId: number, instId: number, body: AdmissionBody) =>
+    request<{ admissionId: number }>(`/orgs/${orgId}/institutes/${instId}/admissions`, { method: 'POST', body }),
+  getAdmission: (orgId: number, instId: number, admissionId: number) =>
+    request<{ admission: Admission; statusHistory: AdmissionStatusHistory[] }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}`),
+  updateAdmission: (orgId: number, instId: number, admissionId: number, body: Partial<AdmissionBody>) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}`, { method: 'PATCH', body }),
+  submitAdmission: (orgId: number, instId: number, admissionId: number) =>
+    request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}/submit`, { method: 'POST' }),
+  reviewAdmission: (orgId: number, instId: number, admissionId: number) =>
+    request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}/review`, { method: 'POST' }),
+  approveAdmission: (orgId: number, instId: number, admissionId: number, body: { admission_date?: string; remarks?: string; medical_fit_on?: string | null; medical_certificate_file_id?: number | null }) =>
+    request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}/approve`, { method: 'POST', body }),
+  rejectAdmission: (orgId: number, instId: number, admissionId: number, body: { reason: string }) =>
+    request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}/reject`, { method: 'POST', body }),
+  returnAdmission: (orgId: number, instId: number, admissionId: number, body: { remarks: string }) =>
+    request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}/return`, { method: 'POST', body }),
+  listEnrollments: (orgId: number, instId: number, params: { status?: string; batch_id?: number } = {}) =>
+    request<{ enrollments: Enrollment[] }>(`/orgs/${orgId}/institutes/${instId}/enrollments${queryString(params)}`),
+  createEnrollment: (orgId: number, instId: number, body: { admission_id: number; current_course_year?: 1 | 2 }) =>
+    request<{ enrollmentId: number; feeAccountId: number | null; warning?: string }>(`/orgs/${orgId}/institutes/${instId}/enrollments`, { method: 'POST', body }),
+  getEnrollment: (orgId: number, instId: number, enrollmentId: number) =>
+    request<{ enrollment: Enrollment; statusHistory: Record<string, unknown>[]; verifications: TraineeVerification[]; feeAccount: FeeAccount | null }>(`/orgs/${orgId}/institutes/${instId}/enrollments/${enrollmentId}`),
+  recordVerification: (orgId: number, instId: number, enrollmentId: number, body: VerificationBody) =>
+    request<{ verificationId: number }>(`/orgs/${orgId}/institutes/${instId}/enrollments/${enrollmentId}/verification`, { method: 'POST', body }),
+  withdrawEnrollment: (orgId: number, instId: number, enrollmentId: number, body: { reason: string; release_seat?: boolean }) =>
+    request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/enrollments/${enrollmentId}/withdraw`, { method: 'POST', body }),
+  transferEnrollment: (orgId: number, instId: number, enrollmentId: number, body: { to_admission_id: number }) =>
+    request<{ ok: true; status: string; enrollmentId: number; feeAccountId: number | null }>(`/orgs/${orgId}/institutes/${instId}/enrollments/${enrollmentId}/transfer`, { method: 'POST', body }),
+
+  // Fee setup
+  listFeeHeads: (orgId: number, params: { status?: string; institute_id?: number } = {}) =>
+    request<{ feeHeads: FeeHead[] }>(`/orgs/${orgId}/fee-heads${queryString(params)}`),
+  createFeeHead: (orgId: number, body: FeeHeadBody) =>
+    request<{ feeHeadId: number }>(`/orgs/${orgId}/fee-heads`, { method: 'POST', body }),
+  updateFeeHead: (orgId: number, headId: number, body: Partial<FeeHeadBody>) =>
+    request<{ ok: true }>(`/orgs/${orgId}/fee-heads/${headId}`, { method: 'PATCH', body }),
+  listFeeStructures: (orgId: number, instId: number | null, params: Record<string, string | number | boolean | undefined> = {}) =>
+    request<{ feeStructures: FeeStructure[] }>(
+      instId === null
+        ? `/orgs/${orgId}/fee-structures${queryString(params)}`
+        : `/orgs/${orgId}/institutes/${instId}/fee-structures${queryString(params)}`,
+    ),
+  createFeeStructure: (orgId: number, instId: number | null, body: FeeStructureBody) =>
+    request<{ feeStructureId: number; version_no: number; status: string }>(
+      instId === null ? `/orgs/${orgId}/fee-structures` : `/orgs/${orgId}/institutes/${instId}/fee-structures`,
+      { method: 'POST', body },
+    ),
+  getFeeStructure: (orgId: number, instId: number | null, structureId: number) =>
+    request<{ feeStructure: FeeStructureDetail }>(
+      instId === null ? `/orgs/${orgId}/fee-structures/${structureId}` : `/orgs/${orgId}/institutes/${instId}/fee-structures/${structureId}`,
+    ),
+  updateFeeStructure: (orgId: number, instId: number | null, structureId: number, body: Partial<FeeStructureBody>) =>
+    request<{ ok: true; feeStructure: FeeStructureDetail }>(
+      instId === null ? `/orgs/${orgId}/fee-structures/${structureId}` : `/orgs/${orgId}/institutes/${instId}/fee-structures/${structureId}`,
+      { method: 'PATCH', body },
+    ),
+  activateFeeStructure: (orgId: number, instId: number | null, structureId: number) =>
+    request<{ ok: true; feeStructure: FeeStructureDetail }>(
+      instId === null ? `/orgs/${orgId}/fee-structures/${structureId}/activate` : `/orgs/${orgId}/institutes/${instId}/fee-structures/${structureId}/activate`,
+      { method: 'POST' },
+    ),
+  copyFeeStructure: (orgId: number, instId: number | null, structureId: number, body: { institute_id?: number | null; reservation_category_id?: number | null; structure_code?: string; structure_name?: string; effective_from?: string; effective_to?: string | null }) =>
+    request<{ feeStructureId: number; version_no: number; status: string }>(
+      instId === null ? `/orgs/${orgId}/fee-structures/${structureId}/copy` : `/orgs/${orgId}/institutes/${instId}/fee-structures/${structureId}/copy`,
+      { method: 'POST', body },
+    ),
+
+  // Fee accounts
+  listFeeAccounts: (orgId: number, instId: number, params: Record<string, string | number | boolean | undefined> = {}) =>
+    request<{ feeAccounts: FeeAccount[] }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts${queryString(params)}`),
+  openFeeAccount: (orgId: number, instId: number, body: { enrollment_id: number; opening_reason?: string }) =>
+    request<{ feeAccountId: number; feeStructureId: number; chargedAmount: string }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts`, { method: 'POST', body }),
+  getFeeAccount: (orgId: number, instId: number, accountId: number) =>
+    request<FeeAccountDetail>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}`),
+  addFeeCharge: (orgId: number, instId: number, accountId: number, body: FeeChargeBody) =>
+    request<{ chargeId: number }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}/charges`, { method: 'POST', body }),
+  postYear2Charges: (orgId: number, instId: number, accountId: number) =>
+    request<{ posted: number; chargedAmount: string }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}/year2-charges`, { method: 'POST' }),
+  updateFeeDueDate: (orgId: number, instId: number, accountId: number, body: { next_due_date: string | null; reason: string }) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}/due-date`, { method: 'PATCH', body }),
+  confirmBatchCourseYear: (orgId: number, instId: number, batchId: number, courseYear: number, body: { training_start_date?: string; expected_end_date?: string }) =>
+    request<{ bulkOperationId: number; status: string; totalItems: number; succeededItems: number; failedItems: number; postedCharges: number; chargedAmount: string }>(
+      `/orgs/${orgId}/institutes/${instId}/batches/${batchId}/course-years/${courseYear}/confirm`,
+      { method: 'POST', body },
+    ),
+
+  // Cash drawers and payments
+  listCashDrawers: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
+    request<{ cashDrawers: CashDrawer[] }>(`/orgs/${orgId}/institutes/${instId}/cash-drawers${queryString(params)}`),
+  getCurrentDrawer: (orgId: number, instId: number) =>
+    request<{ drawer: (CashDrawer & { movements: CashDrawerMovement[] }) | null }>(`/orgs/${orgId}/institutes/${instId}/cash-drawers/current`),
+  openCashDrawer: (orgId: number, instId: number, body: { opening_balance?: number }) =>
+    request<{ cashDrawerSessionId: number; opening_balance: string }>(`/orgs/${orgId}/institutes/${instId}/cash-drawers`, { method: 'POST', body }),
+  getCashDrawer: (orgId: number, instId: number, drawerId: number) =>
+    request<{ drawer: CashDrawer; movements: CashDrawerMovement[]; summary: Record<string, string | null> }>(`/orgs/${orgId}/institutes/${instId}/cash-drawers/${drawerId}`),
+  addDrawerMovement: (orgId: number, instId: number, drawerId: number, body: { movement_type: string; amount: number; reason: string }) =>
+    request<{ cashDrawerMovementId: number; expectedClosingBalance: string }>(`/orgs/${orgId}/institutes/${instId}/cash-drawers/${drawerId}/movements`, { method: 'POST', body }),
+  closeCashDrawer: (orgId: number, instId: number, drawerId: number, body: { actual_closing_balance: number; closing_note?: string }) =>
+    request<{ ok: true; status: string; difference_amount: string }>(`/orgs/${orgId}/institutes/${instId}/cash-drawers/${drawerId}/close`, { method: 'POST', body }),
+  listFeePayments: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
+    request<{ payments: FeePayment[] }>(`/orgs/${orgId}/institutes/${instId}/fee-payments${queryString(params)}`),
+  createFeePayment: (orgId: number, instId: number, body: PaymentBody) =>
+    request<PaymentResult>(`/orgs/${orgId}/institutes/${instId}/fee-payments`, { method: 'POST', body }),
+  getFeePayment: (orgId: number, instId: number, paymentId: number) =>
+    request<{ payment: FeePayment; receipt: FeeReceipt | null; allocations: PaymentResult['allocations']; reversals: FeePaymentReversal[] }>(`/orgs/${orgId}/institutes/${instId}/fee-payments/${paymentId}`),
+  getPaymentReceipt: (orgId: number, instId: number, paymentId: number) =>
+    request<{ receipt: FeeReceipt; payment: FeePayment; allocations: PaymentResult['allocations'] }>(`/orgs/${orgId}/institutes/${instId}/fee-payments/${paymentId}/receipt`),
+  printPaymentReceipt: (orgId: number, instId: number, paymentId: number) =>
+    request<{ receipt: FeeReceipt }>(`/orgs/${orgId}/institutes/${instId}/fee-payments/${paymentId}/receipt/print`, { method: 'POST' }),
+  listFeeReceipts: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
+    request<{ receipts: FeeReceipt[] }>(`/orgs/${orgId}/institutes/${instId}/fee-receipts${queryString(params)}`),
+  getFeeReceipt: (orgId: number, instId: number, receiptId: number) =>
+    request<{ receipt: FeeReceipt; payment: FeePayment }>(`/orgs/${orgId}/institutes/${instId}/fee-receipts/${receiptId}`),
+
+  // Fee waivers, adjustments, refunds and payment reversals
+  listFeeWaivers: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
+    request<{ feeWaivers: FeeWaiver[] }>(`/orgs/${orgId}/institutes/${instId}/fee-waivers${queryString(params)}`),
+  getFeeWaiver: (orgId: number, instId: number, waiverId: number) =>
+    request<{ feeWaiver: FeeWaiver & { allocations: { id: number; allocated_amount: string; course_year: number; description: string; head_code: string; head_name: string }[] } }>(
+      `/orgs/${orgId}/institutes/${instId}/fee-waivers/${waiverId}`,
+    ),
+  createFeeWaiver: (orgId: number, instId: number, body: { student_fee_account_id: number; waiver_type: string; scheme_name?: string | null; amount: number; reason: string }) =>
+    request<{ feeWaiverId: number }>(`/orgs/${orgId}/institutes/${instId}/fee-waivers`, { method: 'POST', body }),
+  approveFeeWaiver: (orgId: number, instId: number, waiverId: number, body: { decision_reason?: string } = {}) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-waivers/${waiverId}/approve`, { method: 'POST', body }),
+  rejectFeeWaiver: (orgId: number, instId: number, waiverId: number, body: { decision_reason: string }) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-waivers/${waiverId}/reject`, { method: 'POST', body }),
+  cancelFeeWaiver: (orgId: number, instId: number, waiverId: number, body: { reason?: string } = {}) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-waivers/${waiverId}/cancel`, { method: 'POST', body }),
+  listFeeAdjustments: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
+    request<{ feeAdjustments: FeeAdjustment[] }>(`/orgs/${orgId}/institutes/${instId}/fee-adjustments${queryString(params)}`),
+  getFeeAdjustment: (orgId: number, instId: number, adjustmentId: number) =>
+    request<{ feeAdjustment: FeeAdjustment }>(`/orgs/${orgId}/institutes/${instId}/fee-adjustments/${adjustmentId}`),
+  createFeeAdjustment: (orgId: number, instId: number, body: { student_fee_charge_id: number; adjustment_type: 'DEBIT' | 'CREDIT'; amount: number; reason: string }) =>
+    request<{ feeAdjustmentId: number }>(`/orgs/${orgId}/institutes/${instId}/fee-adjustments`, { method: 'POST', body }),
+  approveFeeAdjustment: (orgId: number, instId: number, adjustmentId: number, body: { decision_reason?: string } = {}) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-adjustments/${adjustmentId}/approve`, { method: 'POST', body }),
+  rejectFeeAdjustment: (orgId: number, instId: number, adjustmentId: number, body: { decision_reason: string }) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-adjustments/${adjustmentId}/reject`, { method: 'POST', body }),
+  listFeeRefunds: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
+    request<{ feeRefunds: FeeRefund[] }>(`/orgs/${orgId}/institutes/${instId}/fee-refunds${queryString(params)}`),
+  getFeeRefund: (orgId: number, instId: number, refundId: number) =>
+    request<{ feeRefund: FeeRefund & { allocations: { id: number; allocated_amount: string; course_year: number; description: string; head_code: string; head_name: string }[] } }>(
+      `/orgs/${orgId}/institutes/${instId}/fee-refunds/${refundId}`,
+    ),
+  createFeeRefund: (orgId: number, instId: number, body: { student_fee_account_id: number; amount: number; refund_method: string; reference_number?: string | null; reason: string }) =>
+    request<{ feeRefundId: number }>(`/orgs/${orgId}/institutes/${instId}/fee-refunds`, { method: 'POST', body }),
+  approveFeeRefund: (orgId: number, instId: number, refundId: number, body: { decision_reason?: string } = {}) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-refunds/${refundId}/approve`, { method: 'POST', body }),
+  rejectFeeRefund: (orgId: number, instId: number, refundId: number, body: { decision_reason: string }) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-refunds/${refundId}/reject`, { method: 'POST', body }),
+  cancelFeeRefund: (orgId: number, instId: number, refundId: number, body: { reason?: string } = {}) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-refunds/${refundId}/cancel`, { method: 'POST', body }),
+  payFeeRefund: (orgId: number, instId: number, refundId: number, body: { reference_number?: string | null } = {}) =>
+    request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/fee-refunds/${refundId}/pay`, { method: 'POST', body }),
+  listFeeReversals: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
+    request<{ feePaymentReversals: FeePaymentReversal[] }>(`/orgs/${orgId}/institutes/${instId}/fee-payment-reversals${queryString(params)}`),
+  getFeeReversal: (orgId: number, instId: number, reversalId: number) =>
+    request<{ feePaymentReversal: FeePaymentReversal; receipt: FeeReceipt | null }>(`/orgs/${orgId}/institutes/${instId}/fee-payment-reversals/${reversalId}`),
+  createFeeReversal: (orgId: number, instId: number, body: { original_payment_id: number; reason: string }) =>
+    request<{ feePaymentReversalId: number }>(`/orgs/${orgId}/institutes/${instId}/fee-payment-reversals`, { method: 'POST', body }),
+  approveFeeReversal: (orgId: number, instId: number, reversalId: number, body: { decision_reason?: string } = {}) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-payment-reversals/${reversalId}/approve`, { method: 'POST', body }),
+  rejectFeeReversal: (orgId: number, instId: number, reversalId: number, body: { decision_reason: string }) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-payment-reversals/${reversalId}/reject`, { method: 'POST', body }),
+  cancelFeeReversal: (orgId: number, instId: number, reversalId: number, body: { reason?: string } = {}) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-payment-reversals/${reversalId}/cancel`, { method: 'POST', body }),
+  executeFeeReversal: (orgId: number, instId: number, reversalId: number) =>
+    request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/fee-payment-reversals/${reversalId}/execute`, { method: 'POST' }),
+
+  // Fee reports
+  feeDayBook: (orgId: number, instId: number, params: Record<string, string | undefined> = {}) =>
+    request<FeeReportDayBook>(`/orgs/${orgId}/institutes/${instId}/fee-reports/day-book${queryString(params)}`),
+  feeHeadWiseCollection: (orgId: number, params: Record<string, string | number | undefined> = {}) =>
+    request<FeeReportHeadWise>(`/orgs/${orgId}/fee-reports/head-wise-collection${queryString(params)}`),
+  feeOutstanding: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
+    request<FeeReportOutstanding>(`/orgs/${orgId}/institutes/${instId}/fee-reports/outstanding${queryString(params)}`),
+  feeDefaulters: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
+    request<FeeReportDefaulters>(`/orgs/${orgId}/institutes/${instId}/fee-reports/defaulters${queryString(params)}`),
+  feeDrawerReconciliation: (orgId: number, instId: number, params: Record<string, string | undefined> = {}) =>
+    request<FeeReportDrawerReconciliation>(`/orgs/${orgId}/institutes/${instId}/fee-reports/drawer-reconciliation${queryString(params)}`),
+  feeWaiverRefundRegister: (orgId: number, params: Record<string, string | number | undefined> = {}) =>
+    request<FeeReportWaiverRefundRegister>(`/orgs/${orgId}/fee-reports/waiver-refund-register${queryString(params)}`),
 };

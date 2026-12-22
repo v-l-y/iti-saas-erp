@@ -320,6 +320,52 @@ describe('platform masters editing', () => {
     expect(audit.map((a) => a.action)).toEqual(['TRADE_CREATED', 'TRADE_UPDATED']);
   });
 
+  it('keeps SIDH session-II units valid when a trade duration changes', async () => {
+    const createTrade = async (durationMonths: number) => {
+      const res = await app.inject({
+        method: 'POST', url: '/platform/trades', headers: auth(platformToken),
+        payload: { ...tradePayload(tradeCode()), duration_months: durationMonths },
+      });
+      expect(res.statusCode, res.body).toBe(201);
+      return res.json().tradeId as number;
+    };
+    const { orgId, token } = await onboard('TRIAL');
+    const instId = (await app.inject({
+      method: 'POST', url: `/orgs/${orgId}/institutes`, headers: auth(token), payload: institutePayload(),
+    })).json().instituteId as number;
+    const base = `/orgs/${orgId}/institutes/${instId}`;
+    const shiftId = (await app.inject({
+      method: 'POST', url: `${base}/shifts`, headers: auth(token),
+      payload: { code: 'S1', name: 'Shift 1', start_time: '08:00', end_time: '13:00' },
+    })).json().shiftId as number;
+    const createUnit = (tradeId: number, sidhShiftNo: number) => app.inject({
+      method: 'POST', url: `${base}/trade-units`, headers: auth(token),
+      payload: { cts_trade_id: tradeId, shift_id: shiftId, sidh_shift_no: sidhShiftNo, unit_no: 1, affiliation_body: 'NCVT', sanctioned_seats: 20 },
+    });
+
+    const sixMonthTrade = await createTrade(6);
+    const sessionIIUnit = await createUnit(sixMonthTrade, 6);
+    expect(sessionIIUnit.statusCode, sessionIIUnit.body).toBe(201);
+    const blocked = await app.inject({
+      method: 'PATCH', url: `/platform/trades/${sixMonthTrade}`, headers: auth(platformToken), payload: { duration_months: 24 },
+    });
+    expect(blocked.statusCode, blocked.body).toBe(422);
+    expect(blocked.json().error.code).toBe('SHIFT_NOT_ALLOWED');
+    expect(blocked.json().error.details.tradeUnitId).toBe(sessionIIUnit.json().tradeUnitId);
+    const tradeAfter = await app.db.selectFrom('cts_trades').select('duration_months').where('id', '=', sixMonthTrade).executeTakeFirstOrThrow();
+    expect(Number(tradeAfter.duration_months)).toBe(6);
+
+    // A trade whose units use session-I shifts can still move to a longer duration.
+    const otherTrade = await createTrade(6);
+    expect((await createUnit(otherTrade, 1)).statusCode).toBe(201);
+    const allowed = await app.inject({
+      method: 'PATCH', url: `/platform/trades/${otherTrade}`, headers: auth(platformToken), payload: { duration_months: 24 },
+    });
+    expect(allowed.statusCode, allowed.body).toBe(200);
+    const otherAfter = await app.db.selectFrom('cts_trades').select('duration_months').where('id', '=', otherTrade).executeTakeFirstOrThrow();
+    expect(Number(otherAfter.duration_months)).toBe(24);
+  });
+
   it('adds subjects to a trade and enforces the marks rule', async () => {
     const tradeId = (await app.inject({ method: 'POST', url: '/platform/trades', headers: auth(platformToken), payload: tradePayload(tradeCode()) })).json().tradeId as number;
     const base = {
@@ -547,6 +593,86 @@ describe('review fixes', () => {
     // shift 8 (6-month session II third shift) needs DST
     const s8 = await app.inject({ method: 'POST', url: `${base}/trade-units`, headers: auth(token), payload: { cts_trade_id: m.trade6m, shift_id: shiftId, sidh_shift_no: 8, unit_no: 1, affiliation_body: 'NCVT', sanctioned_seats: 20 } });
     expect(s8.json().error.code).toBe('THIRD_SHIFT_DST_ONLY');
+  });
+
+  it('does not change training_mode when a DST trade unit is partially updated', async () => {
+    const { orgId, token, instId } = await setupOrg();
+    const base = `/orgs/${orgId}/institutes/${instId}`;
+    const shiftId = (await app.inject({ method: 'POST', url: `${base}/shifts`, headers: auth(token), payload: { code: 'S1', name: 'Shift 1', start_time: '08:00', end_time: '13:00' } })).json().shiftId;
+    const createUnit = (extra: Record<string, unknown>) => app.inject({
+      method: 'POST', url: `${base}/trade-units`, headers: auth(token),
+      payload: { cts_trade_id: m.trade2y, shift_id: shiftId, unit_no: 1, affiliation_body: 'NCVT', sanctioned_seats: 20, ...extra },
+    });
+    const units = async () => (await app.inject({ method: 'GET', url: `${base}/trade-units`, headers: auth(token) })).json().tradeUnits as
+      { id: number; unit_no: number; sidh_shift_no: number; training_mode: string }[];
+
+    const dst = await createUnit({ sidh_shift_no: 1, unit_no: 1, training_mode: 'DST' });
+    expect(dst.statusCode, dst.body).toBe(201);
+    const dstId = dst.json().tradeUnitId as number;
+    const patchDst = await app.inject({ method: 'PATCH', url: `${base}/trade-units/${dstId}`, headers: auth(token), payload: { unit_no: 2 } });
+    expect(patchDst.statusCode, patchDst.body).toBe(200);
+    expect((await units()).find((u) => u.id === dstId)).toMatchObject({ unit_no: 2, sidh_shift_no: 1, training_mode: 'DST' });
+
+    const thirdDst = await createUnit({ sidh_shift_no: 3, unit_no: 3, training_mode: 'DST' });
+    expect(thirdDst.statusCode, thirdDst.body).toBe(201);
+    const thirdId = thirdDst.json().tradeUnitId as number;
+    const patchThird = await app.inject({ method: 'PATCH', url: `${base}/trade-units/${thirdId}`, headers: auth(token), payload: { unit_no: 4 } });
+    expect(patchThird.statusCode, patchThird.body).toBe(200);
+    expect((await units()).find((u) => u.id === thirdId)).toMatchObject({ unit_no: 4, sidh_shift_no: 3, training_mode: 'DST' });
+
+    // Explicitly switching back is still refused for a third-shift unit.
+    const switchBack = await app.inject({ method: 'PATCH', url: `${base}/trade-units/${thirdId}`, headers: auth(token), payload: { training_mode: 'REGULAR' } });
+    expect(switchBack.statusCode).toBe(422);
+    expect(switchBack.json().error.code).toBe('THIRD_SHIFT_DST_ONLY');
+    expect((await units()).find((u) => u.id === thirdId)).toMatchObject({ training_mode: 'DST' });
+
+    // Creating without training_mode still uses the documented REGULAR default.
+    const regular = await createUnit({ sidh_shift_no: 2, unit_no: 5 });
+    expect(regular.statusCode, regular.body).toBe(201);
+    expect((await units()).find((u) => u.id === regular.json().tradeUnitId)).toMatchObject({ training_mode: 'REGULAR' });
+  });
+
+  it('allows reads but refuses writes when a trial or paid period has ended', async () => {
+    const trial = await onboard('TRIAL');
+    const trialInst = (await app.inject({ method: 'POST', url: `/orgs/${trial.orgId}/institutes`, headers: auth(trial.token), payload: institutePayload() })).json().instituteId as number;
+    await app.db.updateTable('subscriptions').set({ trial_ends_at: new Date(Date.now() - 60_000) }).where('organization_id', '=', trial.orgId).execute();
+
+    expect((await app.inject({ method: 'GET', url: `/orgs/${trial.orgId}`, headers: auth(trial.token) })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: `/orgs/${trial.orgId}/institutes/${trialInst}`, headers: auth(trial.token) })).statusCode).toBe(200);
+    const trialEdit = await app.inject({ method: 'PATCH', url: `/orgs/${trial.orgId}`, headers: auth(trial.token), payload: { display_name: 'Expired trial edit' } });
+    expect(trialEdit.statusCode, trialEdit.body).toBe(403);
+    expect(trialEdit.json().error.code).toBe('NO_SUBSCRIPTION');
+    const trialShift = await app.inject({
+      method: 'POST', url: `/orgs/${trial.orgId}/institutes/${trialInst}/shifts`, headers: auth(trial.token),
+      payload: { code: 'S1', name: 'Shift 1', start_time: '08:00', end_time: '13:00' },
+    });
+    expect(trialShift.statusCode, trialShift.body).toBe(403);
+    expect(trialShift.json().error.code).toBe('NO_SUBSCRIPTION');
+    const trialInstitute = await app.inject({ method: 'POST', url: `/orgs/${trial.orgId}/institutes`, headers: auth(trial.token), payload: institutePayload() });
+    expect(trialInstitute.statusCode, trialInstitute.body).toBe(403);
+    expect(trialInstitute.json().error.code).toBe('NO_SUBSCRIPTION');
+    const trialInvite = await app.inject({
+      method: 'POST', url: `/orgs/${trial.orgId}/invitations`, headers: auth(trial.token),
+      payload: { email: `expired-${uniq()}@example.in`, role_code: 'CLERK', institute_id: trialInst },
+    });
+    expect(trialInvite.statusCode, trialInvite.body).toBe(403);
+    expect(trialInvite.json().error.code).toBe('NO_SUBSCRIPTION');
+
+    const paid = await onboard('ONE');
+    const pastStart = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
+    const pastEnd = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    await app.db.updateTable('subscriptions').set({ current_period_start: pastStart, current_period_end: pastEnd }).where('organization_id', '=', paid.orgId).execute();
+    expect((await app.inject({ method: 'GET', url: `/orgs/${paid.orgId}`, headers: auth(paid.token) })).statusCode).toBe(200);
+    const paidWrite = await app.inject({ method: 'PATCH', url: `/orgs/${paid.orgId}`, headers: auth(paid.token), payload: { display_name: 'Expired paid edit' } });
+    expect(paidWrite.statusCode, paidWrite.body).toBe(403);
+    expect(paidWrite.json().error.code).toBe('NO_SUBSCRIPTION');
+
+    const expired = await onboard('TRIAL');
+    await app.db.updateTable('subscriptions').set({ status: 'EXPIRED' }).where('organization_id', '=', expired.orgId).execute();
+    expect((await app.inject({ method: 'GET', url: `/orgs/${expired.orgId}`, headers: auth(expired.token) })).statusCode).toBe(200);
+    const expiredWrite = await app.inject({ method: 'PATCH', url: `/orgs/${expired.orgId}`, headers: auth(expired.token), payload: { display_name: 'Expired status edit' } });
+    expect(expiredWrite.statusCode, expiredWrite.body).toBe(403);
+    expect(expiredWrite.json().error.code).toBe('NO_SUBSCRIPTION');
   });
 
   it('rejects bad input instead of failing with 500', async () => {

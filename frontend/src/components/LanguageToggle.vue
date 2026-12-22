@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Button from 'primevue/button';
 import { locale, t, toggleLocale } from '../i18n';
 
 function onToggle(): void {
@@ -7,13 +8,12 @@ function onToggle(): void {
 </script>
 
 <template>
-  <button
-    type="button"
-    class="btn btn-secondary btn-small lang-toggle"
+  <Button
+    size="small"
+    severity="secondary"
     data-testid="language-toggle"
     :aria-label="locale === 'en' ? t('Switch to Hindi') : t('Switch to English')"
+    :label="locale === 'en' ? 'हिंदी' : 'English'"
     @click="onToggle"
-  >
-    {{ locale === 'en' ? 'हिंदी' : 'English' }}
-  </button>
+  />
 </template>

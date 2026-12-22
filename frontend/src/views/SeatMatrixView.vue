@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import InputText from 'primevue/inputtext';
+import Message from 'primevue/message';
+import Select from 'primevue/select';
 import { api } from '../api';
 import type { AcademicSession, SeatMatrixBody, SeatMatrixRow, TradeUnit } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
@@ -29,6 +36,13 @@ const instituteId = computed(() => auth.activeInstituteId);
 const canView = computed(() => instituteId.value !== null && auth.canInInstitute('setup.view', instituteId.value));
 const canManage = computed(
   () => instituteId.value !== null && auth.canInInstitute('setup.manage', instituteId.value) && !auth.readOnly,
+);
+
+const sessionOptions = computed(() =>
+  sessions.value.map((session) => ({
+    value: String(session.id),
+    label: `${session.label} (${session.session_code})`,
+  })),
 );
 
 const totalSeats = computed(() =>
@@ -172,137 +186,168 @@ watch(sessionId, () => {
 </script>
 
 <template>
-  <section class="page">
-    <div class="page-head">
+  <section class="flex flex-column gap-3">
+    <div class="flex flex-wrap align-items-start justify-content-between gap-3">
       <div>
-        <h1>{{ t('Seat matrix') }}</h1>
-        <p class="muted">
+        <h1 class="m-0">{{ t('Seat matrix') }}</h1>
+        <p class="m-0 mt-1">
           {{ auth.activeInstitute?.official_name ?? t('No institute selected') }} ·
           {{ t('SIDH seats and approved instructors of each trade unit') }}
         </p>
       </div>
-      <button
+      <Button
         v-if="canManage && tradeUnits.length > 0 && sessionId"
-        type="button"
-        class="btn btn-primary"
         data-testid="seat-matrix-save"
+        :label="saving ? t('Saving…') : t('Save seat matrix')"
         :disabled="saving || ruleProblems.length > 0"
         @click="save"
-      >
-        {{ saving ? t('Saving…') : t('Save seat matrix') }}
-      </button>
+      />
     </div>
 
-    <div v-if="instituteId === null" class="card empty-state">
-      <p>{{ t('Select an institute in the header to manage the seat matrix.') }}</p>
-      <RouterLink v-if="auth.canOrg('institute.manage')" :to="{ name: 'institute-new' }" class="btn btn-primary">
-        {{ t('Add institute') }}
-      </RouterLink>
-    </div>
+    <Card v-if="instituteId === null">
+      <template #content>
+        <div class="flex flex-column gap-3 align-items-start">
+          <p class="m-0">{{ t('Select an institute in the header to manage the seat matrix.') }}</p>
+          <Button
+            v-if="auth.canOrg('institute.manage')"
+            as="router-link"
+            :to="{ name: 'institute-new' }"
+            :label="t('Add institute')"
+          />
+        </div>
+      </template>
+    </Card>
 
-    <div v-else-if="!canView" class="card">
-      <p>{{ t('You do not have permission to view the seat matrix for this institute.') }}</p>
-    </div>
+    <Card v-else-if="!canView">
+      <template #content>
+        <p class="m-0">{{ t('You do not have permission to view the seat matrix for this institute.') }}</p>
+      </template>
+    </Card>
 
     <template v-else>
-      <div v-if="success" class="alert alert-success" role="status">{{ success }}</div>
+      <Message v-if="success" severity="success" :closable="false" role="status">{{ success }}</Message>
       <FormAlert :error="error" />
       <FormAlert :error="formError" />
 
-      <div v-if="sessions.length === 0 || tradeUnits.length === 0" class="card">
-        <p v-if="sessions.length === 0" class="muted">{{ t('No academic session exists yet. Ask the platform administrator to add one.') }}</p>
-        <p v-else class="muted">{{ t('This institute has no trade units yet. Add a trade unit first.') }}</p>
-        <RouterLink v-if="tradeUnits.length === 0" :to="{ name: 'trade-units' }" class="btn btn-secondary">
-          {{ t('Go to trade units') }}
-        </RouterLink>
-      </div>
+      <Card v-if="sessions.length === 0 || tradeUnits.length === 0">
+        <template #content>
+          <div class="flex flex-column gap-3 align-items-start">
+            <p v-if="sessions.length === 0" class="m-0">
+              {{ t('No academic session exists yet. Ask the platform administrator to add one.') }}
+            </p>
+            <p v-else class="m-0">{{ t('This institute has no trade units yet. Add a trade unit first.') }}</p>
+            <Button
+              v-if="tradeUnits.length === 0"
+              as="router-link"
+              :to="{ name: 'trade-units' }"
+              severity="secondary"
+              :label="t('Go to trade units')"
+            />
+          </div>
+        </template>
+      </Card>
 
       <template v-else>
-        <div class="card">
-          <div class="field">
-            <label for="seat-session">{{ t('Academic session') }}</label>
-            <select id="seat-session" v-model="sessionId" data-testid="seat-matrix-session">
-              <option v-for="session in sessions" :key="session.id" :value="String(session.id)">
-                {{ session.label }} ({{ session.session_code }})
-              </option>
-            </select>
-            <p class="hint">{{ t('The matrix is kept for each academic session.') }}</p>
-          </div>
-          <p v-if="!hasMatrix" class="muted" data-testid="seat-matrix-empty">
-            {{ t('No seat matrix is saved for this session yet.') }}
-          </p>
-        </div>
+        <Card>
+          <template #content>
+            <div class="flex flex-column gap-3">
+              <div class="field m-0">
+                <label for="seat-session">{{ t('Academic session') }}</label>
+                <Select
+                  v-model="sessionId"
+                  input-id="seat-session"
+                  data-testid="seat-matrix-session"
+                  :options="sessionOptions"
+                  option-label="label"
+                  option-value="value"
+                />
+                <small>{{ t('The matrix is kept for each academic session.') }}</small>
+              </div>
+              <p v-if="!hasMatrix" class="m-0" data-testid="seat-matrix-empty">
+                {{ t('No seat matrix is saved for this session yet.') }}
+              </p>
+            </div>
+          </template>
+        </Card>
 
-        <div v-if="ruleProblems.length > 0" class="alert alert-warning" role="alert" data-testid="seat-rule-warning">
-          <p class="alert-message">{{ t('Please fix these rules before saving:') }}</p>
-          <ul>
-            <li v-for="problem in ruleProblems" :key="problem">{{ problem }}</li>
-          </ul>
-        </div>
-
-        <div class="card">
-          <div class="section-head">
-            <h2>{{ t('Seats per trade unit') }}</h2>
-            <span class="muted">{{ t('Total seats in the matrix: {n}', { n: totalSeats }) }}</span>
+        <Message
+          v-if="ruleProblems.length > 0"
+          severity="warn"
+          :closable="false"
+          role="alert"
+          data-testid="seat-rule-warning"
+        >
+          <div class="flex flex-column gap-1">
+            <span class="font-semibold">{{ t('Please fix these rules before saving:') }}</span>
+            <ul class="m-0 pl-3">
+              <li v-for="problem in ruleProblems" :key="problem">{{ problem }}</li>
+            </ul>
           </div>
-          <div v-if="loading && tradeUnits.length === 0" class="muted">{{ t('Loading…') }}</div>
-          <div v-else class="table-wrap">
-            <table class="data-table" data-testid="seat-matrix-table">
-              <thead>
-                <tr>
-                  <th>{{ t('Trade') }}</th>
-                  <th>{{ t('Shift') }}</th>
-                  <th>{{ t('Unit') }}</th>
-                  <th>{{ t('Sanctioned seats') }}</th>
-                  <th>{{ t('Seats in matrix') }}</th>
-                  <th>{{ t('Approved instructors') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="unit in tradeUnits" :key="unit.id">
-                  <td>{{ unit.trade_name }}</td>
-                  <td>
-                    {{ unit.shift_name }}
-                    <div class="muted small">{{ t('SIDH shift {n}', { n: unit.sidh_shift_no }) }}</div>
-                  </td>
-                  <td>{{ t('Unit {n}', { n: unit.unit_no }) }}</td>
-                  <td>{{ unit.sanctioned_seats }}</td>
-                  <td>
-                    <input
-                      :id="`seat-seats-${unit.id}`"
-                      :value="draft[unit.id]?.seats ?? ''"
+        </Message>
+
+        <Card>
+          <template #content>
+            <div class="flex flex-column gap-3">
+              <div class="flex flex-wrap align-items-center justify-content-between gap-2">
+                <h2 class="m-0">{{ t('Seats per trade unit') }}</h2>
+                <span class="text-sm">{{ t('Total seats in the matrix: {n}', { n: totalSeats }) }}</span>
+              </div>
+              <p v-if="loading && tradeUnits.length === 0" class="m-0">{{ t('Loading…') }}</p>
+              <DataTable v-else :value="tradeUnits" data-testid="seat-matrix-table">
+                <Column :header="t('Trade')">
+                  <template #body="{ data }">{{ data.trade_name }}</template>
+                </Column>
+                <Column :header="t('Shift')">
+                  <template #body="{ data }">
+                    {{ data.shift_name }}
+                    <div class="text-sm">{{ t('SIDH shift {n}', { n: data.sidh_shift_no }) }}</div>
+                  </template>
+                </Column>
+                <Column :header="t('Unit')">
+                  <template #body="{ data }">{{ t('Unit {n}', { n: data.unit_no }) }}</template>
+                </Column>
+                <Column :header="t('Sanctioned seats')">
+                  <template #body="{ data }">{{ data.sanctioned_seats }}</template>
+                </Column>
+                <Column :header="t('Seats in matrix')">
+                  <template #body="{ data }">
+                    <InputText
+                      :id="`seat-seats-${data.id}`"
+                      :model-value="draft[data.id]?.seats ?? ''"
                       type="number"
                       min="0"
-                      :max="unit.sanctioned_seats"
+                      :max="data.sanctioned_seats"
                       step="1"
                       :disabled="!canManage"
-                      :aria-label="t('Seats in matrix for {trade} unit {unit}', { trade: unit.trade_name, unit: unit.unit_no })"
-                      :data-testid="`seat-seats-${unit.id}`"
-                      @input="setDraft(unit.id, 'seats', ($event.target as HTMLInputElement).value)"
+                      :aria-label="t('Seats in matrix for {trade} unit {unit}', { trade: data.trade_name, unit: data.unit_no })"
+                      :data-testid="`seat-seats-${data.id}`"
+                      @update:model-value="setDraft(data.id, 'seats', $event ?? '')"
                     />
-                  </td>
-                  <td>
-                    <input
-                      :id="`seat-instructors-${unit.id}`"
-                      :value="draft[unit.id]?.instructors ?? ''"
+                  </template>
+                </Column>
+                <Column :header="t('Approved instructors')">
+                  <template #body="{ data }">
+                    <InputText
+                      :id="`seat-instructors-${data.id}`"
+                      :model-value="draft[data.id]?.instructors ?? ''"
                       type="number"
                       min="0"
                       max="20"
                       step="1"
                       :disabled="!canManage"
-                      :aria-label="t('Approved instructors for {trade} unit {unit}', { trade: unit.trade_name, unit: unit.unit_no })"
-                      :data-testid="`seat-instructors-${unit.id}`"
-                      @input="setDraft(unit.id, 'instructors', ($event.target as HTMLInputElement).value)"
+                      :aria-label="t('Approved instructors for {trade} unit {unit}', { trade: data.trade_name, unit: data.unit_no })"
+                      :data-testid="`seat-instructors-${data.id}`"
+                      @update:model-value="setDraft(data.id, 'instructors', $event ?? '')"
                     />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="hint">
-            {{ t('Seats cannot be more than the sanctioned seats. A unit with seats needs at least one approved instructor.') }}
-          </p>
-        </div>
+                  </template>
+                </Column>
+              </DataTable>
+              <small>
+                {{ t('Seats cannot be more than the sanctioned seats. A unit with seats needs at least one approved instructor.') }}
+              </small>
+            </div>
+          </template>
+        </Card>
       </template>
     </template>
   </section>

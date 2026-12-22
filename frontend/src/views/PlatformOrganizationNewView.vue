@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import InputText from 'primevue/inputtext';
+import Message from 'primevue/message';
+import Select from 'primevue/select';
 import { api } from '../api';
 import type { OrgType, PlanSummary } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
@@ -28,6 +33,20 @@ const result = ref<{ organizationId: number; invitation: { invitationId: number;
 
 const isPlatform = computed(() => auth.user?.userType === 'PLATFORM');
 const chosenPlan = computed(() => plans.value.find((p) => p.code === planCode.value) ?? null);
+
+const orgTypeOptions = computed(() => [
+  { value: 'SOCIETY', label: t('Society') },
+  { value: 'TRUST', label: t('Trust') },
+  { value: 'COMPANY', label: t('Company') },
+  { value: 'INDIVIDUAL', label: t('Individual') },
+  { value: 'GOVERNMENT', label: t('Government') },
+]);
+const planOptions = computed(() =>
+  plans.value.map((plan) => ({
+    value: plan.code,
+    label: `${plan.name} — ${plan.currency} ${plan.price} / ${t(plan.billing_cycle)}`,
+  })),
+);
 
 const inviteLink = computed(() => {
   const token = result.value?.invitation.token;
@@ -88,95 +107,109 @@ onMounted(() => void loadPlans());
 </script>
 
 <template>
-  <section class="page">
-    <div class="page-head">
+  <section class="flex flex-column gap-3">
+    <div class="flex flex-wrap align-items-start justify-content-between gap-3">
       <div>
-        <h1>{{ t('New organization') }}</h1>
-        <p class="muted">{{ t('Create the customer, its subscription and the first administrator invitation.') }}</p>
+        <h1 class="m-0">{{ t('New organization') }}</h1>
+        <p class="m-0 mt-1">{{ t('Create the customer, its subscription and the first administrator invitation.') }}</p>
       </div>
-      <RouterLink :to="{ name: 'platform-organizations' }" class="btn btn-secondary">{{ t('Back to organizations') }}</RouterLink>
+      <Button
+        as="router-link"
+        :to="{ name: 'platform-organizations' }"
+        severity="secondary"
+        :label="t('Back to organizations')"
+      />
     </div>
 
-    <div v-if="!isPlatform" class="card">
-      <p>{{ t('Only platform administrators can see this page.') }}</p>
-    </div>
+    <Card v-if="!isPlatform">
+      <template #content>
+        <p class="m-0">{{ t('Only platform administrators can see this page.') }}</p>
+      </template>
+    </Card>
 
     <template v-else>
       <FormAlert :error="plansError" />
 
-      <div v-if="result" class="alert alert-success" role="status" data-testid="onboard-result">
-        <p class="alert-message">
-          {{ t('Organization created (ID {id}).', { id: result.organizationId }) }}
-          <template v-if="inviteLink">{{ t('Send this link to the administrator (shown only outside production):') }}</template>
-          <template v-else>{{ t('The administrator invitation will be delivered by email or SMS.') }}</template>
-        </p>
-        <div v-if="inviteLink" class="invite-link-row">
-          <a :href="inviteLink" class="invite-link" data-testid="onboard-invite-link">{{ inviteLink }}</a>
-        </div>
-        <p>
-          <RouterLink :to="{ name: 'platform-organizations' }">{{ t('Back to organizations') }}</RouterLink>
-        </p>
-      </div>
+      <Card v-if="result">
+        <template #content>
+          <Message severity="success" :closable="false" role="status" data-testid="onboard-result">
+            <div class="flex flex-column gap-2 align-items-start">
+              <span class="font-semibold">
+                {{ t('Organization created (ID {id}).', { id: result.organizationId }) }}
+                <template v-if="inviteLink">{{ t('Send this link to the administrator (shown only outside production):') }}</template>
+                <template v-else>{{ t('The administrator invitation will be delivered by email or SMS.') }}</template>
+              </span>
+              <div v-if="inviteLink" class="flex flex-wrap align-items-center gap-2">
+                <a :href="inviteLink" data-testid="onboard-invite-link" class="text-sm">{{ inviteLink }}</a>
+              </div>
+              <Button
+                as="router-link"
+                :to="{ name: 'platform-organizations' }"
+                size="small"
+                severity="secondary"
+                :label="t('Back to organizations')"
+              />
+            </div>
+          </Message>
+        </template>
+      </Card>
 
-      <div v-else class="card">
-        <FormAlert :error="error" />
-        <form class="form-grid" novalidate @submit.prevent="save">
-          <div class="field">
-            <label for="org-code">{{ t('Organization code') }} *</label>
-            <input id="org-code" v-model="code" type="text" maxlength="40" placeholder="shiksha-society" />
-            <p class="hint">{{ t('Lowercase letters, digits and hyphen. Cannot be changed later.') }}</p>
+      <Card v-else>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <FormAlert :error="error" />
+            <form class="grid formgrid" novalidate @submit.prevent="save">
+              <div class="field col-12 md:col-6">
+                <label for="org-code">{{ t('Organization code') }} *</label>
+                <InputText id="org-code" v-model="code" type="text" maxlength="40" placeholder="shiksha-society" fluid />
+                <small>{{ t('Lowercase letters, digits and hyphen. Cannot be changed later.') }}</small>
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="org-type">{{ t('Type') }} *</label>
+                <Select v-model="orgType" input-id="org-type" data-testid="org-type" :options="orgTypeOptions" option-label="label" option-value="value" />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="org-legal-name">{{ t('Legal name') }} *</label>
+                <InputText id="org-legal-name" v-model="legalName" type="text" maxlength="200" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="org-display-name">{{ t('Display name') }} *</label>
+                <InputText id="org-display-name" v-model="displayName" type="text" maxlength="200" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="org-plan">{{ t('Plan') }} *</label>
+                <Select v-model="planCode" input-id="org-plan" data-testid="org-plan" :options="planOptions" option-label="label" option-value="value" />
+                <small v-if="chosenPlan">
+                  <template v-if="chosenPlan.trial_days > 0">{{ t('Trial of {days} days, then billing.', { days: chosenPlan.trial_days }) }}</template>
+                  <template v-else>{{ t('Billing starts today.') }}</template>
+                </small>
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="org-registration">{{ t('Registration number') }}</label>
+                <InputText id="org-registration" v-model="registrationNo" type="text" maxlength="100" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="org-admin-email">{{ t('Administrator email') }}</label>
+                <InputText id="org-admin-email" v-model="adminEmail" type="email" maxlength="191" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="org-admin-mobile">{{ t('Administrator mobile') }}</label>
+                <InputText id="org-admin-mobile" v-model="adminMobile" type="tel" maxlength="10" fluid />
+                <small>{{ t('Email or mobile, at least one.') }}</small>
+              </div>
+              <div class="col-12 flex flex-wrap gap-2">
+                <Button
+                  type="submit"
+                  data-testid="onboard-submit"
+                  :label="saving ? t('Saving…') : t('Create organization')"
+                  :disabled="saving"
+                />
+                <Button as="router-link" :to="{ name: 'platform-organizations' }" severity="secondary" :label="t('Cancel')" />
+              </div>
+            </form>
           </div>
-          <div class="field">
-            <label for="org-type">{{ t('Type') }} *</label>
-            <select id="org-type" v-model="orgType">
-              <option value="SOCIETY">{{ t('Society') }}</option>
-              <option value="TRUST">{{ t('Trust') }}</option>
-              <option value="COMPANY">{{ t('Company') }}</option>
-              <option value="INDIVIDUAL">{{ t('Individual') }}</option>
-              <option value="GOVERNMENT">{{ t('Government') }}</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="org-legal-name">{{ t('Legal name') }} *</label>
-            <input id="org-legal-name" v-model="legalName" type="text" maxlength="200" />
-          </div>
-          <div class="field">
-            <label for="org-display-name">{{ t('Display name') }} *</label>
-            <input id="org-display-name" v-model="displayName" type="text" maxlength="200" />
-          </div>
-          <div class="field">
-            <label for="org-plan">{{ t('Plan') }} *</label>
-            <select id="org-plan" v-model="planCode">
-              <option v-for="plan in plans" :key="plan.code" :value="plan.code">
-                {{ plan.name }} — {{ plan.currency }} {{ plan.price }} / {{ t(plan.billing_cycle) }}
-              </option>
-            </select>
-            <p v-if="chosenPlan" class="hint">
-              <template v-if="chosenPlan.trial_days > 0">{{ t('Trial of {days} days, then billing.', { days: chosenPlan.trial_days }) }}</template>
-              <template v-else>{{ t('Billing starts today.') }}</template>
-            </p>
-          </div>
-          <div class="field">
-            <label for="org-registration">{{ t('Registration number') }}</label>
-            <input id="org-registration" v-model="registrationNo" type="text" maxlength="100" />
-          </div>
-          <div class="field">
-            <label for="org-admin-email">{{ t('Administrator email') }}</label>
-            <input id="org-admin-email" v-model="adminEmail" type="email" maxlength="191" />
-          </div>
-          <div class="field">
-            <label for="org-admin-mobile">{{ t('Administrator mobile') }}</label>
-            <input id="org-admin-mobile" v-model="adminMobile" type="tel" maxlength="10" />
-            <p class="hint">{{ t('Email or mobile, at least one.') }}</p>
-          </div>
-          <div class="form-actions field-wide">
-            <button type="submit" class="btn btn-primary" :disabled="saving" data-testid="onboard-submit">
-              {{ saving ? t('Saving…') : t('Create organization') }}
-            </button>
-            <RouterLink :to="{ name: 'platform-organizations' }" class="btn btn-secondary">{{ t('Cancel') }}</RouterLink>
-          </div>
-        </form>
-      </div>
+        </template>
+      </Card>
     </template>
   </section>
 </template>

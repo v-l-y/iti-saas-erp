@@ -5,6 +5,13 @@ import { authRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
 import { createDatabase, ping, type Database } from './db/index.js';
 import { errorHandler } from './errors.js';
+import { admissionRoutes } from './routes/admissions.js';
+import { registerFeeAccountRoutes } from './routes/fee-accounts.js';
+import { registerFeeApprovalRoutes } from './routes/fee-approvals.js';
+import { registerFeeCollectionRoutes } from './routes/fee-collections.js';
+import { registerFeeReportRoutes } from './routes/fee-reports.js';
+import { registerFeeSetupRoutes } from './routes/fee-setup.js';
+import { fileRoutes } from './routes/files.js';
 import { instituteRoutes } from './routes/institutes.js';
 import { masterRoutes } from './routes/masters.js';
 import { memberRoutes } from './routes/members.js';
@@ -41,6 +48,13 @@ export async function buildApp(config: Config, db: Database = createDatabase(con
   platformMasterRoutes(app);
   setupRoutes(app, config);
   roleRoutes(app);
+  admissionRoutes(app, config);
+  fileRoutes(app, config);
+  registerFeeSetupRoutes(app);
+  registerFeeAccountRoutes(app);
+  registerFeeCollectionRoutes(app);
+  registerFeeApprovalRoutes(app);
+  registerFeeReportRoutes(app);
 
   return app;
 }

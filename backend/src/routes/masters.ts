@@ -94,6 +94,8 @@ export function masterRoutes(app: FastifyInstance) {
     const { state_id } = stateQuery.parse(request.query);
     let q = app.db.selectFrom('normative_fee_caps').selectAll().orderBy('effective_from', 'desc');
     if (state_id) q = q.where((eb) => eb.or([eb('state_id', 'is', null), eb('state_id', '=', state_id)]));
-    return { normativeFees: await q.execute() };
+    const caps = await q.execute();
+    const yearly = await app.db.selectFrom('normative_fee_yearly').selectAll().orderBy('fee_year').execute();
+    return { normativeFees: caps.map((cap) => ({ ...cap, yearly: yearly.filter((y) => y.normative_fee_cap_id === cap.id) })) };
   });
 }

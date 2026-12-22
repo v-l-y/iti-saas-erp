@@ -28,9 +28,9 @@ flowchart LR
 
 | Part | Status | Responsibility |
 |---|---|---|
-| API | Built (Phase 1A) | Authentication, tenancy, permissions, business rules, transactions, audit |
+| API | Built (Phase 1) | Authentication, tenancy, permissions, business rules, transactions, audit |
 | MySQL 8 | Built | Single shared database for all customers, isolated by `organization_id` |
-| Web app | Built (Phase 1B) | Screens for sign-in, invitation acceptance, organization/institute setup, staff, shifts and trade units; platform and trainee screens follow in later phases |
+| Web app | Built (Phase 1) | Screens for sign-in, invitation acceptance, organization/institute setup, staff, roles and permission overrides, shifts, trade units, seat matrix, customer onboarding and platform masters; trainee screens follow in later phases |
 | Workers | Planned | Send queued messages (`notification_outbox`), SIDH sync, due-date and compliance reminders |
 | Object storage | Planned | Uploaded documents and photos; the database stores only `files.storage_key` |
 
@@ -42,9 +42,9 @@ One database, shared tables. Isolation works in three layers:
    `institute_id`. Foreign keys are composite, for example
    `FOREIGN KEY (organization_id, institute_id) REFERENCES institutes(organization_id, id)`,
    so a row can never reference another organization's data even if the API has a bug.
-2. **API.** Every route under `/orgs/:orgId/...` calls `authorize()`, which loads the caller's
-   ACTIVE memberships in that organization and checks the permission. Queries always filter by
-   the organization (and institute) from the URL.
+2. **API.** Every route under `/orgs/:orgId/...` resolves the caller's ACTIVE memberships and
+   effective permissions (`loadAccess()` / `authorize()`), then checks the permission at the
+   organization or institute scope. Queries filter by the organization (and institute) from the URL.
 3. **Tests.** `backend/test/phase1.test.ts` and `database/tests/run.sh` include cross-organization
    attempts that must fail.
 
@@ -105,8 +105,9 @@ backend/src/
   auth/crypto.ts         Argon2id, tokens, password policy
   auth/context.ts        session lookup, loadAccess, authorize
   auth/routes.ts         login, logout, me, accept invitation
-  routes/*.ts            one file per area (organizations, institutes, members, masters, setup)
-  cli/                   operator commands (create platform admin)
+  routes/*.ts            one file per area (organizations, institutes, members, invitations, roles,
+                         setup, masters, platform-masters)
+  cli/                   bootstrap and operator commands (platform admin, password/sessions, org status)
 backend/scripts/db-setup.mjs   create the database from schema.sql + seeds
 backend/test/                  integration tests against a real database
 ```
@@ -115,27 +116,29 @@ backend/test/                  integration tests against a real database
 
 ```
 frontend/src/
-  main.ts                create app, install Pinia and router, register the 401 handler
+  main.ts                create app, install Pinia, router and PrimeVue, register the 401 handler
   App.vue                root view
   router/index.ts        routes and sign-in guard
-  stores/auth.ts         session, memberships, active organization and institute, UI permissions
+  stores/auth.ts         session, memberships, active organization/institute, effective UI permissions
   auth/token.ts          in-memory + sessionStorage token (never localStorage)
-  auth/permissions.ts    built-in role matrix for showing/hiding actions
+  auth/permissions.ts    permission codes and built-in role metadata for forms
+  auth/redirect.ts       safe in-app post-login redirect
+  i18n.ts, locales/hi.ts English/Hindi interface strings
   api/client.ts          fetch wrapper, bearer token, 401 auto sign-out
   api/errors.ts          plain-language messages for error codes, constraints and keys
   api/types.ts           request bodies from OpenAPI + response DTOs
   api/schema.d.ts        generated from docs/openapi.json (do not edit)
   api/index.ts           typed endpoint functions
-  views/*.vue            login, invitation, organization, institutes, staff, shifts, trade units
-  components/            layout and error alert
-  styles.css             responsive styles
+  views/*.vue            login, invitation, organization, institutes, staff, roles/permissions,
+                         shifts, trade units, seat matrix, platform administration and masters
+  components/            layout, language switch, alerts and shared forms
 frontend/tests/          Vitest unit and component tests
 frontend/e2e/            Playwright spec and runner
 ```
 
 The web app keeps the bearer token in memory and `sessionStorage` only. UI visibility follows the
-built-in role matrix in `docs/ROLES_AND_PERMISSIONS.md`; the API remains the authority for every
-permission check and tenancy rule.
+effective permissions returned by `/auth/me` for each membership (role grants plus GRANT overrides,
+minus DENY overrides); the API remains the authority for every permission check and tenancy rule.
 
 ## Data conventions
 

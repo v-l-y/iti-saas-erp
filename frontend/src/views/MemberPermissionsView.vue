@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { useRoute } from 'vue-router';
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import Message from 'primevue/message';
+import Select from 'primevue/select';
+import Tag from 'primevue/tag';
 import { api } from '../api';
 import type { Member, PermissionInfo, PermissionOverride, RoleInfo } from '../api/types';
 import type { Permission } from '../auth/permissions';
@@ -27,6 +34,16 @@ const canManage = computed(() => auth.canOrg('members.manage') && !auth.readOnly
 const isSelf = computed(() => member.value?.user_id === auth.user?.id);
 const isAdmin = computed(() => member.value?.role_code === 'ORG_ADMIN');
 const editable = computed(() => canManage.value && !isSelf.value && !isAdmin.value);
+
+const choiceOptions = computed(() => [
+  { value: 'ROLE', label: t('As role') },
+  { value: 'GRANT', label: t('Allow') },
+  { value: 'DENY', label: t('Block') },
+]);
+
+function isGrantDisabled(permission: PermissionInfo): (option: { value: Choice }) => boolean {
+  return (option) => option.value === 'GRANT' && !auth.canOrg(permission.code as Permission);
+}
 
 function fromRole(code: string): boolean {
   return role.value?.permissions.includes(code) ?? false;
@@ -80,57 +97,73 @@ onMounted(() => void load());
 </script>
 
 <template>
-  <section class="page">
-    <div class="page-head">
+  <section class="flex flex-column gap-3">
+    <div class="flex flex-wrap align-items-start justify-content-between gap-3">
       <div>
-        <h1>{{ t('Permissions of one person') }}</h1>
-        <p v-if="member" class="muted">
+        <h1 class="m-0">{{ t('Permissions of one person') }}</h1>
+        <p v-if="member" class="m-0 mt-1">
           {{ member.name }} · {{ t(member.role_name) }} · {{ member.institute_name ?? t('Organization-wide') }}
         </p>
       </div>
-      <RouterLink :to="{ name: 'staff' }" class="btn btn-secondary">{{ t('Back to staff') }}</RouterLink>
+      <Button as="router-link" :to="{ name: 'staff' }" severity="secondary" :label="t('Back to staff')" />
     </div>
 
-    <div v-if="success" class="alert alert-success" role="status">{{ success }}</div>
+    <Message v-if="success" severity="success" :closable="false" role="status">{{ success }}</Message>
     <FormAlert :error="error" />
-    <p v-if="loading" class="muted">{{ t('Loading…') }}</p>
+    <p v-if="loading" class="m-0">{{ t('Loading…') }}</p>
 
-    <div v-else-if="member" class="card">
-      <p v-if="isSelf" class="alert alert-warning">{{ t('You cannot change your own permissions.') }}</p>
-      <p v-else-if="isAdmin" class="alert alert-warning">{{ t('Organization administrators have every permission. To limit one, give them another role instead.') }}</p>
-      <p class="hint">{{ t('“As role” follows the role. “Allow” adds a permission for this person only; “Block” removes it even if the role has it.') }}</p>
-      <div class="table-wrap">
-        <table class="data-table" data-testid="override-table">
-          <thead>
-            <tr><th>{{ t('Permission') }}</th><th>{{ t('From role') }}</th><th>{{ t('For this person') }}</th><th>{{ t('Result') }}</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="p in catalogue" :key="p.code">
-              <td><code>{{ p.code }}</code><div class="muted small">{{ p.description }}</div></td>
-              <td>{{ fromRole(p.code) ? t('Yes') : t('No') }}</td>
-              <td>
-                <select
-                  v-model="choices[p.code]"
-                  :aria-label="p.code"
-                  :data-testid="`choice-${p.code}`"
+    <Card v-else-if="member">
+      <template #content>
+        <div class="flex flex-column gap-3">
+          <Message v-if="isSelf" severity="warn" :closable="false">{{ t('You cannot change your own permissions.') }}</Message>
+          <Message v-else-if="isAdmin" severity="warn" :closable="false">{{ t('Organization administrators have every permission. To limit one, give them another role instead.') }}</Message>
+          <small>{{ t('“As role” follows the role. “Allow” adds a permission for this person only; “Block” removes it even if the role has it.') }}</small>
+          <DataTable :value="catalogue" data-testid="override-table">
+            <Column :header="t('Permission')">
+              <template #body="{ data }">
+                <code>{{ data.code }}</code>
+                <div class="text-sm">{{ data.description }}</div>
+              </template>
+            </Column>
+            <Column :header="t('From role')">
+              <template #body="{ data }">{{ fromRole(data.code) ? t('Yes') : t('No') }}</template>
+            </Column>
+            <Column :header="t('For this person')">
+              <template #body="{ data }">
+                <Select
+                  v-model="choices[data.code]"
+                  :input-id="`choice-${data.code}`"
+                  :data-testid="`choice-${data.code}`"
+                  :aria-label="data.code"
+                  :options="choiceOptions"
+                  option-label="label"
+                  option-value="value"
+                  :option-disabled="isGrantDisabled(data)"
                   :disabled="!editable"
-                >
-                  <option value="ROLE">{{ t('As role') }}</option>
-                  <option value="GRANT" :disabled="!auth.canOrg(p.code as Permission)">{{ t('Allow') }}</option>
-                  <option value="DENY">{{ t('Block') }}</option>
-                </select>
-              </td>
-              <td><span class="badge" :class="effective(p.code) ? 'badge-active' : 'badge-inactive'">{{ effective(p.code) ? t('Allowed') : t('Not allowed') }}</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div v-if="editable" class="form-actions">
-        <button type="button" class="btn btn-primary" data-testid="save-overrides" :disabled="saving" @click="save">
-          {{ saving ? t('Saving…') : t('Save permissions') }}
-        </button>
-      </div>
-    </div>
-    <p v-else class="card">{{ t('This staff member was not found.') }}</p>
+                />
+              </template>
+            </Column>
+            <Column :header="t('Result')">
+              <template #body="{ data }">
+                <Tag :value="effective(data.code) ? t('Allowed') : t('Not allowed')" :severity="effective(data.code) ? 'success' : 'secondary'" />
+              </template>
+            </Column>
+          </DataTable>
+          <div v-if="editable" class="flex flex-wrap gap-2">
+            <Button
+              data-testid="save-overrides"
+              :label="saving ? t('Saving…') : t('Save permissions')"
+              :disabled="saving"
+              @click="save"
+            />
+          </div>
+        </div>
+      </template>
+    </Card>
+    <Card v-else>
+      <template #content>
+        <p class="m-0">{{ t('This staff member was not found.') }}</p>
+      </template>
+    </Card>
   </section>
 </template>

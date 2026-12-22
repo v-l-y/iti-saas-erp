@@ -17,7 +17,8 @@
     "db:setup": "node scripts/db-setup.mjs",
     "docs:openapi": "tsx scripts/gen-openapi.ts",
     "docs:openapi:check": "tsx scripts/gen-openapi.ts && node scripts/validate-openapi.mjs",
-    "ops": "tsx src/cli/ops.ts"
+    "ops": "tsx src/cli/ops.ts",
+    "worker": "tsx src/cli/worker.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
@@ -26,11 +27,13 @@
     "fastify": "^5.12.10",
     "kysely": "^0.29.10",
     "mysql2": "^3.27.0",
+    "nodemailer": "^10.6.10",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",
     "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
     "kysely-codegen": "^0.20.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",

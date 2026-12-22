@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { audit } from '../audit.js';
-import { authorize } from '../auth/context.js';
+import { authorize, loadAccess, requireUser, type Access } from '../auth/context.js';
 import type { Config } from '../config.js';
 import { inTransaction } from '../db/index.js';
 import { AppError, forbidden, notFound } from '../errors.js';
@@ -26,7 +26,31 @@ export function memberRoutes(app: FastifyInstance, config: Config) {
   app.get('/orgs/:orgId/members', async (request) => {
     const { orgId } = orgParams.parse(request.params);
     const instituteId = membersQuery.parse(request.query ?? {}).institute_id ?? null;
-    const { access } = await authorize(request, orgId, instituteId, 'members.view');
+    const user = requireUser(request);
+    let access: Access;
+    let visibleInstituteIds: number[] | null = null;
+    if (instituteId !== null) {
+      ({ access } = await authorize(request, orgId, instituteId, 'members.view'));
+    } else {
+      const base = await loadAccess(app.db, user.id, orgId, null);
+      if (base.orgWide) {
+        ({ access } = await authorize(request, orgId, null, 'members.view'));
+      } else {
+        // Institute-level staff may list members of every institute where their effective
+        // permissions (role + GRANT, minus DENY) include members.view.
+        visibleInstituteIds = [];
+        for (const id of base.instituteIds ?? []) {
+          const instituteAccess = await loadAccess(app.db, user.id, orgId, id);
+          if (instituteAccess.permissions.has('members.view')) visibleInstituteIds.push(id);
+        }
+        if (visibleInstituteIds.length === 0) {
+          const deniedInstituteId = base.instituteIds?.[0];
+          if (deniedInstituteId !== undefined) await authorize(request, orgId, deniedInstituteId, 'members.view');
+          throw forbidden();
+        }
+        access = base;
+      }
+    }
     let q = app.db
       .selectFrom('memberships as m')
       .innerJoin('users as u', 'u.id', 'm.user_id')
@@ -36,7 +60,7 @@ export function memberRoutes(app: FastifyInstance, config: Config) {
       .where('m.organization_id', '=', orgId)
       .orderBy('u.name');
     if (instituteId !== null) q = q.where('m.institute_id', '=', instituteId);
-    else if (!access.orgWide) q = q.where('m.institute_id', 'in', access.instituteIds!);
+    else if (!access.orgWide) q = q.where('m.institute_id', 'in', visibleInstituteIds!);
     return { members: await q.execute() };
   });
 

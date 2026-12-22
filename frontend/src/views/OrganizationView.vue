@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { t } from '../i18n';
 import { computed, onMounted, ref, watch } from 'vue';
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import InputText from 'primevue/inputtext';
+import Message from 'primevue/message';
+import Select from 'primevue/select';
+import Tag from 'primevue/tag';
 import { api } from '../api';
 import type {
   District,
@@ -67,6 +73,16 @@ const form = ref<OrgForm>(emptyForm());
 
 const canView = computed(() => auth.canOrg('org.view'));
 const canEdit = computed(() => auth.canOrg('org.manage'));
+
+const orgTypeOptions = computed(() => ORG_TYPES.map((type) => ({ value: type, label: type })));
+const stateOptions = computed(() => [
+  { value: '', label: t('Select state') },
+  ...states.value.map((state) => ({ value: String(state.id), label: state.name })),
+]);
+const districtOptions = computed(() => [
+  { value: '', label: form.value.state_id ? t('Select district') : t('Choose a state first') },
+  ...formDistricts.value.map((district) => ({ value: String(district.id), label: district.name })),
+]);
 
 function stateName(id: number | null): string {
   if (id === null) return '—';
@@ -152,7 +168,8 @@ function cancelEdit(): void {
   saveError.value = null;
 }
 
-async function onStateChange(): Promise<void> {
+async function onStateChange(value: string | null): Promise<void> {
+  form.value.state_id = value ?? '';
   form.value.district_id = '';
   await loadFormDistricts(form.value.state_id);
 }
@@ -208,150 +225,163 @@ watch(
 </script>
 
 <template>
-  <section class="page">
-    <div class="page-head">
-      <div>
-        <h1>{{ t('Organization profile') }}</h1>
-      </div>
-      <button v-if="canEdit && organization && !editing" type="button" class="btn btn-primary" @click="startEdit">
-        {{ t('Edit profile') }}
-      </button>
+  <section class="flex flex-column gap-3">
+    <div class="flex flex-wrap align-items-start justify-content-between gap-3">
+      <h1 class="m-0">{{ t('Organization profile') }}</h1>
+      <Button v-if="canEdit && organization && !editing" :label="t('Edit profile')" @click="startEdit" />
     </div>
 
-    <div v-if="!canView" class="card">
-      <p>{{ t('You do not have access to the organization profile with your current role.') }}</p>
-    </div>
+    <Card v-if="!canView">
+      <template #content>
+        <p class="m-0">{{ t('You do not have access to the organization profile with your current role.') }}</p>
+      </template>
+    </Card>
 
     <template v-else>
-      <div v-if="success" class="alert alert-success" role="status">{{ success }}</div>
+      <Message v-if="success" severity="success" :closable="false" role="status">{{ success }}</Message>
       <FormAlert :error="loadError" />
 
-      <div v-if="loading && !organization" class="card">
-        <p class="muted">{{ t('Loading organization…') }}</p>
-      </div>
+      <Card v-if="loading && !organization">
+        <template #content>
+          <p class="m-0">{{ t('Loading organization…') }}</p>
+        </template>
+      </Card>
 
       <template v-else-if="organization">
-        <div v-if="editing" class="card">
-          <h2>{{ t('Edit organization profile') }}</h2>
-          <FormAlert :error="saveError" />
-          <form class="form-grid" novalidate @submit.prevent="save">
-            <div class="field">
-              <label for="org-legal-name">{{ t('Legal name *') }}</label>
-              <input id="org-legal-name" v-model="form.legal_name" type="text" required maxlength="200" />
+        <Card v-if="editing">
+          <template #title>{{ t('Edit organization profile') }}</template>
+          <template #content>
+            <div class="flex flex-column gap-3">
+              <FormAlert :error="saveError" />
+              <form class="grid formgrid" novalidate @submit.prevent="save">
+                <div class="field col-12 md:col-6">
+                  <label for="org-legal-name">{{ t('Legal name *') }}</label>
+                  <InputText id="org-legal-name" v-model="form.legal_name" type="text" required maxlength="200" fluid />
+                </div>
+                <div class="field col-12 md:col-6">
+                  <label for="org-display-name">{{ t('Display name *') }}</label>
+                  <InputText id="org-display-name" v-model="form.display_name" type="text" required maxlength="200" fluid />
+                </div>
+                <div class="field col-12 md:col-6">
+                  <label for="org-type">{{ t('Organization type *') }}</label>
+                  <Select v-model="form.org_type" input-id="org-type" :options="orgTypeOptions" option-label="label" option-value="value" />
+                </div>
+                <div class="field col-12 md:col-6">
+                  <label for="org-registration">{{ t('Registration number') }}</label>
+                  <InputText id="org-registration" v-model="form.registration_no" type="text" maxlength="100" fluid />
+                </div>
+                <div class="field col-12 md:col-6">
+                  <label for="org-pan">{{ t('PAN') }}</label>
+                  <InputText id="org-pan" v-model="form.pan" type="text" maxlength="10" placeholder="ABCDE1234F" fluid />
+                  <small>{{ t('5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)') }}</small>
+                </div>
+                <div class="field col-12 md:col-6">
+                  <label for="org-gstin">{{ t('GSTIN') }}</label>
+                  <InputText id="org-gstin" v-model="form.gstin" type="text" maxlength="15" placeholder="10ABCDE1234F1Z5" fluid />
+                  <small>{{ t('15 characters, if registered') }}</small>
+                </div>
+                <div class="field col-12">
+                  <label for="org-address">{{ t('Address') }}</label>
+                  <InputText id="org-address" v-model="form.address_line" type="text" maxlength="255" fluid />
+                </div>
+                <div class="field col-12 md:col-6">
+                  <label for="org-state">{{ t('State') }}</label>
+                  <Select
+                    :model-value="form.state_id"
+                    input-id="org-state"
+                    :options="stateOptions"
+                    option-label="label"
+                    option-value="value"
+                    @update:model-value="onStateChange"
+                  />
+                </div>
+                <div class="field col-12 md:col-6">
+                  <label for="org-district">{{ t('District') }}</label>
+                  <Select
+                    v-model="form.district_id"
+                    input-id="org-district"
+                    :options="districtOptions"
+                    option-label="label"
+                    option-value="value"
+                    :disabled="!form.state_id"
+                  />
+                  <small v-if="!form.state_id">{{ t('Choose a state before choosing a district.') }}</small>
+                </div>
+                <div class="field col-12 md:col-6">
+                  <label for="org-pin">{{ t('PIN code') }}</label>
+                  <InputText id="org-pin" v-model="form.pin_code" type="text" inputmode="numeric" maxlength="6" placeholder="800001" fluid />
+                  <small>{{ t('6 digits') }}</small>
+                </div>
+                <div class="field col-12 md:col-6">
+                  <label for="org-contact-name">{{ t('Contact name') }}</label>
+                  <InputText id="org-contact-name" v-model="form.contact_name" type="text" maxlength="150" fluid />
+                </div>
+                <div class="field col-12 md:col-6">
+                  <label for="org-contact-mobile">{{ t('Contact mobile') }}</label>
+                  <InputText id="org-contact-mobile" v-model="form.contact_mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="9876543210" fluid />
+                  <small>{{ t('10 digits, without +91 or 0') }}</small>
+                </div>
+                <div class="field col-12 md:col-6">
+                  <label for="org-contact-email">{{ t('Contact email') }}</label>
+                  <InputText id="org-contact-email" v-model="form.contact_email" type="email" maxlength="191" fluid />
+                </div>
+                <div class="col-12 flex flex-wrap gap-2">
+                  <Button type="submit" :label="saving ? t('Saving…') : t('Save changes')" :disabled="saving" />
+                  <Button type="button" severity="secondary" :label="t('Cancel')" :disabled="saving" @click="cancelEdit" />
+                </div>
+              </form>
             </div>
-            <div class="field">
-              <label for="org-display-name">{{ t('Display name *') }}</label>
-              <input id="org-display-name" v-model="form.display_name" type="text" required maxlength="200" />
-            </div>
-            <div class="field">
-              <label for="org-type">{{ t('Organization type *') }}</label>
-              <select id="org-type" v-model="form.org_type" required>
-                <option v-for="type in ORG_TYPES" :key="type" :value="type">{{ type }}</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="org-registration">{{ t('Registration number') }}</label>
-              <input id="org-registration" v-model="form.registration_no" type="text" maxlength="100" />
-            </div>
-            <div class="field">
-              <label for="org-pan">{{ t('PAN') }}</label>
-              <input id="org-pan" v-model="form.pan" type="text" maxlength="10" placeholder="ABCDE1234F" />
-              <p class="hint">{{ t('5 letters, 4 digits, 1 letter (e.g. ABCDE1234F)') }}</p>
-            </div>
-            <div class="field">
-              <label for="org-gstin">{{ t('GSTIN') }}</label>
-              <input id="org-gstin" v-model="form.gstin" type="text" maxlength="15" placeholder="10ABCDE1234F1Z5" />
-              <p class="hint">{{ t('15 characters, if registered') }}</p>
-            </div>
-            <div class="field field-wide">
-              <label for="org-address">{{ t('Address') }}</label>
-              <input id="org-address" v-model="form.address_line" type="text" maxlength="255" />
-            </div>
-            <div class="field">
-              <label for="org-state">{{ t('State') }}</label>
-              <select id="org-state" v-model="form.state_id" @change="onStateChange">
-                <option value="">{{ t('Select state') }}</option>
-                <option v-for="state in states" :key="state.id" :value="String(state.id)">
-                  {{ state.name }}
-                </option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="org-district">{{ t('District') }}</label>
-              <select id="org-district" v-model="form.district_id" :disabled="!form.state_id">
-                <option value="">{{ form.state_id ? t('Select district') : t('Choose a state first') }}</option>
-                <option v-for="district in formDistricts" :key="district.id" :value="String(district.id)">
-                  {{ district.name }}
-                </option>
-              </select>
-              <p v-if="!form.state_id" class="hint">{{ t('Choose a state before choosing a district.') }}</p>
-            </div>
-            <div class="field">
-              <label for="org-pin">{{ t('PIN code') }}</label>
-              <input id="org-pin" v-model="form.pin_code" type="text" inputmode="numeric" maxlength="6" placeholder="800001" />
-              <p class="hint">{{ t('6 digits') }}</p>
-            </div>
-            <div class="field">
-              <label for="org-contact-name">{{ t('Contact name') }}</label>
-              <input id="org-contact-name" v-model="form.contact_name" type="text" maxlength="150" />
-            </div>
-            <div class="field">
-              <label for="org-contact-mobile">{{ t('Contact mobile') }}</label>
-              <input id="org-contact-mobile" v-model="form.contact_mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="9876543210" />
-              <p class="hint">{{ t('10 digits, without +91 or 0') }}</p>
-            </div>
-            <div class="field">
-              <label for="org-contact-email">{{ t('Contact email') }}</label>
-              <input id="org-contact-email" v-model="form.contact_email" type="email" maxlength="191" />
-            </div>
-            <div class="form-actions field-wide">
-              <button type="submit" class="btn btn-primary" :disabled="saving">
-                {{ saving ? t('Saving…') : t('Save changes') }}
-              </button>
-              <button type="button" class="btn btn-secondary" :disabled="saving" @click="cancelEdit">{{ t('Cancel') }}</button>
-            </div>
-          </form>
-        </div>
+          </template>
+        </Card>
 
-        <div v-else class="card">
-          <div class="section-head">
-            <h2>{{ organization.display_name }}</h2>
-            <span class="badge" :class="`badge-${organization.status.toLowerCase()}`">{{ t(organization.status) }}</span>
-          </div>
-          <p v-if="organization.suspended_reason" class="alert alert-warning">
-            {{ t('Reason: {reason}', { reason: organization.suspended_reason ?? '' }) }}
-          </p>
-          <dl class="detail-grid">
-            <div><dt>{{ t('Legal name') }}</dt><dd>{{ text(organization.legal_name) }}</dd></div>
-            <div><dt>{{ t('Display name') }}</dt><dd>{{ text(organization.display_name) }}</dd></div>
-            <div><dt>{{ t('Code') }}</dt><dd>{{ text(organization.code) }}</dd></div>
-            <div><dt>{{ t('Type') }}</dt><dd>{{ text(organization.org_type) }}</dd></div>
-            <div><dt>{{ t('Registration no.') }}</dt><dd>{{ text(organization.registration_no) }}</dd></div>
-            <div><dt>{{ t('PAN') }}</dt><dd>{{ text(organization.pan) }}</dd></div>
-            <div><dt>{{ t('GSTIN') }}</dt><dd>{{ text(organization.gstin) }}</dd></div>
-            <div><dt>{{ t('Address') }}</dt><dd>{{ text(organization.address_line) }}</dd></div>
-            <div><dt>{{ t('State') }}</dt><dd>{{ stateName(organization.state_id) }}</dd></div>
-            <div><dt>{{ t('District') }}</dt><dd>{{ districtName(organization.district_id) }}</dd></div>
-            <div><dt>{{ t('PIN code') }}</dt><dd>{{ text(organization.pin_code) }}</dd></div>
-            <div><dt>{{ t('Contact name') }}</dt><dd>{{ text(organization.contact_name) }}</dd></div>
-            <div><dt>{{ t('Contact mobile') }}</dt><dd>{{ text(organization.contact_mobile) }}</dd></div>
-            <div><dt>{{ t('Contact email') }}</dt><dd>{{ text(organization.contact_email) }}</dd></div>
-          </dl>
-        </div>
+        <Card v-else>
+          <template #content>
+            <div class="flex flex-column gap-3">
+              <div class="flex flex-wrap align-items-center justify-content-between gap-2">
+                <h2 class="m-0">{{ organization.display_name }}</h2>
+                <Tag
+                  :value="t(organization.status)"
+                  :severity="organization.status === 'ACTIVE' ? 'success' : organization.status === 'SUSPENDED' ? 'warn' : 'secondary'"
+                />
+              </div>
+              <Message v-if="organization.suspended_reason" severity="warn" :closable="false">
+                {{ t('Reason: {reason}', { reason: organization.suspended_reason ?? '' }) }}
+              </Message>
+              <dl class="grid m-0">
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Legal name') }}</dt><dd class="m-0">{{ text(organization.legal_name) }}</dd></div>
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Display name') }}</dt><dd class="m-0">{{ text(organization.display_name) }}</dd></div>
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Code') }}</dt><dd class="m-0">{{ text(organization.code) }}</dd></div>
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Type') }}</dt><dd class="m-0">{{ text(organization.org_type) }}</dd></div>
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Registration no.') }}</dt><dd class="m-0">{{ text(organization.registration_no) }}</dd></div>
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('PAN') }}</dt><dd class="m-0">{{ text(organization.pan) }}</dd></div>
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('GSTIN') }}</dt><dd class="m-0">{{ text(organization.gstin) }}</dd></div>
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Address') }}</dt><dd class="m-0">{{ text(organization.address_line) }}</dd></div>
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('State') }}</dt><dd class="m-0">{{ stateName(organization.state_id) }}</dd></div>
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('District') }}</dt><dd class="m-0">{{ districtName(organization.district_id) }}</dd></div>
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('PIN code') }}</dt><dd class="m-0">{{ text(organization.pin_code) }}</dd></div>
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Contact name') }}</dt><dd class="m-0">{{ text(organization.contact_name) }}</dd></div>
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Contact mobile') }}</dt><dd class="m-0">{{ text(organization.contact_mobile) }}</dd></div>
+                <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Contact email') }}</dt><dd class="m-0">{{ text(organization.contact_email) }}</dd></div>
+              </dl>
+            </div>
+          </template>
+        </Card>
 
-        <div class="card">
-          <h2>{{ t('Subscription') }}</h2>
-          <dl v-if="subscription" class="detail-grid">
-            <div><dt>{{ t('Plan') }}</dt><dd>{{ subscription.plan_name }} ({{ subscription.plan_code }})</dd></div>
-            <div><dt>{{ t('Status') }}</dt><dd>{{ t(subscription.status) }}</dd></div>
-            <div><dt>{{ t('Billing cycle') }}</dt><dd>{{ subscription.billing_cycle }}</dd></div>
-            <div><dt>{{ t('Max institutes') }}</dt><dd>{{ text(subscription.max_institutes) }}</dd></div>
-            <div><dt>{{ t('Max students') }}</dt><dd>{{ text(subscription.max_students) }}</dd></div>
-            <div><dt>{{ t('Current period') }}</dt><dd>{{ t('{from} to {to}', { from: subscription.current_period_start ?? '', to: subscription.current_period_end ?? '' }) }}</dd></div>
-            <div v-if="subscription.trial_ends_at"><dt>{{ t('Trial ends') }}</dt><dd>{{ subscription.trial_ends_at }}</dd></div>
-          </dl>
-          <p v-else class="muted">{{ t('No live subscription for this organization.') }}</p>
-        </div>
+        <Card>
+          <template #title>{{ t('Subscription') }}</template>
+          <template #content>
+            <dl v-if="subscription" class="grid m-0">
+              <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Plan') }}</dt><dd class="m-0">{{ subscription.plan_name }} ({{ subscription.plan_code }})</dd></div>
+              <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Status') }}</dt><dd class="m-0">{{ t(subscription.status) }}</dd></div>
+              <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Billing cycle') }}</dt><dd class="m-0">{{ subscription.billing_cycle }}</dd></div>
+              <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Max institutes') }}</dt><dd class="m-0">{{ text(subscription.max_institutes) }}</dd></div>
+              <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Max students') }}</dt><dd class="m-0">{{ text(subscription.max_students) }}</dd></div>
+              <div class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Current period') }}</dt><dd class="m-0">{{ t('{from} to {to}', { from: subscription.current_period_start ?? '', to: subscription.current_period_end ?? '' }) }}</dd></div>
+              <div v-if="subscription.trial_ends_at" class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Trial ends') }}</dt><dd class="m-0">{{ subscription.trial_ends_at }}</dd></div>
+            </dl>
+            <p v-else class="m-0">{{ t('No live subscription for this organization.') }}</p>
+          </template>
+        </Card>
       </template>
     </template>
   </section>

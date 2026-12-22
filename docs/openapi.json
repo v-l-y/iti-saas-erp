@@ -3290,7 +3290,6 @@
                     ]
                   },
                   "training_mode": {
-                    "default": "REGULAR",
                     "type": "string",
                     "enum": [
                       "REGULAR",

@@ -20,7 +20,8 @@ test('platform admin → all organizations → onboard a new organization', asyn
   await page.getByLabel('Organization code').fill('e2e-ui-society');
   await page.getByLabel('Legal name').fill('E2E UI Shiksha Society');
   await page.getByLabel('Display name').fill('E2E UI Shiksha Society');
-  await page.getByLabel('Plan').selectOption('TRIAL');
+  await page.getByTestId('org-plan').click();
+  await page.getByRole('option', { name: /Trial/ }).click();
   await page.getByLabel('Administrator email').fill('admin-ui@e2e.test');
   await page.getByRole('button', { name: 'Create organization' }).click();
 
@@ -60,9 +61,12 @@ test('platform admin → masters → plans, trades, sessions and exam cycles', a
   await page.getByTestId('add-trade').click();
   await page.getByTestId('mf-dgt_trade_code').fill('E2E-WLD');
   await page.getByTestId('mf-name').fill('E2E Welder');
-  await page.getByTestId('mf-trade_type').selectOption('ENGINEERING');
-  await page.getByTestId('mf-duration_months').selectOption('12');
-  await page.getByTestId('mf-min_qualification').selectOption('10TH');
+  await page.getByTestId('mf-trade_type').click();
+  await page.getByRole('option', { name: 'ENGINEERING', exact: true }).click();
+  await page.getByTestId('mf-duration_months').click();
+  await page.getByRole('option', { name: '12 months', exact: true }).click();
+  await page.getByTestId('mf-min_qualification').click();
+  await page.getByRole('option', { name: '10th pass', exact: true }).click();
   await page.getByTestId('mf-seats_per_unit').fill('16');
   await page.screenshot({ path: 'test-results/platform-masters-form.png', fullPage: true });
   await page.getByTestId('master-form').getByRole('button', { name: 'Save' }).click();

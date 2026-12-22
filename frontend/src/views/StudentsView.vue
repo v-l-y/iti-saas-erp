@@ -1,0 +1,597 @@
+<script setup lang="ts">
+import { t } from '../i18n';
+import { computed, onMounted, ref, watch } from 'vue';
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import Checkbox from 'primevue/checkbox';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import FileUpload from 'primevue/fileupload';
+import InputText from 'primevue/inputtext';
+import Message from 'primevue/message';
+import Select from 'primevue/select';
+import Tag from 'primevue/tag';
+import { api } from '../api';
+import { API_BASE_URL } from '../api/client';
+import type { District, DocType, Gender, PwdCategory, Qualification, ReservationCategory, State, Student, StudentBody, StudentDocument } from '../api/types';
+import FormAlert from '../components/FormAlert.vue';
+import { useAuthStore } from '../stores/auth';
+
+const auth = useAuthStore();
+
+const students = ref<Student[]>([]);
+const loading = ref(false);
+const error = ref<unknown>(null);
+const success = ref('');
+const search = ref('');
+
+const states = ref<State[]>([]);
+const districts = ref<District[]>([]);
+const categories = ref<ReservationCategory[]>([]);
+
+const instituteId = computed(() => auth.activeInstituteId);
+const canView = computed(() =>
+  instituteId.value === null
+    ? auth.canAnywhere('admission.view')
+    : auth.canInInstitute('admission.view', instituteId.value),
+);
+const canManage = computed(
+  () => instituteId.value !== null && auth.canInInstitute('admission.manage', instituteId.value),
+);
+
+const showForm = ref(false);
+const editingId = ref<number | null>(null);
+const formError = ref<unknown>(null);
+const saving = ref(false);
+const form = ref({
+  student_code: '',
+  full_name: '',
+  father_name: '',
+  mother_name: '',
+  date_of_birth: '',
+  gender: 'MALE' as Gender,
+  sidh_highest_qualification: '10TH' as Qualification,
+  mobile: '',
+  email: '',
+  reservation_category_id: '',
+  state_id: '',
+  district_id: '',
+  village_city: '',
+  address_line: '',
+  pin_code: '',
+  aadhaar_last4: '',
+  is_ews: false,
+  is_pwd: false,
+  pwd_category: '' as PwdCategory | '',
+});
+
+const genderOptions = [
+  { value: 'MALE', label: 'Male' },
+  { value: 'FEMALE', label: 'Female' },
+  { value: 'OTHERS', label: 'Others' },
+];
+const qualificationOptions = ['8TH', '10TH', '12TH', 'DIPLOMA', 'GRADUATE_AND_ABOVE'].map((value) => ({ value, label: value }));
+const pwdOptions = ['BLIND', 'DEAF', 'MOTOR_DISABILITY', 'MENTAL_DISABILITY'].map((value) => ({ value, label: t(value.replaceAll('_', ' ')) }));
+const stateOptions = computed(() => states.value.map((s) => ({ value: s.id, label: s.name })));
+const districtOptions = computed(() => districts.value.map((d) => ({ value: d.id, label: d.name })));
+const categoryOptions = computed(() => categories.value.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` })));
+
+const selected = ref<Student | null>(null);
+const detail = ref<Student | null>(null);
+const documents = ref<StudentDocument[]>([]);
+const detailError = ref<unknown>(null);
+const detailLoading = ref(false);
+const docType = ref<DocType>('AADHAAR');
+const docFile = ref<File | null>(null);
+const docUploading = ref(false);
+const docTypes: DocType[] = ['PHOTO', 'SIGNATURE', 'AADHAAR', 'CASTE', 'INCOME', 'RESIDENCE', 'EWS', 'PWD', 'MARKSHEET', 'TC', 'MIGRATION', 'OTHER'];
+const docTypeOptions = docTypes.map((value) => ({ value, label: value }));
+
+function formatDate(value: string | null | undefined): string {
+  if (!value) return '—';
+  return value.slice(0, 10);
+}
+
+async function load(): Promise<void> {
+  error.value = null;
+  if (!auth.activeOrgId || !canView.value) {
+    students.value = [];
+    return;
+  }
+  loading.value = true;
+  try {
+    const result = await api.listStudents(auth.activeOrgId, {
+      q: search.value.trim() || undefined,
+      institute_id: instituteId.value ?? undefined,
+    });
+    students.value = result.students;
+  } catch (err) {
+    error.value = err;
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function loadDistricts(stateId: string): Promise<void> {
+  districts.value = [];
+  if (!stateId) return;
+  try {
+    const result = await api.listDistricts(Number(stateId));
+    districts.value = result.districts;
+  } catch {
+    districts.value = [];
+  }
+}
+
+async function loadCategories(stateId: string): Promise<void> {
+  if (!stateId) {
+    categories.value = [];
+    return;
+  }
+  try {
+    const result = await api.listReservationCategories(Number(stateId));
+    categories.value = result.categories;
+  } catch {
+    categories.value = [];
+  }
+}
+
+async function onStateChange(): Promise<void> {
+  form.value.district_id = '';
+  form.value.reservation_category_id = '';
+  await Promise.all([loadDistricts(form.value.state_id), loadCategories(form.value.state_id)]);
+}
+
+function emptyForm() {
+  return {
+    student_code: '',
+    full_name: '',
+    father_name: '',
+    mother_name: '',
+    date_of_birth: '',
+    gender: 'MALE' as Gender,
+    sidh_highest_qualification: '10TH' as Qualification,
+    mobile: '',
+    email: '',
+    reservation_category_id: '',
+    state_id: '',
+    district_id: '',
+    village_city: '',
+    address_line: '',
+    pin_code: '',
+    aadhaar_last4: '',
+    is_ews: false,
+    is_pwd: false,
+    pwd_category: '' as PwdCategory | '',
+  };
+}
+
+async function toggleCreateForm(): Promise<void> {
+  if (showForm.value) {
+    showForm.value = false;
+    editingId.value = null;
+    return;
+  }
+  await openCreate();
+}
+
+async function openCreate(): Promise<void> {
+  editingId.value = null;
+  formError.value = null;
+  form.value = emptyForm();
+  const inst = auth.activeInstitute;
+  if (inst) {
+    form.value.state_id = String(inst.state_id);
+    form.value.district_id = String(inst.district_id);
+    form.value.village_city = inst.village_city;
+    await Promise.all([loadDistricts(form.value.state_id), loadCategories(form.value.state_id)]);
+  } else {
+    districts.value = [];
+    categories.value = [];
+  }
+  showForm.value = true;
+}
+
+async function openEdit(): Promise<void> {
+  if (!auth.activeOrgId || !selected.value) return;
+  formError.value = null;
+  try {
+    const result = await api.getStudent(auth.activeOrgId, selected.value.id);
+    const s = result.student;
+    editingId.value = s.id;
+    form.value = {
+      student_code: s.student_code,
+      full_name: s.full_name,
+      father_name: s.father_name,
+      mother_name: s.mother_name,
+      date_of_birth: s.date_of_birth.slice(0, 10),
+      gender: s.gender,
+      sidh_highest_qualification: s.sidh_highest_qualification,
+      mobile: s.mobile,
+      email: s.email ?? '',
+      reservation_category_id: String(s.reservation_category_id),
+      state_id: String(s.state_id),
+      district_id: String(s.district_id),
+      village_city: s.village_city,
+      address_line: s.address_line ?? '',
+      pin_code: s.pin_code ?? '',
+      aadhaar_last4: s.aadhaar_last4 ?? '',
+      is_ews: Boolean(s.is_ews),
+      is_pwd: Boolean(s.is_pwd),
+      pwd_category: (s.pwd_category ?? '') as PwdCategory | '',
+    };
+    await Promise.all([loadDistricts(form.value.state_id), loadCategories(form.value.state_id)]);
+    showForm.value = true;
+  } catch (err) {
+    formError.value = err;
+  }
+}
+
+async function save(): Promise<void> {
+  if (!auth.activeOrgId || instituteId.value === null) return;
+  formError.value = null;
+  const f = form.value;
+  if (!f.full_name.trim() || !f.father_name.trim() || !f.mother_name.trim() || !f.date_of_birth || !f.mobile.trim()
+    || !f.state_id || !f.district_id || !f.village_city.trim() || !f.address_line.trim() || !f.pin_code.trim()
+    || !f.reservation_category_id) {
+    formError.value = new Error(t('Fill all required student fields.'));
+    return;
+  }
+  if (f.is_pwd && !f.pwd_category) {
+    formError.value = new Error(t('Choose a PwD category.'));
+    return;
+  }
+  saving.value = true;
+  try {
+    const body: StudentBody = {
+      home_institute_id: instituteId.value,
+      full_name: f.full_name.trim(),
+      father_name: f.father_name.trim(),
+      mother_name: f.mother_name.trim(),
+      date_of_birth: f.date_of_birth,
+      gender: f.gender,
+      reservation_category_id: Number(f.reservation_category_id),
+      is_ews: f.is_ews,
+      is_pwd: f.is_pwd,
+      pwd_category: f.is_pwd ? (f.pwd_category as PwdCategory) : null,
+      sidh_highest_qualification: f.sidh_highest_qualification,
+      mobile: f.mobile.trim(),
+      email: f.email.trim() || null,
+      address_line: f.address_line.trim(),
+      village_city: f.village_city.trim(),
+      district_id: Number(f.district_id),
+      state_id: Number(f.state_id),
+      pin_code: f.pin_code.trim(),
+      aadhaar_last4: f.aadhaar_last4.trim() || null,
+    };
+    if (f.student_code.trim()) body.student_code = f.student_code.trim();
+    if (editingId.value !== null) {
+      // The update API refuses home_institute_id and student_code; send the editable fields only.
+      const { home_institute_id: _home, student_code: _code, ...patch } = body;
+      await api.updateStudent(auth.activeOrgId, editingId.value, patch);
+      success.value = t('Student saved.');
+    } else {
+      const result = await api.createStudent(auth.activeOrgId, body);
+      success.value = t('Student created: {code}', { code: result.studentCode });
+    }
+    showForm.value = false;
+    await load();
+  } catch (err) {
+    formError.value = err;
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function openStudent(student: Student): Promise<void> {
+  if (!auth.activeOrgId) return;
+  selected.value = student;
+  detail.value = null;
+  documents.value = [];
+  detailError.value = null;
+  detailLoading.value = true;
+  try {
+    const result = await api.getStudent(auth.activeOrgId, student.id);
+    detail.value = result.student;
+    documents.value = result.documents;
+  } catch (err) {
+    detailError.value = err;
+  } finally {
+    detailLoading.value = false;
+  }
+}
+
+function onFileSelect(event: { files: File[] }): void {
+  docFile.value = event.files?.[0] ?? null;
+}
+
+async function uploadDocument(): Promise<void> {
+  if (!auth.activeOrgId || !selected.value) return;
+  detailError.value = null;
+  if (!docFile.value) {
+    detailError.value = new Error(t('Choose a file to upload.'));
+    return;
+  }
+  docUploading.value = true;
+  try {
+    const file = docFile.value;
+    const base64 = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result ?? '');
+        resolve(text.slice(text.indexOf(',') + 1));
+      };
+      reader.onerror = () => reject(new Error(t('Could not read the file.')));
+      reader.readAsDataURL(file);
+    });
+    await api.uploadStudentDocument(auth.activeOrgId, selected.value.id, {
+      doc_type: docType.value,
+      original_name: file.name,
+      mime_type: file.type || 'application/octet-stream',
+      content_base64: base64,
+    });
+    docFile.value = null;
+    success.value = t('Document uploaded.');
+    await openStudent(selected.value);
+  } catch (err) {
+    detailError.value = err;
+  } finally {
+    docUploading.value = false;
+  }
+}
+
+async function setDocumentStatus(doc: StudentDocument, status: 'VERIFIED' | 'REJECTED'): Promise<void> {
+  if (!auth.activeOrgId || !selected.value) return;
+  detailError.value = null;
+  try {
+    await api.updateStudentDocument(auth.activeOrgId, selected.value.id, doc.id, { status });
+    await openStudent(selected.value);
+  } catch (err) {
+    detailError.value = err;
+  }
+}
+
+async function openDocument(doc: StudentDocument): Promise<void> {
+  if (!auth.activeOrgId || !selected.value) return;
+  detailError.value = null;
+  try {
+    const result = await api.getStudentDocumentUrl(auth.activeOrgId, selected.value.id, doc.id);
+    window.open(`${API_BASE_URL}${result.url}`, '_blank', 'noopener');
+  } catch (err) {
+    detailError.value = err;
+  }
+}
+
+onMounted(async () => {
+  try {
+    const result = await api.listStates();
+    states.value = result.states;
+  } catch {
+    states.value = [];
+  }
+  await load();
+});
+
+watch(
+  () => [auth.activeOrgId, auth.activeInstituteId],
+  () => {
+    success.value = '';
+    selected.value = null;
+    detail.value = null;
+    showForm.value = false;
+    void load();
+  },
+);
+</script>
+
+<template>
+  <section class="flex flex-column gap-3">
+    <div class="flex flex-wrap align-items-start justify-content-between gap-3">
+      <div>
+        <h1 class="m-0">{{ t('Students') }}</h1>
+        <p class="m-0 mt-1">{{ t('Student records and documents') }}</p>
+      </div>
+      <Button v-if="canManage" :label="showForm ? t('Close form') : t('Add student')" @click="toggleCreateForm" />
+    </div>
+
+    <Card v-if="!canView">
+      <template #content>
+        <p v-if="instituteId === null" class="m-0">{{ t('You do not have permission to view students.') }}</p>
+        <p v-else class="m-0">{{ t('You do not have permission to view students for this institute.') }}</p>
+      </template>
+    </Card>
+
+    <template v-else>
+      <Message v-if="success" severity="success" :closable="false" role="status">{{ success }}</Message>
+      <FormAlert :error="error" />
+
+      <Card v-if="showForm && canManage">
+        <template #title>{{ editingId === null ? t('Add student') : t('Edit student') }}</template>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <p v-if="instituteId === null" class="m-0">{{ t('Select an institute in the header first.') }}</p>
+            <FormAlert :error="formError" />
+            <form v-if="instituteId !== null" class="grid formgrid" novalidate data-testid="student-form" @submit.prevent="save">
+              <div class="field col-12 md:col-4">
+                <label for="stu-code">{{ t('Student code') }}</label>
+                <InputText id="stu-code" v-model="form.student_code" :disabled="editingId !== null" maxlength="40" fluid />
+                <small>{{ t('Leave blank to generate automatically.') }}</small>
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-name">{{ t('Full name *') }}</label>
+                <InputText id="stu-name" v-model="form.full_name" required maxlength="99" fluid />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-father">{{ t('Father name *') }}</label>
+                <InputText id="stu-father" v-model="form.father_name" required maxlength="99" fluid />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-mother">{{ t('Mother name *') }}</label>
+                <InputText id="stu-mother" v-model="form.mother_name" required maxlength="99" fluid />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-dob">{{ t('Date of birth *') }}</label>
+                <InputText id="stu-dob" v-model="form.date_of_birth" type="date" required fluid />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-gender">{{ t('Gender *') }}</label>
+                <Select v-model="form.gender" input-id="stu-gender" :options="genderOptions" option-label="label" option-value="value" />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-mobile">{{ t('Mobile *') }}</label>
+                <InputText id="stu-mobile" v-model="form.mobile" maxlength="10" inputmode="numeric" fluid />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-email">{{ t('Email') }}</label>
+                <InputText id="stu-email" v-model="form.email" type="email" maxlength="191" fluid />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-qual">{{ t('Highest qualification *') }}</label>
+                <Select v-model="form.sidh_highest_qualification" input-id="stu-qual" :options="qualificationOptions" option-label="label" option-value="value" />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-state">{{ t('State *') }}</label>
+                <Select :model-value="form.state_id" input-id="stu-state" :options="stateOptions" option-label="label" option-value="value" :placeholder="t('Select state')" @update:model-value="(v) => { form.state_id = v ? String(v) : ''; void onStateChange(); }" />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-district">{{ t('District *') }}</label>
+                <Select v-model="form.district_id" input-id="stu-district" :options="districtOptions" option-label="label" option-value="value" :disabled="!form.state_id" :placeholder="t('Select district')" />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-category">{{ t('Reservation category *') }}</label>
+                <Select v-model="form.reservation_category_id" input-id="stu-category" :options="categoryOptions" option-label="label" option-value="value" :disabled="!form.state_id" />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-village">{{ t('Village / city *') }}</label>
+                <InputText id="stu-village" v-model="form.village_city" required maxlength="150" fluid />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-address">{{ t('Address *') }}</label>
+                <InputText id="stu-address" v-model="form.address_line" required maxlength="255" fluid />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-pin">{{ t('PIN code *') }}</label>
+                <InputText id="stu-pin" v-model="form.pin_code" maxlength="6" inputmode="numeric" fluid />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-aadhaar">{{ t('Aadhaar last 4 digits') }}</label>
+                <InputText id="stu-aadhaar" v-model="form.aadhaar_last4" maxlength="4" inputmode="numeric" fluid />
+              </div>
+              <div class="field col-12 md:col-4 flex align-items-center gap-4">
+                <div class="flex align-items-center gap-2">
+                  <Checkbox v-model="form.is_ews" input-id="stu-ews" binary />
+                  <label for="stu-ews">{{ t('EWS') }}</label>
+                </div>
+                <div class="flex align-items-center gap-2">
+                  <Checkbox v-model="form.is_pwd" input-id="stu-pwd" binary />
+                  <label for="stu-pwd">{{ t('PwD') }}</label>
+                </div>
+              </div>
+              <div v-if="form.is_pwd" class="field col-12 md:col-4">
+                <label for="stu-pwd-cat">{{ t('PwD category *') }}</label>
+                <Select v-model="form.pwd_category" input-id="stu-pwd-cat" :options="pwdOptions" option-label="label" option-value="value" />
+              </div>
+              <div class="col-12 flex flex-wrap gap-2">
+                <Button type="submit" :label="saving ? t('Saving…') : t('Save student')" :disabled="saving" />
+                <Button type="button" severity="secondary" :label="t('Cancel')" @click="showForm = false" />
+              </div>
+            </form>
+          </div>
+        </template>
+      </Card>
+
+      <Card>
+        <template #title>{{ t('Students') }}</template>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <form class="flex flex-wrap align-items-end gap-2" @submit.prevent="load">
+              <div class="field m-0">
+                <label for="stu-search" class="text-sm">{{ t('Search') }}</label>
+                <InputText id="stu-search" v-model="search" :placeholder="t('Name, father, mobile or code')" />
+              </div>
+              <Button type="submit" :label="t('Search')" />
+            </form>
+            <p v-if="loading && students.length === 0" class="m-0">{{ t('Loading…') }}</p>
+            <p v-else-if="students.length === 0" class="m-0">{{ t('No students found.') }}</p>
+            <DataTable v-else :value="students" selectionMode="single" :metaKeySelection="false" @row-select="(e) => openStudent(e.data)">
+              <Column :header="t('Code')"><template #body="{ data }"><code>{{ data.student_code }}</code></template></Column>
+              <Column :header="t('Name')"><template #body="{ data }">{{ data.full_name }}</template></Column>
+              <Column :header="t('Father name')"><template #body="{ data }">{{ data.father_name }}</template></Column>
+              <Column :header="t('Mobile')"><template #body="{ data }">{{ data.mobile }}</template></Column>
+              <Column :header="t('Date of birth')"><template #body="{ data }">{{ formatDate(data.date_of_birth) }}</template></Column>
+              <Column :header="t('Enrollment')">
+                <template #body="{ data }">
+                  <Tag v-if="data.enrollment_status" :value="t(data.enrollment_status)" :severity="data.enrollment_status === 'ACTIVE' ? 'success' : 'info'" />
+                  <span v-else>—</span>
+                </template>
+              </Column>
+            </DataTable>
+          </div>
+        </template>
+      </Card>
+
+      <Card v-if="selected">
+        <template #title>
+          <div class="flex flex-wrap align-items-center justify-content-between gap-2">
+            <span>{{ detail?.full_name ?? selected.full_name }} ({{ detail?.student_code ?? selected.student_code }})</span>
+            <div class="flex gap-2">
+              <Button v-if="canManage" size="small" severity="secondary" data-testid="edit-student" :label="t('Edit student')" @click="openEdit" />
+              <Button size="small" severity="secondary" :label="t('Close')" @click="selected = null" />
+            </div>
+          </div>
+        </template>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <FormAlert :error="detailError" />
+            <p v-if="detailLoading" class="m-0">{{ t('Loading…') }}</p>
+            <template v-else-if="detail">
+              <div class="grid">
+                <div class="col-12 md:col-4"><span class="text-sm">{{ t('Father name') }}:</span> {{ detail.father_name }}</div>
+                <div class="col-12 md:col-4"><span class="text-sm">{{ t('Mother name') }}:</span> {{ detail.mother_name }}</div>
+                <div class="col-12 md:col-4"><span class="text-sm">{{ t('Mobile') }}:</span> {{ detail.mobile }}</div>
+                <div class="col-12 md:col-4"><span class="text-sm">{{ t('Email') }}:</span> {{ detail.email ?? '—' }}</div>
+                <div class="col-12 md:col-4"><span class="text-sm">{{ t('Gender') }}:</span> {{ t(detail.gender) }}</div>
+                <div class="col-12 md:col-4"><span class="text-sm">{{ t('Highest qualification') }}:</span> {{ detail.sidh_highest_qualification }}</div>
+                <div class="col-12 md:col-4"><span class="text-sm">{{ t('Aadhaar last 4 digits') }}:</span> {{ detail.aadhaar_last4 ?? '—' }}</div>
+                <div class="col-12 md:col-8"><span class="text-sm">{{ t('Address') }}:</span> {{ detail.address_line }}, {{ detail.village_city }} ({{ detail.pin_code }})</div>
+              </div>
+
+              <h3 class="m-0">{{ t('Documents') }}</h3>
+              <div v-if="canManage" class="flex flex-wrap align-items-end gap-2">
+                <div class="field m-0">
+                  <label for="doc-type" class="text-sm">{{ t('Document type') }}</label>
+                  <Select v-model="docType" input-id="doc-type" :options="docTypeOptions" option-label="label" option-value="value" />
+                </div>
+                <FileUpload mode="basic" :auto="false" :show-upload-button="false" :choose-label="t('Choose file')" accept="image/*,.pdf" @select="onFileSelect" />
+                <Button :label="docUploading ? t('Uploading…') : t('Upload document')" :disabled="docUploading" @click="uploadDocument" />
+              </div>
+              <p v-if="documents.length === 0" class="m-0">{{ t('No documents uploaded.') }}</p>
+              <DataTable v-else :value="documents">
+                <Column :header="t('Type')"><template #body="{ data }">{{ data.doc_type }}</template></Column>
+                <Column :header="t('File')"><template #body="{ data }">{{ data.original_name }}</template></Column>
+                <Column :header="t('Status')">
+                  <template #body="{ data }">
+                    <Tag :value="t(data.status)" :severity="data.status === 'VERIFIED' ? 'success' : data.status === 'REJECTED' ? 'danger' : 'info'" />
+                  </template>
+                </Column>
+                <Column :header="t('Actions')">
+                  <template #body="{ data }">
+                    <div class="flex flex-wrap gap-1">
+                      <Button size="small" severity="secondary" :label="t('Open')" @click="openDocument(data)" />
+                      <template v-if="canManage && data.status !== 'VERIFIED'">
+                        <Button size="small" :label="t('Verify')" @click="setDocumentStatus(data, 'VERIFIED')" />
+                      </template>
+                      <template v-if="canManage && data.status !== 'REJECTED'">
+                        <Button size="small" severity="danger" :label="t('Reject')" @click="setDocumentStatus(data, 'REJECTED')" />
+                      </template>
+                    </div>
+                  </template>
+                </Column>
+              </DataTable>
+            </template>
+          </div>
+        </template>
+      </Card>
+    </template>
+  </section>
+</template>

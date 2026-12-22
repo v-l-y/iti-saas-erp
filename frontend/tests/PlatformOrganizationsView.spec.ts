@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import PlatformOrganizationsView from '../src/views/PlatformOrganizationsView.vue';
 import PlatformOrganizationNewView from '../src/views/PlatformOrganizationNewView.vue';
 import type { useAuthStore } from '../src/stores/auth';
-import { createTestContext, mockResponse, stubFetch } from './helpers';
+import { chooseSelect, createTestContext, mockResponse, selectValue, stubFetch } from './helpers';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -71,12 +71,12 @@ describe('PlatformOrganizationNewView', () => {
 
     const wrapper = mount(PlatformOrganizationNewView, { global: { plugins: [pinia, router] } });
     await flushPromises();
-    expect((wrapper.find('#org-plan').element as HTMLSelectElement).value).toBe('TRIAL');
+    expect(selectValue(wrapper, '[data-testid="org-plan"]')).toBe('TRIAL');
 
     await wrapper.find('#org-code').setValue('shiksha-society');
     await wrapper.find('#org-legal-name').setValue('Shiksha Seva Society');
     await wrapper.find('#org-display-name').setValue('Shiksha Society');
-    await wrapper.find('#org-plan').setValue('ONE');
+    await chooseSelect(wrapper, '[data-testid="org-plan"]', 'ONE');
     await wrapper.find('#org-admin-email').setValue('admin@shiksha.in');
     await wrapper.find('form').trigger('submit');
     await flushPromises();

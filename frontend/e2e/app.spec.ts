@@ -161,9 +161,12 @@ test('login → create institute', async ({ page, request }) => {
   await page.getByLabel('MIS code').fill('GR10009999');
   await page.getByLabel('Address').fill('Gandhi Maidan, Patna');
   await page.getByLabel('Village / city').fill('Patna');
-  await page.getByLabel('State').selectOption({ label: 'Bihar' });
-  await expect(page.getByLabel('District').locator('option', { hasText: 'Patna' })).toBeAttached();
-  await page.getByLabel('District').selectOption({ label: 'Patna' });
+  await page.getByTestId('inst-state').click();
+  await page.getByRole('option', { name: 'Bihar', exact: true }).click();
+  await page.getByTestId('inst-district').click();
+  const patnaOption = page.getByRole('option', { name: 'Patna', exact: true });
+  await expect(patnaOption).toBeVisible();
+  await patnaOption.click();
   await page.getByLabel('PIN code').fill('800001');
   await page.getByRole('button', { name: 'Create institute' }).click();
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import StaffView from '../src/views/StaffView.vue';
 import { clearToken } from '../src/auth/token';
-import { createTestContext, membership, mockResponse, stubFetch } from './helpers';
+import { chooseSelect, createTestContext, membership, mockResponse, selectOptions, stubFetch } from './helpers';
 
 afterEach(() => {
   clearToken();
@@ -85,12 +85,12 @@ describe('StaffView', () => {
     expect(wrapper.findAll('button').some((b) => b.text() === 'Revoke')).toBe(false);
 
     await wrapper.findAll('button').find((b) => b.text() === 'Invite staff')!.trigger('click');
-    const roleOptions = wrapper.findAll('#invite-role option').map((o) => o.text());
+    const roleOptions = selectOptions(wrapper, '#invite-role').map((o) => o.label);
     expect(roleOptions.some((text) => text.includes('ORG_ADMIN'))).toBe(false);
     expect(roleOptions.some((text) => text.includes('CLERK'))).toBe(true);
 
     await wrapper.find('#invite-email').setValue('clerk@example.in');
-    await wrapper.find('#invite-role').setValue('CLERK');
+    await chooseSelect(wrapper, '#invite-role', 'CLERK');
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 

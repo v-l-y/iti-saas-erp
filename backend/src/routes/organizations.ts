@@ -87,14 +87,33 @@ export function organizationRoutes(app: FastifyInstance, config: Config) {
 
   app.get('/platform/organizations', async (request) => {
     requirePlatformAdmin(request);
-    const rows = await app.db
+    const orgs = await app.db
       .selectFrom('organizations as o')
-      .leftJoin('subscriptions as s', (j) => j.onRef('s.organization_id', '=', 'o.id').on('s.live_org_id', 'is not', null))
-      .leftJoin('plans as p', 'p.id', 's.plan_id')
-      .select(['o.id', 'o.code', 'o.display_name', 'o.status', 'o.created_at', 'p.code as plan_code', 's.status as subscription_status', 's.current_period_end'])
+      .select(['o.id', 'o.code', 'o.display_name', 'o.status', 'o.created_at'])
       .orderBy('o.created_at', 'desc')
       .execute();
-    return { organizations: rows };
+    const subs = await app.db
+      .selectFrom('subscriptions as s')
+      .innerJoin('plans as p', 'p.id', 's.plan_id')
+      .select(['s.organization_id', 's.status as subscription_status', 's.current_period_end', 's.live_org_id', 'p.code as plan_code'])
+      .orderBy('s.id', 'desc')
+      .execute();
+    const latest = new Map<number, (typeof subs)[number]>();
+    for (const sub of subs) {
+      if (!latest.has(Number(sub.organization_id))) latest.set(Number(sub.organization_id), sub);
+    }
+    return {
+      organizations: orgs.map((o) => {
+        const sub = latest.get(Number(o.id));
+        return {
+          ...o,
+          plan_code: sub?.plan_code ?? null,
+          subscription_status: sub?.subscription_status ?? null,
+          current_period_end: sub?.current_period_end ?? null,
+          subscription_live: sub?.live_org_id !== null && sub?.live_org_id !== undefined,
+        };
+      }),
+    };
   });
 
   /** Platform: plans a new customer can be onboarded on (used to fill the onboarding form). */
@@ -115,13 +134,24 @@ export function organizationRoutes(app: FastifyInstance, config: Config) {
     await authorize(request, orgId, null, 'org.view');
     const org = await app.db.selectFrom('organizations').selectAll().where('id', '=', orgId).executeTakeFirst();
     if (!org) throw notFound('Organization');
-    const subscription = await app.db
+    // Prefer the live subscription; otherwise show the most recent one so an EXPIRED or CANCELLED
+    // subscription is visible instead of disappearing.
+    let subscription = await app.db
       .selectFrom('subscriptions as s')
       .innerJoin('plans as p', 'p.id', 's.plan_id')
-      .select(['s.status', 's.billing_cycle', 's.max_institutes', 's.max_students', 's.trial_ends_at', 's.current_period_start', 's.current_period_end', 'p.code as plan_code', 'p.name as plan_name'])
+      .select(['s.id', 's.status', 's.billing_cycle', 's.max_institutes', 's.max_students', 's.trial_ends_at', 's.current_period_start', 's.current_period_end', 'p.code as plan_code', 'p.name as plan_name'])
       .where('s.organization_id', '=', orgId)
       .where('s.live_org_id', 'is not', null)
       .executeTakeFirst();
+    if (!subscription) {
+      subscription = await app.db
+        .selectFrom('subscriptions as s')
+        .innerJoin('plans as p', 'p.id', 's.plan_id')
+        .select(['s.id', 's.status', 's.billing_cycle', 's.max_institutes', 's.max_students', 's.trial_ends_at', 's.current_period_start', 's.current_period_end', 'p.code as plan_code', 'p.name as plan_name'])
+        .where('s.organization_id', '=', orgId)
+        .orderBy('s.id', 'desc')
+        .executeTakeFirst();
+    }
     return { organization: org, subscription: subscription ?? null };
   });
 

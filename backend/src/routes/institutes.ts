@@ -36,19 +36,15 @@ export function instituteRoutes(app: FastifyInstance) {
     const access = await loadAccess(app.db, user.id, orgId, null);
     if (access.orgWide && !access.permissions.has('institute.view')) throw forbidden();
     if (!access.orgWide) {
-      const visible = await app.db
-        .selectFrom('memberships as m')
-        .innerJoin('role_permissions as rp', 'rp.role_id', 'm.role_id')
-        .innerJoin('permissions as p', 'p.id', 'rp.permission_id')
-        .select('m.institute_id')
-        .distinct()
-        .where('m.user_id', '=', user.id)
-        .where('m.organization_id', '=', orgId)
-        .where('m.status', '=', 'ACTIVE')
-        .where('p.code', '=', 'institute.view')
-        .execute();
-      access.instituteIds = visible.map((v) => Number(v.institute_id));
-      if (access.instituteIds.length === 0) return { institutes: [] };
+      // Check the effective permissions at each institute (role grants plus GRANT overrides,
+      // minus DENY overrides) instead of only the raw role grants.
+      const visible: number[] = [];
+      for (const instituteId of access.instituteIds ?? []) {
+        const instituteAccess = await loadAccess(app.db, user.id, orgId, instituteId);
+        if (instituteAccess.permissions.has('institute.view')) visible.push(instituteId);
+      }
+      if (visible.length === 0) return { institutes: [] };
+      access.instituteIds = visible;
     }
     let q = app.db
       .selectFrom('institutes')

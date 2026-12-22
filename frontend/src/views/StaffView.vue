@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { t } from '../i18n';
 import { computed, onMounted, ref, watch } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { useRouter } from 'vue-router';
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import InputText from 'primevue/inputtext';
+import Message from 'primevue/message';
+import Select from 'primevue/select';
+import Tag from 'primevue/tag';
 import { api } from '../api';
 import type { InviteBody, Member } from '../api/types';
 import { BUILT_IN_ROLES, type Permission } from '../auth/permissions';
@@ -55,6 +63,20 @@ function canGrantRole(role: { scope: string; permissions: string[] | null }): bo
 }
 
 const roleOptions = computed(() => availableRoles.value.filter(canGrantRole));
+
+const roleSelectOptions = computed(() =>
+  roleOptions.value.map((role) => ({
+    value: role.code,
+    label: `${t(role.name)} (${role.code}) — ${role.scope === 'ORGANIZATION' ? t('organization-wide') : t('one institute')}`,
+  })),
+);
+const inviteInstituteOptions = computed(() =>
+  inviteInstitutes.value.map((inst) => ({ value: String(inst.id), label: inst.official_name })),
+);
+const filterInstituteOptions = computed(() => [
+  ...(canViewAll.value ? [{ value: '', label: t('All institutes') }] : []),
+  ...filterableInstitutes.value.map((inst) => ({ value: String(inst.id), label: inst.official_name })),
+]);
 
 function canEditPermissions(member: Member): boolean {
   return auth.canOrg('members.manage') && !auth.readOnly && member.status === 'ACTIVE' && member.user_id !== auth.user?.id && member.role_code !== 'ORG_ADMIN';
@@ -124,6 +146,11 @@ async function load(): Promise<void> {
   }
 }
 
+async function onFilterChange(value: string | null): Promise<void> {
+  filterInstituteId.value = value ?? '';
+  await load();
+}
+
 async function reloadForOrg(): Promise<void> {
   actionError.value = null;
   actionSuccess.value = '';
@@ -155,6 +182,11 @@ function onRoleChange(): void {
   } else if (!inviteInstituteId.value && invitableInstitutes.value[0]) {
     inviteInstituteId.value = String(invitableInstitutes.value[0].id);
   }
+}
+
+function onRoleSelect(value: string | null): void {
+  inviteRole.value = value ?? '';
+  onRoleChange();
 }
 
 async function submitInvite(): Promise<void> {
@@ -267,170 +299,193 @@ watch(
 </script>
 
 <template>
-  <section class="page">
-    <div class="page-head">
+  <section class="flex flex-column gap-3">
+    <div class="flex flex-wrap align-items-start justify-content-between gap-3">
       <div>
-        <h1>{{ t('Staff') }}</h1>
-        <p class="muted">{{ t('Staff logins, roles and invitations') }}</p>
+        <h1 class="m-0">{{ t('Staff') }}</h1>
+        <p class="m-0 mt-1">{{ t('Staff logins, roles and invitations') }}</p>
       </div>
-      <button v-if="canInviteAny" type="button" class="btn btn-primary" @click="openInvite">
-        {{ showInvite ? t('Close invite form') : t('Invite staff') }}
-      </button>
+      <Button
+        v-if="canInviteAny"
+        :label="showInvite ? t('Close invite form') : t('Invite staff')"
+        @click="openInvite"
+      />
     </div>
 
-    <div v-if="!canViewAny" class="card">
-      <p>{{ t('You do not have permission to view staff with your current role.') }}</p>
-    </div>
+    <Card v-if="!canViewAny">
+      <template #content>
+        <p class="m-0">{{ t('You do not have permission to view staff with your current role.') }}</p>
+      </template>
+    </Card>
 
     <template v-else>
-      <div v-if="actionSuccess" class="alert alert-success" role="status">{{ actionSuccess }}</div>
+      <Message v-if="actionSuccess" severity="success" :closable="false" role="status">{{ actionSuccess }}</Message>
       <FormAlert :error="actionError" />
 
-      <div v-if="showInvite && canInviteAny" class="card">
-        <h2>{{ t('Invite staff') }}</h2>
-        <p class="muted small">
-          {{ t('The person receives an invitation link by email or SMS. Organization-wide roles do not need an institute; institute roles need one.') }}
-        </p>
-        <FormAlert :error="inviteError" />
+      <Card v-if="showInvite && canInviteAny">
+        <template #title>{{ t('Invite staff') }}</template>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <p class="m-0 text-sm">
+              {{ t('The person receives an invitation link by email or SMS. Organization-wide roles do not need an institute; institute roles need one.') }}
+            </p>
+            <FormAlert :error="inviteError" />
 
-        <div v-if="inviteResult" class="alert alert-success" role="status" data-testid="invite-result">
-          <p class="alert-message">
-            {{ t('Invitation created (ID {id}).', { id: inviteResult.invitationId }) }}
-            <template v-if="inviteResult.token">
-              {{ t('Share this link with the person (shown only outside production):') }}
-            </template>
-            <template v-else>
-              {{ t('The invitation will be delivered by email or SMS.') }}
-            </template>
-          </p>
-          <div v-if="inviteLink" class="invite-link-row">
-            <a :href="inviteLink" class="invite-link" data-testid="invite-link">{{ inviteLink }}</a>
-            <button type="button" class="btn btn-secondary btn-small" @click="copyInviteLink">
-              {{ copied ? t('Copied') : t('Copy link') }}
-            </button>
-          </div>
-        </div>
-
-        <form class="form-grid" novalidate @submit.prevent="submitInvite">
-          <div class="field">
-            <label for="invite-email">{{ t('Email') }}</label>
-            <input id="invite-email" v-model="inviteEmail" type="email" maxlength="191" placeholder="name@example.in" />
-          </div>
-          <div class="field">
-            <label for="invite-mobile">{{ t('Mobile') }}</label>
-            <input id="invite-mobile" v-model="inviteMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="9876543210" />
-            <p class="hint">{{ t('Email or mobile is required. Mobile: 10 digits, without +91 or 0.') }}</p>
-          </div>
-          <div class="field">
-            <label for="invite-role">{{ t('Role *') }}</label>
-            <select id="invite-role" v-model="inviteRole" required @change="onRoleChange">
-              <option value="">{{ t('Select role') }}</option>
-              <option v-for="role in roleOptions" :key="role.code" :value="role.code">
-                {{ t(role.name) }} ({{ role.code }}) — {{ role.scope === 'ORGANIZATION' ? t('organization-wide') : t('one institute') }}
-              </option>
-            </select>
-          </div>
-          <div v-if="needsInstitute" class="field">
-            <label for="invite-institute">{{ t('Institute *') }}</label>
-            <select id="invite-institute" v-model="inviteInstituteId" required>
-              <option value="">{{ t('Select institute') }}</option>
-              <option v-for="inst in inviteInstitutes" :key="inst.id" :value="String(inst.id)">
-                {{ inst.official_name }}
-              </option>
-            </select>
-          </div>
-          <div class="form-actions field-wide">
-            <button type="submit" class="btn btn-primary" :disabled="inviteBusy">
-              {{ inviteBusy ? t('Sending…') : t('Send invitation') }}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card">
-        <div class="section-head">
-          <h2>{{ t('Members') }}</h2>
-          <label v-if="canViewAll || filterableInstitutes.length > 1" class="switcher inline-switcher">
-            <span>{{ t('Filter by institute') }}</span>
-            <select :aria-label="t('Filter by institute')" v-model="filterInstituteId" @change="load">
-              <option v-if="canViewAll" value="">{{ t('All institutes') }}</option>
-              <option v-for="inst in filterableInstitutes" :key="inst.id" :value="String(inst.id)">
-                {{ inst.official_name }}
-              </option>
-            </select>
-          </label>
-        </div>
-
-        <FormAlert :error="error" />
-
-        <div v-if="loading && members.length === 0" class="muted">{{ t('Loading staff…') }}</div>
-        <p v-else-if="members.length === 0" class="muted">{{ t('No staff found.') }}</p>
-
-        <div v-else class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>{{ t('Name') }}</th>
-                <th>{{ t('Contact') }}</th>
-                <th>{{ t('Role') }}</th>
-                <th>{{ t('Institute') }}</th>
-                <th>{{ t('Status') }}</th>
-                <th>{{ t('Added') }}</th>
-                <th>{{ t('Actions') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="member in members" :key="member.id">
-                <td><strong>{{ member.name }}</strong></td>
-                <td>
-                  <div v-if="member.email">{{ member.email }}</div>
-                  <div v-if="member.mobile" class="muted small">{{ member.mobile }}</div>
-                  <span v-if="!member.email && !member.mobile">—</span>
-                </td>
-                <td>
-                  {{ t(member.role_name) }}
-                  <div class="muted small">{{ member.role_code }}</div>
-                </td>
-                <td>{{ member.institute_name ?? t('Organization-wide') }}</td>
-                <td>
-                  <span class="badge" :class="member.status === 'ACTIVE' ? 'badge-active' : 'badge-inactive'">
-                    {{ t(member.status) }}
-                  </span>
-                </td>
-                <td>{{ formatDate(member.created_at) }}</td>
-                <td>
-                  <RouterLink
-                    v-if="canEditPermissions(member)"
-                    :to="{ name: 'member-permissions', params: { membershipId: member.id } }"
-                    class="btn btn-secondary btn-small"
-                    :data-testid="`permissions-${member.id}`"
-                  >{{ t('Permissions') }}</RouterLink>
-                  <template v-if="canRevoke(member)">
-                    <template v-if="pendingRevokeId === member.id">
-                      <button
-                        type="button"
-                        class="btn btn-danger btn-small"
-                        :disabled="revokingId === member.id"
-                        @click="confirmRevoke(member)"
-                      >
-                        {{ revokingId === member.id ? t('Revoking…') : t('Confirm revoke') }}
-                      </button>
-                      <button type="button" class="btn btn-secondary btn-small" @click="pendingRevokeId = null">
-                        {{ t('Cancel') }}
-                      </button>
-                    </template>
-                    <button v-else type="button" class="btn btn-secondary btn-small" @click="askRevoke(member)">
-                      {{ t('Revoke') }}
-                    </button>
+            <Message v-if="inviteResult" severity="success" :closable="false" role="status" data-testid="invite-result">
+              <div class="flex flex-column gap-2 align-items-start">
+                <span class="font-semibold">
+                  {{ t('Invitation created (ID {id}).', { id: inviteResult.invitationId }) }}
+                  <template v-if="inviteResult.token">
+                    {{ t('Share this link with the person (shown only outside production):') }}
                   </template>
-                  <span v-else-if="member.user_id === auth.user?.id" class="muted small">{{ t('You') }}</span>
-                  <span v-else class="muted small">—</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+                  <template v-else>
+                    {{ t('The invitation will be delivered by email or SMS.') }}
+                  </template>
+                </span>
+                <div v-if="inviteLink" class="flex flex-wrap align-items-center gap-2">
+                  <a :href="inviteLink" data-testid="invite-link" class="text-sm">{{ inviteLink }}</a>
+                  <Button
+                    size="small"
+                    severity="secondary"
+                    :label="copied ? t('Copied') : t('Copy link')"
+                    @click="copyInviteLink"
+                  />
+                </div>
+              </div>
+            </Message>
+
+            <form class="grid formgrid" novalidate @submit.prevent="submitInvite">
+              <div class="field col-12 md:col-6">
+                <label for="invite-email">{{ t('Email') }}</label>
+                <InputText id="invite-email" v-model="inviteEmail" type="email" maxlength="191" placeholder="name@example.in" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="invite-mobile">{{ t('Mobile') }}</label>
+                <InputText id="invite-mobile" v-model="inviteMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="9876543210" fluid />
+                <small>{{ t('Email or mobile is required. Mobile: 10 digits, without +91 or 0.') }}</small>
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="invite-role">{{ t('Role *') }}</label>
+                <Select
+                  :model-value="inviteRole"
+                  input-id="invite-role"
+                  :options="roleSelectOptions"
+                  option-label="label"
+                  option-value="value"
+                  :placeholder="t('Select role')"
+                  @update:model-value="onRoleSelect"
+                />
+              </div>
+              <div v-if="needsInstitute" class="field col-12 md:col-6">
+                <label for="invite-institute">{{ t('Institute *') }}</label>
+                <Select
+                  v-model="inviteInstituteId"
+                  input-id="invite-institute"
+                  :options="inviteInstituteOptions"
+                  option-label="label"
+                  option-value="value"
+                  :placeholder="t('Select institute')"
+                />
+              </div>
+              <div class="col-12 flex flex-wrap gap-2">
+                <Button type="submit" :label="inviteBusy ? t('Sending…') : t('Send invitation')" :disabled="inviteBusy" />
+              </div>
+            </form>
+          </div>
+        </template>
+      </Card>
+
+      <Card>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <div class="flex flex-wrap align-items-center justify-content-between gap-2">
+              <h2 class="m-0">{{ t('Members') }}</h2>
+              <div v-if="canViewAll || filterableInstitutes.length > 1" class="flex flex-column gap-1">
+                <label for="staff-filter-institute" class="text-sm">{{ t('Filter by institute') }}</label>
+                <Select
+                  :model-value="filterInstituteId"
+                  input-id="staff-filter-institute"
+                  :options="filterInstituteOptions"
+                  option-label="label"
+                  option-value="value"
+                  @update:model-value="onFilterChange"
+                />
+              </div>
+            </div>
+
+            <FormAlert :error="error" />
+
+            <p v-if="loading && members.length === 0" class="m-0">{{ t('Loading staff…') }}</p>
+            <p v-else-if="members.length === 0" class="m-0">{{ t('No staff found.') }}</p>
+
+            <DataTable v-else :value="members">
+              <Column :header="t('Name')">
+                <template #body="{ data }"><span class="font-semibold">{{ data.name }}</span></template>
+              </Column>
+              <Column :header="t('Contact')">
+                <template #body="{ data }">
+                  <div v-if="data.email">{{ data.email }}</div>
+                  <div v-if="data.mobile" class="text-sm">{{ data.mobile }}</div>
+                  <span v-if="!data.email && !data.mobile">—</span>
+                </template>
+              </Column>
+              <Column :header="t('Role')">
+                <template #body="{ data }">
+                  {{ t(data.role_name) }}
+                  <div class="text-sm">{{ data.role_code }}</div>
+                </template>
+              </Column>
+              <Column :header="t('Institute')">
+                <template #body="{ data }">{{ data.institute_name ?? t('Organization-wide') }}</template>
+              </Column>
+              <Column :header="t('Status')">
+                <template #body="{ data }">
+                  <Tag :value="t(data.status)" :severity="data.status === 'ACTIVE' ? 'success' : 'secondary'" />
+                </template>
+              </Column>
+              <Column :header="t('Added')">
+                <template #body="{ data }">{{ formatDate(data.created_at) }}</template>
+              </Column>
+              <Column :header="t('Actions')">
+                <template #body="{ data }">
+                  <div class="flex flex-wrap align-items-center gap-2">
+                    <Button
+                      v-if="canEditPermissions(data)"
+                      as="router-link"
+                      :to="{ name: 'member-permissions', params: { membershipId: data.id } }"
+                      size="small"
+                      severity="secondary"
+                      :data-testid="`permissions-${data.id}`"
+                      :label="t('Permissions')"
+                    />
+                    <template v-if="canRevoke(data)">
+                      <template v-if="pendingRevokeId === data.id">
+                        <Button
+                          size="small"
+                          severity="danger"
+                          :disabled="revokingId === data.id"
+                          :label="revokingId === data.id ? t('Revoking…') : t('Confirm revoke')"
+                          @click="confirmRevoke(data)"
+                        />
+                        <Button size="small" severity="secondary" :label="t('Cancel')" @click="pendingRevokeId = null" />
+                      </template>
+                      <Button
+                        v-else
+                        size="small"
+                        severity="secondary"
+                        :label="t('Revoke')"
+                        @click="askRevoke(data)"
+                      />
+                    </template>
+                    <span v-else-if="data.user_id === auth.user?.id" class="text-sm">{{ t('You') }}</span>
+                    <span v-else class="text-sm">—</span>
+                  </div>
+                </template>
+              </Column>
+            </DataTable>
+          </div>
+        </template>
+      </Card>
     </template>
   </section>
 </template>

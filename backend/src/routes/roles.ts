@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { audit } from '../audit.js';
-import { authorize } from '../auth/context.js';
+import { authorize, loadAccess, requireUser } from '../auth/context.js';
 import { inTransaction, insertedId } from '../db/index.js';
 import { AppError, forbidden, notFound } from '../errors.js';
 import { assertCanGrant, rolePermissionCodes } from './invitations.js';
@@ -170,9 +170,13 @@ export function roleRoutes(app: FastifyInstance) {
   /** Current per-person overrides of one membership. */
   app.get('/orgs/:orgId/members/:membershipId/permissions', async (request) => {
     const { orgId, membershipId } = overrideParams.parse(request.params);
-    await authorize(request, orgId, null, 'members.view');
-    const membership = await app.db.selectFrom('memberships').select('id').where('id', '=', membershipId).where('organization_id', '=', orgId).executeTakeFirst();
+    const user = requireUser(request);
+    // First make sure the caller belongs to this organization, without assuming org-wide scope.
+    await loadAccess(app.db, user.id, orgId, null);
+    const membership = await app.db.selectFrom('memberships').select(['id', 'institute_id']).where('id', '=', membershipId).where('organization_id', '=', orgId).executeTakeFirst();
     if (!membership) throw notFound('Membership');
+    const scopeInstituteId = membership.institute_id === null ? null : Number(membership.institute_id);
+    await authorize(request, orgId, scopeInstituteId, 'members.view');
     const overrides = await app.db
       .selectFrom('membership_permission_overrides as o')
       .innerJoin('permissions as p', 'p.id', 'o.permission_id')

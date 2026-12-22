@@ -13,7 +13,7 @@ sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable
 sudo adduser --system --group --home /srv/iti erp
 ```
 
-Set the server time zone to UTC (the app stores UTC and shows IST in the UI):
+Set the server time zone to UTC so MySQL and the API's UTC timestamps agree:
 `sudo timedatectl set-timezone UTC`.
 
 ## 2. MySQL
@@ -66,14 +66,18 @@ TRUST_PROXY=loopback               # Nginx on the same server; set its address i
 
 ### Reference data still entered by SQL
 
-There is no platform screen or API for these yet (planned, see ROADMAP). Until then, insert them
+Trades, trade subjects, academic sessions and exam cycles are maintained by platform administrators
+in the web app (and through the corresponding `/platform/...` APIs), with validation and audit
+logging. These masters still have no platform API or screen (planned, see ROADMAP), so insert them
 with SQL as the platform operator:
 
 - `plans` — your real prices and limits (the seed adds only a 30-day TRIAL plan)
-- `cts_trades` and `trade_subjects` — the DGT trades your customers run
-- `academic_sessions` and `academic_intakes` — from the DGT calendar order for each session
-- `exam_cycles` — from each AITT circular
+- `academic_intakes` — from the DGT calendar order for each session; editing an intake with a
+  source-order date history is not built yet
 - `normative_fee_yearly` — once Bihar DET confirms the yearly amounts
+
+Other regulatory lookup rows that come from the seeds (for example `state_reservation_rules`,
+`state_trade_eligibility` and `horizontal_quotas`) also have no editor yet and remain SQL-managed.
 
 ### First organization: delivering the invitation
 

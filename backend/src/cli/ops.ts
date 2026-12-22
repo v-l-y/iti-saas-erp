@@ -12,7 +12,7 @@
 import { sql } from 'kysely';
 import { hashPassword, passwordProblem } from '../auth/crypto.js';
 import { loadConfig } from '../config.js';
-import { createDatabase, type Database } from '../db/index.js';
+import { createDatabase, type Database, type Tx } from '../db/index.js';
 
 const args = process.argv.slice(2);
 const command = args[0];
@@ -37,7 +37,7 @@ async function findUser(db: Database, login: string) {
   return { id: Number(user.id), name: user.name, status: user.status };
 }
 
-async function log(db: Database, action: string, entityType: string, entityId: number, organizationId: number | null, data: unknown) {
+async function log(db: Database | Tx, action: string, entityType: string, entityId: number, organizationId: number | null, data: unknown) {
   await db
     .insertInto('audit_logs')
     .values({ organization_id: organizationId, action, entity_type: entityType, entity_id: entityId, new_data: JSON.stringify(data), request_id: 'cli' })
@@ -54,33 +54,46 @@ try {
       const problem = passwordProblem(password);
       if (problem) fail(problem);
       const user = await findUser(db, login);
+      const passwordHash = await hashPassword(password);
       await db.transaction().execute(async (tx) => {
-        await tx.updateTable('users').set({ password_hash: await hashPassword(password), password_changed_at: sql<Date>`UTC_TIMESTAMP()`, status: 'ACTIVE' }).where('id', '=', user.id).execute();
+        await tx.updateTable('users').set({ password_hash: passwordHash, password_changed_at: sql<Date>`UTC_TIMESTAMP()`, status: 'ACTIVE' }).where('id', '=', user.id).execute();
         await tx.updateTable('auth_sessions').set({ revoked_at: sql<Date>`UTC_TIMESTAMP()` }).where('user_id', '=', user.id).where('revoked_at', 'is', null).execute();
         await tx.deleteFrom('login_attempts').where('user_id', '=', user.id).where('succeeded', '=', 0).execute();
+        await log(tx, 'OPS_PASSWORD_RESET', 'user', user.id, null, { login });
       });
-      await log(db, 'OPS_PASSWORD_RESET', 'user', user.id, null, { login });
       console.log(`Password reset for ${user.name}; their sessions were signed out.`);
       break;
     }
     case 'revoke-sessions': {
       if (flag('all')) {
-        const r = await db.updateTable('auth_sessions').set({ revoked_at: sql<Date>`UTC_TIMESTAMP()` }).where('revoked_at', 'is', null).executeTakeFirst();
-        await log(db, 'OPS_ALL_SESSIONS_REVOKED', 'auth_session', 0, null, { count: Number(r.numUpdatedRows) });
-        console.log(`Signed out ${r.numUpdatedRows} sessions.`);
+        const count = await db.transaction().execute(async (tx) => {
+          const r = await tx.updateTable('auth_sessions').set({ revoked_at: sql<Date>`UTC_TIMESTAMP()` }).where('revoked_at', 'is', null).executeTakeFirst();
+          const n = Number(r.numUpdatedRows);
+          await log(tx, 'OPS_ALL_SESSIONS_REVOKED', 'auth_session', 0, null, { count: n });
+          return n;
+        });
+        console.log(`Signed out ${count} sessions.`);
         break;
       }
       const user = await findUser(db, opt('login') ?? fail('--login or --all is required'));
-      const r = await db.updateTable('auth_sessions').set({ revoked_at: sql<Date>`UTC_TIMESTAMP()` }).where('user_id', '=', user.id).where('revoked_at', 'is', null).executeTakeFirst();
-      await log(db, 'OPS_SESSIONS_REVOKED', 'user', user.id, null, { count: Number(r.numUpdatedRows) });
-      console.log(`Signed out ${r.numUpdatedRows} sessions of ${user.name}.`);
+      const count = await db.transaction().execute(async (tx) => {
+        const r = await tx.updateTable('auth_sessions').set({ revoked_at: sql<Date>`UTC_TIMESTAMP()` }).where('user_id', '=', user.id).where('revoked_at', 'is', null).executeTakeFirst();
+        const n = Number(r.numUpdatedRows);
+        await log(tx, 'OPS_SESSIONS_REVOKED', 'user', user.id, null, { count: n });
+        return n;
+      });
+      console.log(`Signed out ${count} sessions of ${user.name}.`);
       break;
     }
     case 'unlock-login': {
       const login = (opt('login') ?? fail('--login is required')).toLowerCase();
-      const r = await db.deleteFrom('login_attempts').where('login_identifier', '=', login).where('succeeded', '=', 0).executeTakeFirst();
-      await log(db, 'OPS_LOGIN_UNLOCKED', 'login', 0, null, { login, cleared: Number(r.numDeletedRows) });
-      console.log(`Cleared ${r.numDeletedRows} failed attempts for ${login}.`);
+      const cleared = await db.transaction().execute(async (tx) => {
+        const r = await tx.deleteFrom('login_attempts').where('login_identifier', '=', login).where('succeeded', '=', 0).executeTakeFirst();
+        const n = Number(r.numDeletedRows);
+        await log(tx, 'OPS_LOGIN_UNLOCKED', 'login', 0, null, { login, cleared: n });
+        return n;
+      });
+      console.log(`Cleared ${cleared} failed attempts for ${login}.`);
       break;
     }
     case 'set-org-status': {
@@ -91,8 +104,10 @@ try {
       if (status === 'SUSPENDED' && !reason) fail('--reason is required when suspending');
       const org = await db.selectFrom('organizations').select(['id', 'status']).where('code', '=', code).executeTakeFirst();
       if (!org) fail(`No organization with code ${code}`);
-      await db.updateTable('organizations').set({ status, suspended_reason: status === 'SUSPENDED' ? reason! : null }).where('id', '=', org.id).execute();
-      await log(db, 'OPS_ORG_STATUS', 'organization', Number(org.id), Number(org.id), { from: org.status, to: status, reason });
+      await db.transaction().execute(async (tx) => {
+        await tx.updateTable('organizations').set({ status, suspended_reason: status === 'SUSPENDED' ? reason! : null }).where('id', '=', org.id).execute();
+        await log(tx, 'OPS_ORG_STATUS', 'organization', Number(org.id), Number(org.id), { from: org.status, to: status, reason });
+      });
       console.log(`Organization ${code}: ${org.status} -> ${status}${status === 'SUSPENDED' || status === 'CANCELLED' ? ' (read-only now)' : ''}`);
       break;
     }

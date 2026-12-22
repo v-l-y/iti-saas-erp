@@ -2,6 +2,12 @@
 import { t } from '../i18n';
 import { computed } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import Message from 'primevue/message';
+import Select from 'primevue/select';
+import Tag from 'primevue/tag';
+import Toolbar from 'primevue/toolbar';
 import { useAuthStore } from '../stores/auth';
 import LanguageToggle from './LanguageToggle.vue';
 
@@ -13,6 +19,8 @@ const showOrganization = computed(() => auth.canOrg('org.view'));
 const showStaff = computed(() => auth.canAnywhere('members.view'));
 const showRoles = computed(() => auth.canOrg('members.view'));
 const showSetup = computed(() => auth.canAnywhere('setup.view'));
+const showAdmission = computed(() => auth.canAnywhere('admission.view'));
+const showFees = computed(() => auth.canAnywhere('fees.view'));
 const showPlatform = computed(() => auth.user?.userType === 'PLATFORM');
 const hasNav = computed(() => auth.memberships.length > 0 || showPlatform.value);
 
@@ -21,8 +29,13 @@ const roleSummary = computed(() => {
   return codes.join(', ');
 });
 
-async function onOrganizationChange(event: Event): Promise<void> {
-  const orgId = Number((event.target as HTMLSelectElement).value);
+const orgOptions = computed(() => auth.organizations.map((org) => ({ value: org.id, label: org.name })));
+const instituteOptions = computed(() =>
+  auth.institutes.map((inst) => ({ value: inst.id, label: inst.official_name })),
+);
+
+async function onOrgChange(value: number | null): Promise<void> {
+  const orgId = value;
   if (!orgId || orgId === auth.activeOrgId) return;
   await auth.selectOrganization(orgId);
   if (route.name === 'organization' && !auth.canOrg('org.view')) {
@@ -31,12 +44,13 @@ async function onOrganizationChange(event: Event): Promise<void> {
     void router.replace({ name: 'institutes' });
   } else if ((route.name === 'shifts' || route.name === 'trade-units' || route.name === 'seat-matrix') && !auth.canAnywhere('setup.view')) {
     void router.replace({ name: 'institutes' });
+  } else if (route.meta.permission && !auth.canAnywhere(route.meta.permission as never)) {
+    void router.replace({ name: 'institutes' });
   }
 }
 
-function onInstituteChange(event: Event): void {
-  const value = (event.target as HTMLSelectElement).value;
-  auth.selectInstitute(value ? Number(value) : null);
+function onInstituteChange(value: number | null): void {
+  auth.selectInstitute(value ?? null);
 }
 
 async function onLogout(): Promise<void> {
@@ -46,91 +60,160 @@ async function onLogout(): Promise<void> {
 </script>
 
 <template>
-  <div class="app-shell">
-    <header class="app-header">
-      <div class="header-row">
-        <RouterLink to="/institutes" class="brand">
-          <span class="brand-mark" aria-hidden="true">ITI</span>
-          <span class="brand-text">SaaS ERP</span>
-        </RouterLink>
+  <div class="flex flex-column min-h-screen">
+    <header class="sticky top-0 z-5">
+      <Toolbar>
+        <template #start>
+          <div class="flex flex-wrap align-items-center gap-2">
+            <RouterLink to="/institutes" class="flex align-items-center gap-2 text-decoration-none">
+              <Tag value="ITI" />
+              <span class="font-bold text-lg">SaaS ERP</span>
+            </RouterLink>
 
-        <div class="header-controls">
-          <label v-if="auth.organizations.length > 0" class="switcher">
-            <span>{{ t('Organization') }}</span>
-            <select
-              :aria-label="t('Organization')"
-              :value="auth.activeOrgId ?? ''"
-              :disabled="auth.organizations.length < 2"
-              @change="onOrganizationChange"
-            >
-              <option v-for="org in auth.organizations" :key="org.id" :value="org.id">
-                {{ org.name }}
-              </option>
-            </select>
-          </label>
-
-          <label v-if="auth.institutes.length > 0" class="switcher">
-            <span>{{ t('Institute') }}</span>
-            <select :aria-label="t('Institute')" :value="auth.activeInstituteId ?? ''" @change="onInstituteChange">
-              <option v-for="inst in auth.institutes" :key="inst.id" :value="inst.id">
-                {{ inst.official_name }}
-              </option>
-            </select>
-          </label>
-
-          <div class="user-box">
-            <span class="user-name">{{ auth.user?.name }}</span>
-            <span v-if="roleSummary" class="user-role">{{ roleSummary }}</span>
+            <nav v-if="hasNav" class="flex flex-wrap align-items-center gap-1" :aria-label="t('Main navigation')">
+              <Button
+                v-if="showPlatform"
+                as="router-link"
+                :to="{ name: 'platform-organizations' }"
+                variant="text"
+                size="small"
+                :label="t('All organizations')"
+              />
+              <Button
+                v-if="showPlatform"
+                as="router-link"
+                :to="{ name: 'platform-masters' }"
+                variant="text"
+                size="small"
+                :label="t('Masters')"
+              />
+              <Button
+                v-if="auth.memberships.length > 0"
+                as="router-link"
+                :to="{ name: 'institutes' }"
+                variant="text"
+                size="small"
+                :label="t('Institutes')"
+              />
+              <Button
+                v-if="showOrganization"
+                as="router-link"
+                :to="{ name: 'organization' }"
+                variant="text"
+                size="small"
+                :label="t('Organization')"
+              />
+              <Button
+                v-if="showStaff"
+                as="router-link"
+                :to="{ name: 'staff' }"
+                variant="text"
+                size="small"
+                :label="t('Staff')"
+              />
+              <Button
+                v-if="showRoles"
+                as="router-link"
+                :to="{ name: 'roles' }"
+                variant="text"
+                size="small"
+                :label="t('Roles')"
+              />
+              <template v-if="showSetup">
+                <Button as="router-link" :to="{ name: 'shifts' }" variant="text" size="small" :label="t('Shifts')" />
+                <Button
+                  as="router-link"
+                  :to="{ name: 'trade-units' }"
+                  variant="text"
+                  size="small"
+                  :label="t('Trade units (ITSU)')"
+                />
+                <Button
+                  as="router-link"
+                  :to="{ name: 'seat-matrix' }"
+                  variant="text"
+                  size="small"
+                  :label="t('Seat matrix')"
+                />
+              </template>
+              <template v-if="showAdmission">
+                <Button as="router-link" :to="{ name: 'students' }" variant="text" size="small" :label="t('Students')" />
+                <Button as="router-link" :to="{ name: 'batches' }" variant="text" size="small" :label="t('Batches')" />
+                <Button as="router-link" :to="{ name: 'admissions' }" variant="text" size="small" :label="t('Admissions')" />
+                <Button as="router-link" :to="{ name: 'enrollments' }" variant="text" size="small" :label="t('Enrollments')" />
+              </template>
+              <template v-if="showFees">
+                <Button as="router-link" :to="{ name: 'fee-setup' }" variant="text" size="small" :label="t('Fee setup')" />
+                <Button as="router-link" :to="{ name: 'fee-accounts' }" variant="text" size="small" :label="t('Fee accounts')" />
+                <Button as="router-link" :to="{ name: 'fee-collection' }" variant="text" size="small" :label="t('Fee collection')" />
+                <Button as="router-link" :to="{ name: 'fee-approvals' }" variant="text" size="small" :label="t('Fee approvals')" />
+                <Button as="router-link" :to="{ name: 'fee-reports' }" variant="text" size="small" :label="t('Fee reports')" />
+              </template>
+            </nav>
           </div>
-
-          <LanguageToggle />
-          <button type="button" class="btn btn-secondary btn-small" @click="onLogout">{{ t('Log out') }}</button>
-        </div>
-      </div>
-
-      <nav v-if="hasNav" class="app-nav" :aria-label="t('Main navigation')">
-        <RouterLink v-if="showPlatform" :to="{ name: 'platform-organizations' }" class="nav-link">
-          {{ t('All organizations') }}
-        </RouterLink>
-        <RouterLink v-if="showPlatform" :to="{ name: 'platform-masters' }" class="nav-link">
-          {{ t('Masters') }}
-        </RouterLink>
-        <RouterLink v-if="auth.memberships.length > 0" :to="{ name: 'institutes' }" class="nav-link">{{ t('Institutes') }}</RouterLink>
-        <RouterLink v-if="showOrganization" :to="{ name: 'organization' }" class="nav-link">
-          {{ t('Organization') }}
-        </RouterLink>
-        <RouterLink v-if="showStaff" :to="{ name: 'staff' }" class="nav-link">{{ t('Staff') }}</RouterLink>
-        <RouterLink v-if="showRoles" :to="{ name: 'roles' }" class="nav-link">{{ t('Roles') }}</RouterLink>
-        <template v-if="showSetup">
-          <RouterLink :to="{ name: 'shifts' }" class="nav-link">{{ t('Shifts') }}</RouterLink>
-          <RouterLink :to="{ name: 'trade-units' }" class="nav-link">{{ t('Trade units (ITSU)') }}</RouterLink>
-          <RouterLink :to="{ name: 'seat-matrix' }" class="nav-link">{{ t('Seat matrix') }}</RouterLink>
         </template>
-      </nav>
+
+        <template #end>
+          <div class="flex flex-wrap align-items-center gap-3">
+            <div v-if="auth.organizations.length > 0" class="flex flex-column gap-1">
+              <label for="header-org" class="text-sm">{{ t('Organization') }}</label>
+              <Select
+                input-id="header-org"
+                :model-value="auth.activeOrgId"
+                :options="orgOptions"
+                option-label="label"
+                option-value="value"
+                :disabled="auth.organizations.length < 2"
+                @update:model-value="onOrgChange"
+              />
+            </div>
+
+            <div v-if="auth.institutes.length > 0" class="flex flex-column gap-1">
+              <label for="header-institute" class="text-sm">{{ t('Institute') }}</label>
+              <Select
+                input-id="header-institute"
+                :model-value="auth.activeInstituteId"
+                :options="instituteOptions"
+                option-label="label"
+                option-value="value"
+                :placeholder="t('Select institute')"
+                @update:model-value="onInstituteChange"
+              />
+            </div>
+
+            <div class="flex flex-column text-sm">
+              <span class="font-semibold">{{ auth.user?.name }}</span>
+              <span v-if="roleSummary" class="text-sm">{{ roleSummary }}</span>
+            </div>
+
+            <LanguageToggle />
+            <Button size="small" severity="secondary" :label="t('Log out')" @click="onLogout" />
+          </div>
+        </template>
+      </Toolbar>
     </header>
 
-    <main class="app-main">
-      <div v-if="auth.memberships.length === 0 && !showPlatform" class="card empty-state">
-        <h1>{{ t('No organization access') }}</h1>
-        <p>
-          {{ t('Your account is not an active member of any organization yet. Ask your organization administrator for an invitation, or contact support.') }}
-        </p>
-        <button type="button" class="btn btn-primary" @click="onLogout">{{ t('Log out') }}</button>
-      </div>
+    <main class="w-full px-3 py-4 md:px-5">
+      <Card v-if="auth.memberships.length === 0 && !showPlatform">
+        <template #content>
+          <div class="flex flex-column gap-3 align-items-start">
+            <h1 class="m-0">{{ t('No organization access') }}</h1>
+            <p class="m-0">
+              {{ t('Your account is not an active member of any organization yet. Ask your organization administrator for an invitation, or contact support.') }}
+            </p>
+            <Button :label="t('Log out')" @click="onLogout" />
+          </div>
+        </template>
+      </Card>
 
-      <template v-else>
-        <div
-          v-if="auth.readOnly"
-          class="alert alert-warning"
-          role="status"
-          data-testid="read-only-banner"
-        >
-          <p class="alert-message">
+      <div v-else class="flex flex-column gap-3">
+        <Message v-if="auth.readOnly" severity="warn" :closable="false" role="status" data-testid="read-only-banner">
+          <span class="font-semibold">
             {{ t('This organization is {status}. Data is read-only; changes are not allowed.', { status: t(auth.activeOrganization?.status ?? '') }) }}
-          </p>
-        </div>
+          </span>
+        </Message>
         <RouterView />
-      </template>
+      </div>
     </main>
   </div>
 </template>

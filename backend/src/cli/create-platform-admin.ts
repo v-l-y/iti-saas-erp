@@ -6,7 +6,7 @@
  */
 import { hashPassword, passwordProblem } from '../auth/crypto.js';
 import { loadConfig } from '../config.js';
-import { createDatabase } from '../db/index.js';
+import { createDatabase, insertedId } from '../db/index.js';
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -30,7 +30,15 @@ if (problem) {
 const config = loadConfig();
 const db = createDatabase(config.DATABASE_URL, config.DATABASE_SOCKET);
 try {
-  await db.insertInto('users').values({ name, email, user_type: 'PLATFORM', password_hash: await hashPassword(password) }).execute();
+  const passwordHash = await hashPassword(password);
+  await db.transaction().execute(async (tx) => {
+    const inserted = await tx.insertInto('users').values({ name, email, user_type: 'PLATFORM', password_hash: passwordHash }).executeTakeFirstOrThrow();
+    const userId = insertedId(inserted);
+    await tx.insertInto('audit_logs').values({
+      action: 'PLATFORM_ADMIN_CREATED', entity_type: 'user', entity_id: userId,
+      new_data: JSON.stringify({ email, name, userType: 'PLATFORM' }), request_id: 'cli',
+    }).execute();
+  });
   console.log(`Platform administrator ${email} created.`);
 } finally {
   await db.destroy();

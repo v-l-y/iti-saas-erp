@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { t } from '../i18n';
 import { computed, onMounted, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import Button from 'primevue/button';
+import Card from 'primevue/card';
+import Column from 'primevue/column';
+import DataTable from 'primevue/datatable';
+import InputText from 'primevue/inputtext';
+import Message from 'primevue/message';
 import { api } from '../api';
 import type { Shift, ShiftBody } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
@@ -99,86 +104,95 @@ watch(
 </script>
 
 <template>
-  <section class="page">
-    <div class="page-head">
+  <section class="flex flex-column gap-3">
+    <div class="flex flex-wrap align-items-start justify-content-between gap-3">
       <div>
-        <h1>{{ t('Shifts') }}</h1>
-        <p class="muted">
+        <h1 class="m-0">{{ t('Shifts') }}</h1>
+        <p class="m-0 mt-1">
           {{ auth.activeInstitute?.official_name ?? t('No institute selected') }}
         </p>
       </div>
     </div>
 
-    <div v-if="instituteId === null" class="card empty-state">
-      <p>{{ t('Select an institute in the header to manage shifts.') }}</p>
-      <RouterLink v-if="auth.canOrg('institute.manage')" :to="{ name: 'institute-new' }" class="btn btn-primary">
-        {{ t('Add institute') }}
-      </RouterLink>
-    </div>
+    <Card v-if="instituteId === null">
+      <template #content>
+        <div class="flex flex-column gap-3 align-items-start">
+          <p class="m-0">{{ t('Select an institute in the header to manage shifts.') }}</p>
+          <Button
+            v-if="auth.canOrg('institute.manage')"
+            as="router-link"
+            :to="{ name: 'institute-new' }"
+            :label="t('Add institute')"
+          />
+        </div>
+      </template>
+    </Card>
 
-    <div v-else-if="!canView" class="card">
-      <p>{{ t('You do not have permission to view shifts for this institute.') }}</p>
-    </div>
+    <Card v-else-if="!canView">
+      <template #content>
+        <p class="m-0">{{ t('You do not have permission to view shifts for this institute.') }}</p>
+      </template>
+    </Card>
 
     <template v-else>
-      <div v-if="success" class="alert alert-success" role="status">{{ success }}</div>
+      <Message v-if="success" severity="success" :closable="false" role="status">{{ success }}</Message>
       <FormAlert :error="error" />
 
-      <div v-if="canManage" class="card">
-        <h2>{{ t('Add shift') }}</h2>
-        <FormAlert :error="formError" />
-        <form class="form-grid" novalidate @submit.prevent="addShift">
-          <div class="field">
-            <label for="shift-code">{{ t('Shift code *') }}</label>
-            <input id="shift-code" v-model="code" type="text" required maxlength="20" placeholder="S1" />
-            <p class="hint">{{ t('Example: S1, S2') }}</p>
+      <Card v-if="canManage">
+        <template #title>{{ t('Add shift') }}</template>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <FormAlert :error="formError" />
+            <form class="grid formgrid" novalidate @submit.prevent="addShift">
+              <div class="field col-12 md:col-6">
+                <label for="shift-code">{{ t('Shift code *') }}</label>
+                <InputText id="shift-code" v-model="code" type="text" required maxlength="20" placeholder="S1" fluid />
+                <small>{{ t('Example: S1, S2') }}</small>
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="shift-name">{{ t('Shift name *') }}</label>
+                <InputText id="shift-name" v-model="name" type="text" required maxlength="60" :placeholder="t('Shift 1')" fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="shift-start">{{ t('Start time *') }}</label>
+                <InputText id="shift-start" v-model="startTime" type="time" required fluid />
+              </div>
+              <div class="field col-12 md:col-6">
+                <label for="shift-end">{{ t('End time *') }}</label>
+                <InputText id="shift-end" v-model="endTime" type="time" required fluid />
+                <small>{{ t('End time must be after start time.') }}</small>
+              </div>
+              <div class="col-12 flex flex-wrap gap-2">
+                <Button type="submit" :label="saving ? t('Adding…') : t('Add shift')" :disabled="saving" />
+              </div>
+            </form>
           </div>
-          <div class="field">
-            <label for="shift-name">{{ t('Shift name *') }}</label>
-            <input id="shift-name" v-model="name" type="text" required maxlength="60" :placeholder="t('Shift 1')" />
-          </div>
-          <div class="field">
-            <label for="shift-start">{{ t('Start time *') }}</label>
-            <input id="shift-start" v-model="startTime" type="time" required />
-          </div>
-          <div class="field">
-            <label for="shift-end">{{ t('End time *') }}</label>
-            <input id="shift-end" v-model="endTime" type="time" required />
-            <p class="hint">{{ t('End time must be after start time.') }}</p>
-          </div>
-          <div class="form-actions field-wide">
-            <button type="submit" class="btn btn-primary" :disabled="saving">
-              {{ saving ? t('Adding…') : t('Add shift') }}
-            </button>
-          </div>
-        </form>
-      </div>
+        </template>
+      </Card>
 
-      <div class="card">
-        <h2>{{ t('Institute shifts') }}</h2>
-        <div v-if="loading && shifts.length === 0" class="muted">{{ t('Loading shifts…') }}</div>
-        <p v-else-if="shifts.length === 0" class="muted">{{ t('No shifts added yet.') }}</p>
-        <div v-else class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>{{ t('Code') }}</th>
-                <th>{{ t('Name') }}</th>
-                <th>{{ t('Start time') }}</th>
-                <th>{{ t('End time') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="shift in shifts" :key="shift.id">
-                <td><code>{{ shift.code }}</code></td>
-                <td>{{ shift.name }}</td>
-                <td>{{ formatTime(shift.start_time) }}</td>
-                <td>{{ formatTime(shift.end_time) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <Card>
+        <template #title>{{ t('Institute shifts') }}</template>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <p v-if="loading && shifts.length === 0" class="m-0">{{ t('Loading shifts…') }}</p>
+            <p v-else-if="shifts.length === 0" class="m-0">{{ t('No shifts added yet.') }}</p>
+            <DataTable v-else :value="shifts">
+              <Column :header="t('Code')">
+                <template #body="{ data }"><code>{{ data.code }}</code></template>
+              </Column>
+              <Column :header="t('Name')">
+                <template #body="{ data }">{{ data.name }}</template>
+              </Column>
+              <Column :header="t('Start time')">
+                <template #body="{ data }">{{ formatTime(data.start_time) }}</template>
+              </Column>
+              <Column :header="t('End time')">
+                <template #body="{ data }">{{ formatTime(data.end_time) }}</template>
+              </Column>
+            </DataTable>
+          </div>
+        </template>
+      </Card>
     </template>
   </section>
 </template>

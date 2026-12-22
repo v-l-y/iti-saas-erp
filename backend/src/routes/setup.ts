@@ -18,6 +18,8 @@ export const shiftBody = z.object({
   end_time: time,
 });
 
+const trainingMode = z.enum(['REGULAR', 'DST']);
+
 const unitFields = {
   cts_trade_id: id,
   shift_id: id,
@@ -25,13 +27,15 @@ const unitFields = {
   unit_no: z.number().int().min(1).max(40),
   itsu_code: z.string().trim().max(50).nullish(),
   affiliation_body: z.enum(['NCVT', 'SCVT']),
-  training_mode: z.enum(['REGULAR', 'DST']).default('REGULAR'),
+  training_mode: trainingMode,
   affiliation_order_ref: z.string().trim().max(255).nullish(),
   affiliated_from: isoDate.nullish(),
   affiliated_to: isoDate.nullish(),
   sanctioned_seats: z.number().int().min(1).max(60),
 };
-export const unitBody = z.object(unitFields);
+// Only creation defaults training_mode. Applying a default inside the partial update schema
+// would silently turn every DST unit into a regular one on an unrelated PATCH.
+export const unitBody = z.object({ ...unitFields, training_mode: trainingMode.default('REGULAR') });
 export const unitUpdate = z
   .object({ ...unitFields, status: z.enum(['ACTIVE', 'SUSPENDED', 'DE_AFFILIATED']) })
   .omit({ cts_trade_id: true })
@@ -69,7 +73,8 @@ type UnitState = {
  * (shift codes from THIRD_SHIFT_SIDH_CODES); a de-affiliated unit cannot be revived.
  */
 async function validateTradeUnit(db: Database, config: Config, next: UnitState, before?: UnitState) {
-  const trade = await db.selectFrom('cts_trades').select(['id', 'duration_months', 'status']).where('id', '=', next.cts_trade_id).executeTakeFirst();
+  // Lock the trade row so a concurrent platform edit of duration/status cannot invalidate the unit.
+  const trade = await db.selectFrom('cts_trades').select(['id', 'duration_months', 'status']).where('id', '=', next.cts_trade_id).forUpdate().executeTakeFirst();
   if (!trade || (trade.status !== 'ACTIVE' && !before)) throw new AppError(422, 'UNKNOWN_TRADE', 'Trade not found or inactive');
   if ([6, 7, 8].includes(next.sidh_shift_no) && trade.duration_months !== 6) {
     throw new AppError(422, 'SHIFT_NOT_ALLOWED', 'SIDH shifts 6, 7, 8 are only for 6-month trades (session II)');
@@ -132,8 +137,8 @@ export function setupRoutes(app: FastifyInstance, config: Config) {
     const { orgId, instId } = instParams.parse(request.params);
     await authorize(request, orgId, instId, 'setup.manage');
     const body = unitBody.parse(request.body);
-    await validateTradeUnit(app.db, config, { cts_trade_id: body.cts_trade_id, sidh_shift_no: body.sidh_shift_no, training_mode: body.training_mode, status: 'ACTIVE' });
     const unitId = await inTransaction(app.db, async (tx) => {
+      await validateTradeUnit(tx, config, { cts_trade_id: body.cts_trade_id, sidh_shift_no: body.sidh_shift_no, training_mode: body.training_mode, status: 'ACTIVE' });
       const newId = insertedId(await tx.insertInto('trade_units').values({ ...body, organization_id: orgId, institute_id: instId }).executeTakeFirstOrThrow());
       await audit(tx, request, { organizationId: orgId, instituteId: instId, action: 'TRADE_UNIT_CREATED', entityType: 'trade_unit', entityId: newId, newData: body });
       return newId;

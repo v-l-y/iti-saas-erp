@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import SeatMatrixView from '../src/views/SeatMatrixView.vue';
 import { clearToken } from '../src/auth/token';
-import { createTestContext, membership, mockResponse, stubFetch } from './helpers';
+import { createTestContext, membership, mockResponse, selectValue, stubFetch } from './helpers';
 
 afterEach(() => {
   clearToken();
@@ -84,7 +84,7 @@ describe('SeatMatrixView', () => {
     const wrapper = mount(SeatMatrixView, { global: { plugins: [pinia, router] } });
     await flushPromises();
 
-    expect((wrapper.find('[data-testid="seat-matrix-session"]').element as HTMLSelectElement).value).toBe('7');
+    expect(selectValue(wrapper, '[data-testid="seat-matrix-session"]')).toBe('7');
     expect((wrapper.find('[data-testid="seat-seats-41"]').element as HTMLInputElement).value).toBe('18');
     expect((wrapper.find('[data-testid="seat-instructors-41"]').element as HTMLInputElement).value).toBe('2');
     // Unit 42 has no saved row yet.

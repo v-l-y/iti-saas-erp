@@ -118,6 +118,42 @@ export interface PlanSummary {
   trial_days: number;
 }
 
+export interface PlanFeature {
+  feature_code: string;
+  is_enabled: number;
+  limit_value: number | null;
+}
+
+export interface ManagedPlan extends PlanSummary {
+  id: number;
+  is_public: number;
+  status: 'ACTIVE' | 'RETIRED';
+  features: PlanFeature[];
+}
+
+export interface PlanFeatureInput {
+  feature_code: string;
+  is_enabled?: boolean;
+  limit_value?: number | null;
+}
+
+export interface PlanBody {
+  code: string;
+  name: string;
+  billing_cycle: 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
+  price: number;
+  currency?: string;
+  max_institutes?: number | null;
+  max_students?: number | null;
+  max_users?: number | null;
+  trial_days?: number;
+  is_public?: boolean;
+  status?: 'ACTIVE' | 'RETIRED';
+  features?: PlanFeatureInput[];
+}
+
+export type PlanUpdateBody = Omit<Partial<PlanBody>, 'code'>;
+
 /** A row of GET /platform/organizations (platform administrators only). */
 export interface PlatformOrganization {
   id: number;
@@ -336,4 +372,641 @@ export interface ExamCycle {
 export interface PermissionOverride {
   permission_code: string;
   effect: 'GRANT' | 'DENY';
+}
+
+// —— Masters added with admissions and fees ——
+export interface ReservationCategory {
+  id: number;
+  state_id: number | null;
+  code: string;
+  name: string;
+  sidh_category: 'GENERAL' | 'OBC' | 'SC' | 'ST';
+}
+
+// —— Students and documents ——
+export type Gender = 'MALE' | 'FEMALE' | 'OTHERS';
+export type Qualification = '8TH' | '10TH' | '12TH' | 'DIPLOMA' | 'GRADUATE_AND_ABOVE';
+export type PwdCategory = 'BLIND' | 'DEAF' | 'MOTOR_DISABILITY' | 'MENTAL_DISABILITY';
+export type DocType = 'PHOTO' | 'SIGNATURE' | 'AADHAAR' | 'CASTE' | 'INCOME' | 'RESIDENCE' | 'EWS' | 'PWD' | 'MARKSHEET' | 'TC' | 'MIGRATION' | 'OTHER';
+
+export interface Student {
+  id: number;
+  organization_id: number;
+  home_institute_id: number;
+  student_code: string;
+  full_name: string;
+  full_name_hi: string | null;
+  father_name: string;
+  mother_name: string;
+  guardian_name: string | null;
+  guardian_relation: string | null;
+  date_of_birth: string;
+  gender: Gender;
+  reservation_category_id: number;
+  is_ews: number | boolean;
+  is_pwd: number | boolean;
+  pwd_category: PwdCategory | null;
+  sidh_highest_qualification: Qualification;
+  aadhaar_last4: string | null;
+  apaar_id: string | null;
+  mobile: string;
+  email: string | null;
+  address_line?: string;
+  village_city: string;
+  district_id: number;
+  state_id: number;
+  domicile_state_id: number | null;
+  pin_code?: string;
+  enrollment_id?: number | null;
+  enrollment_status?: string | null;
+}
+
+export interface StudentDocument {
+  id: number;
+  doc_type: DocType;
+  document_number: string | null;
+  issued_by: string | null;
+  issue_date: string | null;
+  status: 'UPLOADED' | 'VERIFIED' | 'REJECTED';
+  remarks: string | null;
+  verified_at: string | null;
+  created_at: string;
+  file_id?: number;
+  original_name: string;
+  mime_type: string;
+  size_bytes: number;
+}
+
+export interface StudentBody {
+  home_institute_id: number;
+  student_code?: string;
+  full_name: string;
+  father_name: string;
+  mother_name: string;
+  date_of_birth: string;
+  gender: Gender;
+  reservation_category_id: number;
+  is_ews?: boolean;
+  is_pwd?: boolean;
+  pwd_category?: PwdCategory | null;
+  sidh_highest_qualification: Qualification;
+  aadhaar_last4?: string | null;
+  apaar_id?: string | null;
+  mobile: string;
+  email?: string | null;
+  address_line: string;
+  village_city: string;
+  district_id: number;
+  state_id: number;
+  pin_code: string;
+}
+
+export interface StudentDocumentBody {
+  doc_type: DocType;
+  document_number?: string | null;
+  issued_by?: string | null;
+  issue_date?: string | null;
+  remarks?: string | null;
+  original_name: string;
+  mime_type: string;
+  content_base64: string;
+}
+
+// —— Batches, admissions and enrollments ——
+export interface Batch {
+  id: number;
+  institute_id: number;
+  trade_unit_id: number;
+  academic_intake_id: number;
+  batch_code: string;
+  seat_capacity: number;
+  status: string;
+  trade_name: string;
+  duration_months: number;
+  unit_no: number;
+  sidh_shift_no: number;
+  training_pattern: string;
+  admission_start_date: string | null;
+  admission_end_date: string;
+  training_start_date: string | null;
+  training_period_end_date: string | null;
+  session_label: string;
+}
+
+export interface BatchBody {
+  trade_unit_id: number;
+  academic_intake_id: number;
+  batch_code?: string;
+  seat_capacity?: number;
+}
+
+export type AdmissionMode = 'MERIT' | 'ITICAT' | 'COUNSELLING' | 'DIRECTORATE_ENROLLMENT' | 'DIRECT' | 'MANAGEMENT';
+export type AdmissionStatus = 'DRAFT' | 'SUBMITTED' | 'UNDER_REVIEW' | 'RETURNED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+export type EnrollmentStatus = 'PROVISIONAL' | 'ACTIVE' | 'COMPLETED' | 'WITHDRAWN' | 'CANCELLED' | 'TRANSFERRED_OUT' | 'DEACTIVATED';
+
+export interface Admission {
+  id: number;
+  institute_id: number;
+  student_id: number;
+  batch_id: number;
+  application_number: string;
+  state_reg_number: string | null;
+  trainee_type: 'REGULAR' | 'PRIVATE';
+  application_date: string;
+  admission_date: string | null;
+  admission_mode: AdmissionMode;
+  iticat_roll_number: string | null;
+  merit_rank: number | null;
+  seat_category_id: number;
+  horizontal_quota_id: number | null;
+  seat_pool: string;
+  counselling_round: string;
+  seat_district_id?: number | null;
+  status: AdmissionStatus;
+  reviewed_at: string | null;
+  review_remarks: string | null;
+  student_code: string;
+  student_name: string;
+  mobile: string;
+  batch_code: string;
+  enrollment_id: number | null;
+  enrollment_status: EnrollmentStatus | null;
+  medical_fit_on?: string | null;
+  medical_certificate_file_id?: number | null;
+}
+
+export interface AdmissionBody {
+  student_id: number;
+  batch_id: number;
+  trainee_type?: 'REGULAR' | 'PRIVATE';
+  application_date?: string;
+  application_number?: string;
+  admission_mode: AdmissionMode;
+  iticat_roll_number?: string | null;
+  merit_rank?: number | null;
+  seat_category_id: number;
+  horizontal_quota_id?: number | null;
+  seat_pool?: 'DISTRICT' | 'OPEN' | 'DIRECT' | 'MANAGEMENT' | 'NOT_APPLICABLE';
+  counselling_round?: 'ONLINE' | 'MOP_UP' | 'SPOT' | 'NOT_APPLICABLE';
+  seat_district_id?: number | null;
+  medical_fit_on?: string | null;
+  medical_certificate_file_id?: number | null;
+  state_reg_number?: string | null;
+}
+
+export interface AdmissionStatusHistory {
+  id: number;
+  from_status: string | null;
+  to_status: string;
+  remarks: string | null;
+  changed_at: string;
+}
+
+export interface Enrollment {
+  id: number;
+  institute_id: number;
+  admission_id: number;
+  student_id: number;
+  batch_id: number;
+  current_course_year: number;
+  prn: string | null;
+  status: EnrollmentStatus;
+  enrolled_at: string;
+  confirmed_at: string | null;
+  ended_at: string | null;
+  ended_reason: string | null;
+  seat_released: number | boolean;
+  transferred_from_enrollment_id: number | null;
+  student_code: string;
+  student_name: string;
+  batch_code: string;
+  application_number: string;
+  fee_account_id: number | null;
+}
+
+export interface TraineeVerification {
+  id: number;
+  attempt_no: number;
+  method: string;
+  status: string;
+  prn_issued: string | null;
+  failure_reason: string | null;
+  non_aadhaar_reason: string | null;
+  nodal_iti_mis_code: string | null;
+  initiated_at: string;
+}
+
+export interface VerificationBody {
+  method: 'AADHAAR' | 'APAAR' | 'NON_AADHAAR';
+  consent_collected_at?: string | null;
+  consent_file_id?: number | null;
+  nodal_iti_mis_code?: string | null;
+  non_aadhaar_reason?: string | null;
+  status?: 'PENDING' | 'VERIFIED' | 'FAILED' | 'CANCELLED';
+  prn_issued?: string | null;
+  failure_reason?: string | null;
+}
+
+// —— Fees ——
+export type PaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CARD' | 'CHEQUE' | 'DD' | 'OTHER';
+export type RefundMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CHEQUE' | 'OTHER';
+export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'PAID';
+
+export interface FeeHead {
+  id: number;
+  head_code: string;
+  head_name: string;
+  is_refundable: number | boolean;
+  sort_order: number;
+  status: 'ACTIVE' | 'INACTIVE';
+}
+
+export interface FeeHeadBody {
+  head_code: string;
+  head_name: string;
+  is_refundable?: boolean;
+  sort_order?: number;
+  status?: 'ACTIVE' | 'INACTIVE';
+}
+
+export type FeeHeadUpdateBody = Partial<FeeHeadBody>;
+
+export interface MasterIntakeBody {
+  academic_session_id: number;
+  training_pattern: 'REGULAR' | 'BATCH_I' | 'BATCH_II';
+  admission_start_date?: string | null;
+  admission_end_date: string;
+  training_start_date: string;
+  training_period_end_date: string;
+  expected_exam_period?: string | null;
+  age_cutoff_date?: string | null;
+  verification_start_date?: string | null;
+  prn_cutoff_date?: string | null;
+  source_order_reference: string;
+  status?: 'PLANNED' | 'ACTIVE' | 'COMPLETED';
+}
+
+export type MasterIntakeUpdateBody = Partial<MasterIntakeBody> & { change_reason?: string };
+
+export interface NormativeCapYearlyInput {
+  fee_year: number;
+  annual_fee: number;
+  confirmation_reference: string;
+}
+
+export interface NormativeCapBody {
+  state_id?: number | null;
+  trade_type: 'ENGINEERING' | 'NON_ENGINEERING';
+  base_annual_fee: number;
+  escalation_pct?: number;
+  escalation_start_year?: number | null;
+  escalation_method?: 'SIMPLE' | 'COMPOUND' | 'NOT_SPECIFIED';
+  effective_from: string;
+  effective_to?: string | null;
+  review_due_year?: number | null;
+  source_order_reference: string;
+  yearly?: NormativeCapYearlyInput[];
+}
+
+export type NormativeCapUpdateBody = Omit<Partial<NormativeCapBody>, 'yearly'>;
+export type NormativeYearlyBody = NormativeCapYearlyInput;
+
+export interface IntakeDateHistoryRow {
+  id: number;
+  academic_intake_id: number;
+  field_name: string;
+  old_value: string | null;
+  new_value: string | null;
+  source_order_reference: string | null;
+  change_reason: string | null;
+  changed_by: number;
+  changed_at: string;
+}
+
+export interface NormativeFeeYear {
+  normative_fee_cap_id: number;
+  fee_year: number;
+  annual_fee: string;
+  confirmation_reference: string;
+}
+
+export interface NormativeFeeCap {
+  id: number;
+  state_id: number | null;
+  trade_type: 'ENGINEERING' | 'NON_ENGINEERING';
+  base_annual_fee: string;
+  escalation_pct: string;
+  escalation_start_year: number | null;
+  escalation_method: 'SIMPLE' | 'COMPOUND' | 'NOT_SPECIFIED';
+  effective_from: string;
+  effective_to: string | null;
+  review_due_year: number | null;
+  source_order_reference: string;
+  yearly: NormativeFeeYear[];
+}
+
+export interface FeeStructure {
+  id: number;
+  institute_id: number | null;
+  cts_trade_id: number;
+  reservation_category_id: number | null;
+  structure_code: string;
+  structure_name: string;
+  version_no: number;
+  effective_from: string;
+  effective_to: string | null;
+  status: 'DRAFT' | 'ACTIVE' | 'INACTIVE';
+  trade_name: string;
+  institute_name: string | null;
+  reservation_category_name: string | null;
+}
+
+export interface FeeStructureItem {
+  id: number;
+  fee_head_id: number;
+  course_year: 1 | 2;
+  amount: string;
+  head_code: string;
+  head_name: string;
+  is_refundable: number | boolean;
+}
+
+export interface FeeStructureDetail extends FeeStructure {
+  items: FeeStructureItem[];
+}
+
+export interface FeeStructureItemBody {
+  fee_head_id: number;
+  course_year: 1 | 2;
+  amount: number;
+}
+
+export interface FeeStructureBody {
+  cts_trade_id: number;
+  reservation_category_id?: number | null;
+  structure_code: string;
+  structure_name: string;
+  effective_from: string;
+  effective_to?: string | null;
+  version_no?: number;
+  items: FeeStructureItemBody[];
+}
+
+export interface FeeAccount {
+  id: number;
+  institute_id: number;
+  enrollment_id: number;
+  fee_structure_id: number;
+  batch_id: number;
+  academic_session_id: number;
+  account_status: 'OPEN' | 'CLOSED';
+  next_due_date: string | null;
+  opening_reason: string | null;
+  created_at: string;
+  enrollment_status: EnrollmentStatus;
+  current_course_year: number;
+  prn: string | null;
+  student_code: string;
+  student_name: string;
+  mobile: string;
+  batch_code: string;
+  trade_name: string;
+  session_label: string;
+  structure_code: string;
+  structure_name: string;
+  structure_version: number;
+  total_debit: string;
+  total_credit: string;
+  balance: string;
+}
+
+export interface FeeCharge {
+  id: number;
+  fee_head_id: number;
+  course_year: number;
+  charge_type: string;
+  description: string;
+  amount: string;
+  charged_at: string;
+  head_code: string;
+  head_name: string;
+  outstanding_amount: string;
+  outstanding_cents: number;
+}
+
+export interface FeeAccountDetail {
+  account: FeeAccount;
+  balance: { total_debit: string; total_credit: string; balance: string };
+  charges: FeeCharge[];
+  ledger: { id: number; entry_type: string; source_type: string; debit_amount: string; credit_amount: string; narration: string; posted_at: string }[];
+  payments: FeePayment[];
+  waivers: FeeWaiver[];
+  refunds: FeeRefund[];
+  adjustments: FeeAdjustment[];
+  reversals: FeePaymentReversal[];
+  dueUpdates: { id: number; change_source: string; previous_due_date: string | null; next_due_date: string | null; reason: string | null; created_at: string }[];
+}
+
+export interface FeeChargeBody {
+  fee_head_id: number;
+  charge_type: 'MISC' | 'LATE_FINE';
+  amount: number;
+  course_year?: 1 | 2;
+  description: string;
+}
+
+export interface CashDrawer {
+  id: number;
+  institute_id: number;
+  status: 'OPEN' | 'CLOSED';
+  opened_by: number;
+  opened_at: string;
+  opened_by_name: string;
+  closed_by_name: string | null;
+  closed_at: string | null;
+  opening_balance: string;
+  expected_closing_balance: string | null;
+  actual_closing_balance: string | null;
+  difference_amount: string | null;
+  closing_note: string | null;
+  current_expected_balance?: string | null;
+}
+
+export interface CashDrawerMovement {
+  id: number;
+  movement_type: string;
+  amount: string;
+  reason: string | null;
+  created_by_name?: string;
+  created_at: string;
+}
+
+export interface FeePayment {
+  id: number;
+  payment_number: string;
+  student_fee_account_id: number;
+  amount: string;
+  payment_method: PaymentMethod;
+  reference_number: string | null;
+  payer_name: string | null;
+  payment_date: string;
+  status: 'POSTED' | 'REVERSED';
+  collected_by_name?: string;
+  student_code?: string;
+  student_name?: string;
+  receipt_id?: number | null;
+  receipt_number?: string | null;
+  receipt_status?: string | null;
+}
+
+export interface FeeReceipt {
+  id: number;
+  fee_payment_id: number;
+  receipt_number: string;
+  received_amount: string;
+  payment_method: PaymentMethod;
+  payment_reference: string | null;
+  student_name_snapshot: string;
+  trade_snapshot: string;
+  head_breakup_snapshot: string;
+  status: 'ISSUED' | 'VOID';
+  print_count: number;
+  void_reason: string | null;
+  issued_at: string;
+  payment_number?: string;
+}
+
+export interface PaymentBody {
+  student_fee_account_id: number;
+  amount: number;
+  payment_method: PaymentMethod;
+  reference_number?: string | null;
+  payer_name?: string | null;
+  payment_date?: string;
+  idempotency_key?: string;
+  receipt_book_number?: string | null;
+  allocations?: { charge_id: number; amount: number }[];
+}
+
+export interface PaymentResult {
+  paymentId: number;
+  paymentNumber: string;
+  receiptId: number | null;
+  receiptNumber: string | null;
+  payment: FeePayment;
+  receipt: FeeReceipt | null;
+  allocations: { id: number; student_fee_charge_id: number; allocated_amount: string; head_code: string; head_name: string; description: string }[];
+}
+
+export interface FeeWaiver {
+  id: number;
+  waiver_number: string;
+  student_fee_account_id: number;
+  waiver_type: string;
+  scheme_name: string | null;
+  amount: string;
+  reason: string;
+  status: ApprovalStatus;
+  student_code?: string;
+  student_name?: string;
+  requested_by_name?: string;
+  decided_by_name?: string | null;
+  decision_reason?: string | null;
+  created_at: string;
+  institute_name?: string | null;
+  mis_code?: string;
+}
+
+export interface FeeAdjustment {
+  id: number;
+  adjustment_number: string;
+  student_fee_charge_id: number;
+  adjustment_type: 'DEBIT' | 'CREDIT';
+  amount: string;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  student_fee_account_id?: number;
+  head_code?: string;
+  head_name?: string;
+  charge_description?: string;
+  requested_by_name?: string;
+  decided_by_name?: string | null;
+  decision_reason?: string | null;
+  created_at: string;
+}
+
+export interface FeeRefund {
+  id: number;
+  refund_number: string;
+  student_fee_account_id: number;
+  amount: string;
+  refund_method: RefundMethod;
+  reference_number: string | null;
+  reason: string;
+  status: ApprovalStatus;
+  student_code?: string;
+  student_name?: string;
+  requested_by_name?: string;
+  decided_by_name?: string | null;
+  paid_by_name?: string | null;
+  decision_reason?: string | null;
+  created_at: string;
+  institute_name?: string | null;
+  mis_code?: string;
+}
+
+export interface FeePaymentReversal {
+  id: number;
+  reversal_number: string;
+  original_payment_id: number;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'EXECUTED';
+  payment_number?: string;
+  payment_amount?: string;
+  student_code?: string;
+  student_name?: string;
+  requested_by_name?: string;
+  decided_by_name?: string | null;
+  executed_by_name?: string | null;
+  created_at: string;
+}
+
+export interface FeeReportDayBook {
+  date_from: string;
+  date_to: string;
+  payments: (FeePayment & { collected_by_name: string })[];
+  refunds: (FeeRefund & { refunded_at: string | null })[];
+  collectionsByMode: { payment_method: string; payment_count: number; total_amount: string }[];
+  refundsByMode: { refund_method: string; refund_count: number; total_amount: string }[];
+  totals: { collected: string; refunded: string; net: string };
+}
+
+export interface FeeReportHeadWise {
+  rows: { institute_id: number; institute_name: string; mis_code: string; head_code: string; head_name: string; payment_count: number; collected_amount: string }[];
+  totalCollected: string;
+}
+
+export interface FeeReportOutstanding {
+  rows: (FeeAccount & { student_id: number })[];
+  totalOutstanding: string;
+  bySession: { session_id: number; session_label: string; account_count: number; outstanding_amount: string }[];
+  byBatch: { batch_id: number; batch_code: string; session_id: number; account_count: number; outstanding_amount: string }[];
+}
+
+export interface FeeReportDefaulters {
+  as_on: string;
+  count: number;
+  totalOutstanding: string;
+  defaulters: (FeeAccount & { student_id: number; overdue_days: number | null })[];
+}
+
+export interface FeeReportDrawerReconciliation {
+  drawers: (CashDrawer & { cash_in: string; cash_out: string; movement_count: number; reconciled: boolean | null })[];
+  totals: { cash_in: string; cash_out: string; expected_closing_balance: string; actual_closing_balance: string; difference_amount: string };
+}
+
+export interface FeeReportWaiverRefundRegister {
+  waivers: FeeWaiver[];
+  refunds: FeeRefund[];
+  totals: { approvedWaiverAmount: string; paidRefundAmount: string };
 }

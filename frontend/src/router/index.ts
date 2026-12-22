@@ -1,9 +1,19 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { safeRedirect } from '../auth/redirect';
 import { getToken } from '../auth/token';
+import type { Permission } from '../auth/permissions';
 import { useAuthStore } from '../stores/auth';
 import AppLayout from '../components/AppLayout.vue';
 import AcceptInvitationView from '../views/AcceptInvitationView.vue';
+import AdmissionsView from '../views/AdmissionsView.vue';
+import BatchesView from '../views/BatchesView.vue';
+import EnrollmentsView from '../views/EnrollmentsView.vue';
+import FeeAccountsView from '../views/FeeAccountsView.vue';
+import FeeApprovalsView from '../views/FeeApprovalsView.vue';
+import FeeCollectionView from '../views/FeeCollectionView.vue';
+import FeeReportsView from '../views/FeeReportsView.vue';
+import FeeSetupView from '../views/FeeSetupView.vue';
+import StudentsView from '../views/StudentsView.vue';
 import InstituteFormView from '../views/InstituteFormView.vue';
 import InstitutesView from '../views/InstitutesView.vue';
 import LoginView from '../views/LoginView.vue';
@@ -100,6 +110,60 @@ export const router = createRouter({
           meta: { title: 'Seat matrix' },
         },
         {
+          path: 'students',
+          name: 'students',
+          component: StudentsView,
+          meta: { title: 'Students', permission: 'admission.view' },
+        },
+        {
+          path: 'batches',
+          name: 'batches',
+          component: BatchesView,
+          meta: { title: 'Batches', permission: 'admission.view' },
+        },
+        {
+          path: 'admissions',
+          name: 'admissions',
+          component: AdmissionsView,
+          meta: { title: 'Admissions', permission: 'admission.view' },
+        },
+        {
+          path: 'enrollments',
+          name: 'enrollments',
+          component: EnrollmentsView,
+          meta: { title: 'Enrollments', permission: 'admission.view' },
+        },
+        {
+          path: 'fee-setup',
+          name: 'fee-setup',
+          component: FeeSetupView,
+          meta: { title: 'Fee setup', permission: 'fees.view' },
+        },
+        {
+          path: 'fee-accounts',
+          name: 'fee-accounts',
+          component: FeeAccountsView,
+          meta: { title: 'Fee accounts', permission: 'fees.view' },
+        },
+        {
+          path: 'fee-collection',
+          name: 'fee-collection',
+          component: FeeCollectionView,
+          meta: { title: 'Fee collection', permission: 'fees.view' },
+        },
+        {
+          path: 'fee-approvals',
+          name: 'fee-approvals',
+          component: FeeApprovalsView,
+          meta: { title: 'Fee approvals', permission: 'fees.view' },
+        },
+        {
+          path: 'fee-reports',
+          name: 'fee-reports',
+          component: FeeReportsView,
+          meta: { title: 'Fee reports', permission: 'fees.view' },
+        },
+        {
           path: 'platform/organizations',
           name: 'platform-organizations',
           component: PlatformOrganizationsView,
@@ -155,6 +219,9 @@ router.beforeEach(async (to) => {
   }
   const platform = auth.user?.userType === 'PLATFORM';
   if (to.meta.platform && !platform) {
+    return { name: 'institutes' };
+  }
+  if (typeof to.meta.permission === 'string' && !auth.canAnywhere(to.meta.permission as Permission)) {
     return { name: 'institutes' };
   }
   // A platform administrator usually belongs to no organization; send them to the customer list.

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import TradeUnitsView from '../src/views/TradeUnitsView.vue';
 import { clearToken } from '../src/auth/token';
-import { createTestContext, membership, mockResponse, stubFetch } from './helpers';
+import { chooseSelect, createTestContext, membership, mockResponse, stubFetch } from './helpers';
 
 afterEach(() => {
   clearToken();
@@ -119,20 +119,20 @@ describe('TradeUnitsView', () => {
     expect(wrapper.find('[data-testid="sidh-rules"]').text()).toContain('Shifts 6, 7 and 8 are allowed only for 6-month trades');
 
     // Default trade is Electrician (24 months); choose SIDH shift 8 in REGULAR mode.
-    await wrapper.find('#tu-sidh-shift').setValue('8');
+    await chooseSelect(wrapper, '#tu-sidh-shift', '8');
     let warning = wrapper.find('[data-testid="rule-warning"]').text();
     expect(warning).toContain('Third shift (SIDH shift 3 or 8) is allowed only in DST mode.');
     expect(warning).toContain('SIDH shifts 6, 7 and 8 are only for 6-month trades (session II).');
     expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeDefined();
 
     // Switch to DST: only the 6-month trade rule remains.
-    await wrapper.find('#tu-training-mode').setValue('DST');
+    await chooseSelect(wrapper, '#tu-training-mode', 'DST');
     warning = wrapper.find('[data-testid="rule-warning"]').text();
     expect(warning).not.toContain('Third shift');
     expect(warning).toContain('SIDH shifts 6, 7 and 8 are only for 6-month trades');
 
     // A 6-month trade in DST mode with SIDH shift 8 is valid.
-    await wrapper.find('#tu-trade').setValue('2');
+    await chooseSelect(wrapper, '#tu-trade', '2');
     expect(wrapper.find('[data-testid="rule-warning"]').exists()).toBe(false);
     expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeUndefined();
   });
@@ -157,9 +157,9 @@ describe('TradeUnitsView', () => {
     const wrapper = mount(TradeUnitsView, { global: { plugins: [pinia, router] } });
     await flushPromises();
     await wrapper.findAll('button').find((b) => b.text() === 'Add trade unit')!.trigger('click');
-    await wrapper.find('#tu-trade').setValue('2');
-    await wrapper.find('#tu-sidh-shift').setValue('8');
-    await wrapper.find('#tu-training-mode').setValue('DST');
+    await chooseSelect(wrapper, '#tu-trade', '2');
+    await chooseSelect(wrapper, '#tu-sidh-shift', '8');
+    await chooseSelect(wrapper, '#tu-training-mode', 'DST');
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 
@@ -188,7 +188,7 @@ describe('TradeUnitsView', () => {
     const wrapper = mount(TradeUnitsView, { global: { plugins: [pinia, router] } });
     await flushPromises();
     await wrapper.findAll('button').find((b) => b.text() === 'Add trade unit')!.trigger('click');
-    await wrapper.find('#tu-sidh-shift').setValue('1');
+    await chooseSelect(wrapper, '#tu-sidh-shift', '1');
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 

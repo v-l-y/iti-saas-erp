@@ -78,6 +78,108 @@ const subjectParams = z.object({ subjectId: id });
 const sessionParams = z.object({ sessionId: id });
 const cycleParams = z.object({ cycleId: id });
 
+// — SaaS plans —
+const planFields = {
+  code: z.string().trim().regex(/^[A-Z0-9_-]{2,40}$/, 'Use capital letters, digits, underscore or hyphen'),
+  name: z.string().trim().min(2).max(100),
+  billing_cycle: z.enum(['MONTHLY', 'QUARTERLY', 'YEARLY']),
+  price: z.number().min(0).max(99_999_999.99),
+  currency: z.string().trim().length(3).optional(),
+  max_institutes: z.number().int().min(1).nullish(),
+  max_students: z.number().int().min(1).nullish(),
+  max_users: z.number().int().min(1).nullish(),
+  trial_days: z.number().int().min(0).max(365).optional(),
+  is_public: z.boolean().optional(),
+  status: z.enum(['ACTIVE', 'RETIRED']).optional(),
+  features: z
+    .array(
+      z.object({
+        feature_code: z.string().trim().min(2).max(60),
+        is_enabled: z.boolean().optional(),
+        limit_value: z.number().int().min(0).nullish(),
+      }),
+    )
+    .max(100)
+    .optional(),
+};
+export const planBody = z.object(planFields);
+export const planUpdate = z.object(planFields).omit({ code: true }).partial().strict();
+
+// — Academic intakes (with source-order date history) —
+const intakeFields = {
+  academic_session_id: id,
+  training_pattern: z.enum(['REGULAR', 'BATCH_I', 'BATCH_II']),
+  admission_start_date: isoDate.nullish(),
+  admission_end_date: isoDate,
+  training_start_date: isoDate,
+  training_period_end_date: isoDate,
+  expected_exam_period: z.string().trim().max(80).nullish(),
+  age_cutoff_date: isoDate.nullish(),
+  verification_start_date: isoDate.nullish(),
+  prn_cutoff_date: isoDate.nullish(),
+  source_order_reference: z.string().trim().min(3).max(255),
+  status: z.enum(['PLANNED', 'ACTIVE', 'COMPLETED']).optional(),
+};
+export const intakeBody = z.object(intakeFields);
+export const intakeUpdate = z.object(intakeFields).partial().strict().extend({ change_reason: z.string().trim().min(3).max(255).optional() });
+const intakeHistoryFields = ['admission_start_date', 'admission_end_date', 'training_start_date', 'training_period_end_date', 'age_cutoff_date', 'verification_start_date', 'prn_cutoff_date'] as const;
+const intakeParams = z.object({ intakeId: id });
+
+// — Normative fee caps and confirmed yearly amounts —
+const yearlyFields = {
+  fee_year: z.number().int().min(2000).max(2100),
+  annual_fee: z.number().positive().max(99_999_999.99),
+  confirmation_reference: z.string().trim().min(3).max(255),
+};
+export const normativeYearlyBody = z.object(yearlyFields);
+const capFields = {
+  state_id: id.nullish(),
+  trade_type: z.enum(['ENGINEERING', 'NON_ENGINEERING']),
+  base_annual_fee: z.number().positive().max(99_999_999.99),
+  escalation_pct: z.number().min(0).max(100).optional(),
+  escalation_start_year: z.number().int().min(2000).max(2100).nullish(),
+  escalation_method: z.enum(['SIMPLE', 'COMPOUND', 'NOT_SPECIFIED']).optional(),
+  effective_from: isoDate,
+  effective_to: isoDate.nullish(),
+  review_due_year: z.number().int().min(2000).max(2100).nullish(),
+  source_order_reference: z.string().trim().min(3).max(255),
+};
+export const normativeCapBody = z.object(capFields).extend({ yearly: z.array(normativeYearlyBody).max(20).optional() });
+export const normativeCapUpdate = z.object(capFields).partial().strict();
+const capParams = z.object({ capId: z.coerce.number().int().positive() });
+const yearlyParams = z.object({ capId: z.coerce.number().int().positive(), feeYear: z.coerce.number().int().min(2000).max(2100) });
+
+type IntakeDates = {
+  admission_start_date: string | null;
+  admission_end_date: string;
+  training_start_date: string;
+  training_period_end_date: string;
+  age_cutoff_date: string | null;
+  verification_start_date: string | null;
+  prn_cutoff_date: string | null;
+};
+
+function assertIntakeDates(next: IntakeDates): void {
+  if (next.admission_start_date && next.admission_end_date < next.admission_start_date) {
+    throw new AppError(422, 'RULE_VIOLATION', 'Admission window must end on or after it starts', { constraint: 'chk_intake_adm_dates' });
+  }
+  if (next.training_period_end_date < next.training_start_date) {
+    throw new AppError(422, 'RULE_VIOLATION', 'Training period must end on or after it starts', { constraint: 'chk_intake_trn_dates' });
+  }
+  if (next.verification_start_date && next.prn_cutoff_date && next.prn_cutoff_date < next.verification_start_date) {
+    throw new AppError(422, 'RULE_VIOLATION', 'PRN cut-off cannot be before verification starts', { constraint: 'chk_intake_verification' });
+  }
+}
+
+function assertCapDates(next: { escalation_pct: number; escalation_start_year: number | null; effective_from: string; effective_to: string | null }): void {
+  if (next.escalation_pct !== 0 && next.escalation_start_year === null) {
+    throw new AppError(422, 'RULE_VIOLATION', 'An escalation percentage needs an escalation start year', { constraint: 'chk_nfc_esc' });
+  }
+  if (next.effective_to && next.effective_to < next.effective_from) {
+    throw new AppError(422, 'RULE_VIOLATION', 'Effective end date cannot be before the start date', { constraint: 'chk_nfc_dates' });
+  }
+}
+
 type SubjectState = { max_marks: number; pass_marks: number };
 
 function assertSubject(next: SubjectState): void {
@@ -140,6 +242,21 @@ export function platformMasterRoutes(app: FastifyInstance) {
     await inTransaction(app.db, async (tx) => {
       const before = await tx.selectFrom('cts_trades').selectAll().where('id', '=', tradeId).forUpdate().executeTakeFirst();
       if (!before) throw notFound('Trade');
+      const nextDuration = changes.duration_months ?? before.duration_months;
+      if (nextDuration !== 6) {
+        const blockingUnit = await tx
+          .selectFrom('trade_units')
+          .select(['id', 'sidh_shift_no'])
+          .where('cts_trade_id', '=', tradeId)
+          .where('sidh_shift_no', 'in', [6, 7, 8])
+          .limit(1)
+          .executeTakeFirst();
+        if (blockingUnit) {
+          throw new AppError(422, 'SHIFT_NOT_ALLOWED',
+            'This trade still has units on SIDH shift 6, 7 or 8; its duration must stay 6 months',
+            { tradeUnitId: Number(blockingUnit.id), sidh_shift_no: blockingUnit.sidh_shift_no, duration_months: nextDuration });
+        }
+      }
       await tx.updateTable('cts_trades').set(changes).where('id', '=', tradeId).execute();
       await audit(tx, request, { action: 'TRADE_UPDATED', entityType: 'cts_trade', entityId: tradeId, oldData: before, newData: changes });
     });
@@ -268,6 +385,289 @@ export function platformMasterRoutes(app: FastifyInstance) {
       if (patch.practical_fee_required !== undefined) patch.practical_fee_required = Boolean(patch.practical_fee_required);
       await tx.updateTable('exam_cycles').set(patch as Record<string, unknown>).where('id', '=', cycleId).execute();
       await audit(tx, request, { action: 'EXAM_CYCLE_UPDATED', entityType: 'exam_cycle', entityId: cycleId, oldData: before, newData: changes });
+    });
+    return { ok: true };
+  });
+
+  // — Plans —
+  app.get('/platform/plans/manage', async (request) => {
+    requirePlatformAdmin(request);
+    const plans = await app.db.selectFrom('plans').selectAll().orderBy('price').orderBy('code').execute();
+    const features = await app.db.selectFrom('plan_features').selectAll().execute();
+    return {
+      plans: plans.map((p) => ({ ...p, features: features.filter((f) => f.plan_id === p.id) })),
+    };
+  });
+
+  app.post('/platform/plans', async (request, reply) => {
+    requirePlatformAdmin(request);
+    const body = planBody.parse(request.body);
+    const { features = [], ...plan } = body;
+    const planId = await inTransaction(app.db, async (tx) => {
+      const newId = insertedId(
+        await tx
+          .insertInto('plans')
+          .values({
+            ...plan,
+            currency: plan.currency ?? 'INR',
+            trial_days: plan.trial_days ?? 0,
+            is_public: Number(plan.is_public ?? true),
+            status: plan.status ?? 'ACTIVE',
+          })
+          .executeTakeFirstOrThrow(),
+      );
+      if (features.length > 0) {
+        await tx
+          .insertInto('plan_features')
+          .values(features.map((f) => ({
+            plan_id: newId,
+            feature_code: f.feature_code,
+            is_enabled: Number(f.is_enabled ?? true),
+            limit_value: f.limit_value ?? null,
+          })))
+          .execute();
+      }
+      await audit(tx, request, { action: 'PLAN_CREATED', entityType: 'plan', entityId: newId, newData: body });
+      return newId;
+    });
+    return reply.status(201).send({ planId });
+  });
+
+  app.patch('/platform/plans/:planId', async (request) => {
+    requirePlatformAdmin(request);
+    const { planId } = z.object({ planId: id }).parse(request.params);
+    const parsed = planUpdate.parse(request.body);
+    const { features, ...changes } = parsed;
+    if (Object.keys(parsed).length === 0) throw new AppError(422, 'NOTHING_TO_UPDATE', 'No fields to update');
+    await inTransaction(app.db, async (tx) => {
+      const before = await tx.selectFrom('plans').selectAll().where('id', '=', planId).forUpdate().executeTakeFirst();
+      if (!before) throw notFound('Plan');
+      const patch: Record<string, unknown> = { ...changes };
+      if (patch.is_public !== undefined) patch.is_public = Number(patch.is_public);
+      if (Object.keys(patch).length > 0) {
+        await tx.updateTable('plans').set(patch as never).where('id', '=', planId).execute();
+      }
+      if (features !== undefined) {
+        await tx.deleteFrom('plan_features').where('plan_id', '=', planId).execute();
+        if (features.length > 0) {
+          await tx
+            .insertInto('plan_features')
+            .values(features.map((f) => ({
+              plan_id: planId,
+              feature_code: f.feature_code,
+              is_enabled: Number(f.is_enabled ?? true),
+              limit_value: f.limit_value ?? null,
+            })))
+            .execute();
+        }
+      }
+      await audit(tx, request, { action: 'PLAN_UPDATED', entityType: 'plan', entityId: planId, oldData: before, newData: parsed });
+    });
+    return { ok: true };
+  });
+
+  // — Academic intakes —
+  app.post('/platform/intakes', async (request, reply) => {
+    requirePlatformAdmin(request);
+    const body = intakeBody.parse(request.body);
+    assertIntakeDates({
+      admission_start_date: body.admission_start_date ?? null,
+      admission_end_date: body.admission_end_date,
+      training_start_date: body.training_start_date,
+      training_period_end_date: body.training_period_end_date,
+      age_cutoff_date: body.age_cutoff_date ?? null,
+      verification_start_date: body.verification_start_date ?? null,
+      prn_cutoff_date: body.prn_cutoff_date ?? null,
+    });
+    const session = await app.db.selectFrom('academic_sessions').select('id').where('id', '=', body.academic_session_id).executeTakeFirst();
+    if (!session) throw new AppError(422, 'UNKNOWN_SESSION', 'Academic session not found');
+    const intakeId = await inTransaction(app.db, async (tx) => {
+      const newId = insertedId(
+        await tx
+          .insertInto('academic_intakes')
+          .values({ ...body, status: body.status ?? 'PLANNED' })
+          .executeTakeFirstOrThrow(),
+      );
+      await audit(tx, request, { action: 'ACADEMIC_INTAKE_CREATED', entityType: 'academic_intake', entityId: newId, newData: body });
+      return newId;
+    });
+    return reply.status(201).send({ intakeId });
+  });
+
+  app.get('/platform/intakes/:intakeId/history', async (request) => {
+    requirePlatformAdmin(request);
+    const { intakeId } = intakeParams.parse(request.params);
+    const intake = await app.db.selectFrom('academic_intakes').select('id').where('id', '=', intakeId).executeTakeFirst();
+    if (!intake) throw notFound('Academic intake');
+    const history = await app.db
+      .selectFrom('academic_intake_date_history')
+      .selectAll()
+      .where('academic_intake_id', '=', intakeId)
+      .orderBy('changed_at', 'desc')
+      .orderBy('id', 'desc')
+      .execute();
+    return { history };
+  });
+
+  app.patch('/platform/intakes/:intakeId', async (request) => {
+    const admin = requirePlatformAdmin(request);
+    const { intakeId } = intakeParams.parse(request.params);
+    const parsed = intakeUpdate.parse(request.body);
+    const { change_reason: changeReason, ...changes } = parsed;
+    if (Object.keys(parsed).length === 0) throw new AppError(422, 'NOTHING_TO_UPDATE', 'No fields to update');
+    await inTransaction(app.db, async (tx) => {
+      const before = await tx.selectFrom('academic_intakes').selectAll().where('id', '=', intakeId).forUpdate().executeTakeFirst();
+      if (!before) throw notFound('Academic intake');
+      if (changes.academic_session_id !== undefined) {
+        const session = await tx.selectFrom('academic_sessions').select('id').where('id', '=', changes.academic_session_id).executeTakeFirst();
+        if (!session) throw new AppError(422, 'UNKNOWN_SESSION', 'Academic session not found');
+      }
+      const next = {
+        admission_start_date: changes.admission_start_date === undefined ? before.admission_start_date : changes.admission_start_date,
+        admission_end_date: changes.admission_end_date ?? before.admission_end_date,
+        training_start_date: changes.training_start_date ?? before.training_start_date,
+        training_period_end_date: changes.training_period_end_date ?? before.training_period_end_date,
+        age_cutoff_date: changes.age_cutoff_date === undefined ? before.age_cutoff_date : changes.age_cutoff_date,
+        verification_start_date: changes.verification_start_date === undefined ? before.verification_start_date : changes.verification_start_date,
+        prn_cutoff_date: changes.prn_cutoff_date === undefined ? before.prn_cutoff_date : changes.prn_cutoff_date,
+      };
+      assertIntakeDates(next);
+      const changedDates = intakeHistoryFields.filter(
+        (f) => changes[f] !== undefined && (changes[f] as string | null) !== before[f],
+      );
+      const sourceReference = changes.source_order_reference ?? before.source_order_reference;
+      if (changedDates.length > 0 && !changeReason) {
+        throw new AppError(422, 'CHANGE_REASON_REQUIRED', 'A change reason is required when an intake date changes', { fields: changedDates });
+      }
+      await tx.updateTable('academic_intakes').set(changes).where('id', '=', intakeId).execute();
+      for (const field of changedDates) {
+        await tx
+          .insertInto('academic_intake_date_history')
+          .values({
+            academic_intake_id: intakeId,
+            field_name: field,
+            old_value: before[field],
+            new_value: (changes[field] as string | null) ?? null,
+            source_order_reference: sourceReference,
+            change_reason: changeReason!,
+            changed_by: admin.id,
+          })
+          .execute();
+      }
+      await audit(tx, request, { action: 'ACADEMIC_INTAKE_UPDATED', entityType: 'academic_intake', entityId: intakeId, oldData: before, newData: parsed });
+    });
+    return { ok: true };
+  });
+
+  // — Normative fee caps and confirmed yearly amounts —
+  app.get('/platform/normative-fees', async (request) => {
+    requirePlatformAdmin(request);
+    const caps = await app.db.selectFrom('normative_fee_caps').selectAll().orderBy('effective_from', 'desc').orderBy('trade_type').execute();
+    const yearly = await app.db.selectFrom('normative_fee_yearly').selectAll().orderBy('fee_year').execute();
+    return { caps: caps.map((c) => ({ ...c, yearly: yearly.filter((y) => y.normative_fee_cap_id === c.id) })) };
+  });
+
+  app.post('/platform/normative-fees', async (request, reply) => {
+    requirePlatformAdmin(request);
+    const body = normativeCapBody.parse(request.body);
+    const { yearly = [], ...cap } = body;
+    assertCapDates({
+      escalation_pct: cap.escalation_pct ?? 0,
+      escalation_start_year: cap.escalation_start_year ?? null,
+      effective_from: cap.effective_from,
+      effective_to: cap.effective_to ?? null,
+    });
+    if (cap.state_id) {
+      const state = await app.db.selectFrom('states').select('id').where('id', '=', cap.state_id).executeTakeFirst();
+      if (!state) throw new AppError(422, 'UNKNOWN_STATE', 'State not found');
+    }
+    if (new Set(yearly.map((y) => y.fee_year)).size !== yearly.length) {
+      throw new AppError(422, 'DUPLICATE_FEE_YEAR', 'Each fee year can appear only once');
+    }
+    const capId = await inTransaction(app.db, async (tx) => {
+      const { base_annual_fee, escalation_pct, ...restCap } = cap;
+      const newId = insertedId(
+        await tx
+          .insertInto('normative_fee_caps')
+          .values({
+            ...restCap,
+            base_annual_fee: base_annual_fee.toFixed(2),
+            escalation_pct: (escalation_pct ?? 0).toFixed(2),
+            escalation_method: cap.escalation_method ?? 'NOT_SPECIFIED',
+          })
+          .executeTakeFirstOrThrow(),
+      );
+      if (yearly.length > 0) {
+        await tx
+          .insertInto('normative_fee_yearly')
+          .values(yearly.map((y) => ({
+            normative_fee_cap_id: newId,
+            fee_year: y.fee_year,
+            annual_fee: y.annual_fee.toFixed(2),
+            confirmation_reference: y.confirmation_reference,
+          })))
+          .execute();
+      }
+      await audit(tx, request, { action: 'NORMATIVE_FEE_CAP_CREATED', entityType: 'normative_fee_cap', entityId: newId, newData: body });
+      return newId;
+    });
+    return reply.status(201).send({ capId });
+  });
+
+  app.patch('/platform/normative-fees/:capId', async (request) => {
+    requirePlatformAdmin(request);
+    const { capId } = capParams.parse(request.params);
+    const changes = defined(normativeCapUpdate.parse(request.body));
+    if (Object.keys(changes).length === 0) throw new AppError(422, 'NOTHING_TO_UPDATE', 'No fields to update');
+    await inTransaction(app.db, async (tx) => {
+      const before = await tx.selectFrom('normative_fee_caps').selectAll().where('id', '=', capId).forUpdate().executeTakeFirst();
+      if (!before) throw notFound('Normative fee cap');
+      assertCapDates({
+        escalation_pct: changes.escalation_pct ?? Number(before.escalation_pct),
+        escalation_start_year: changes.escalation_start_year === undefined ? before.escalation_start_year : changes.escalation_start_year,
+        effective_from: changes.effective_from ?? before.effective_from,
+        effective_to: changes.effective_to === undefined ? before.effective_to : changes.effective_to,
+      });
+      const patch: Record<string, unknown> = { ...changes };
+      if (changes.base_annual_fee !== undefined) patch.base_annual_fee = changes.base_annual_fee.toFixed(2);
+      if (changes.escalation_pct !== undefined) patch.escalation_pct = changes.escalation_pct.toFixed(2);
+      await tx.updateTable('normative_fee_caps').set(patch).where('id', '=', capId).execute();
+      await audit(tx, request, { action: 'NORMATIVE_FEE_CAP_UPDATED', entityType: 'normative_fee_cap', entityId: capId, oldData: before, newData: changes });
+    });
+    return { ok: true };
+  });
+
+  app.put('/platform/normative-fees/:capId/yearly/:feeYear', async (request) => {
+    requirePlatformAdmin(request);
+    const { capId, feeYear } = yearlyParams.parse(request.params);
+    const body = normativeYearlyBody.parse(request.body);
+    if (body.fee_year !== feeYear) throw new AppError(422, 'FEE_YEAR_MISMATCH', 'fee_year in the body must match the URL');
+    await inTransaction(app.db, async (tx) => {
+      const cap = await tx.selectFrom('normative_fee_caps').select('id').where('id', '=', capId).forUpdate().executeTakeFirst();
+      if (!cap) throw notFound('Normative fee cap');
+      const before = await tx
+        .selectFrom('normative_fee_yearly')
+        .selectAll()
+        .where('normative_fee_cap_id', '=', capId)
+        .where('fee_year', '=', feeYear)
+        .executeTakeFirst();
+      await tx
+        .insertInto('normative_fee_yearly')
+        .values({
+          normative_fee_cap_id: capId,
+          fee_year: body.fee_year,
+          annual_fee: body.annual_fee.toFixed(2),
+          confirmation_reference: body.confirmation_reference,
+        })
+        .onDuplicateKeyUpdate({ annual_fee: body.annual_fee.toFixed(2), confirmation_reference: body.confirmation_reference })
+        .execute();
+      await audit(tx, request, {
+        action: before ? 'NORMATIVE_FEE_YEARLY_UPDATED' : 'NORMATIVE_FEE_YEARLY_CONFIRMED',
+        entityType: 'normative_fee_yearly',
+        entityId: capId,
+        oldData: before ?? null,
+        newData: { fee_year: feeYear, annual_fee: body.annual_fee.toFixed(2), confirmation_reference: body.confirmation_reference },
+      });
     });
     return { ok: true };
   });
