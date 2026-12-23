@@ -495,11 +495,12 @@ export function registerFeeAccountRoutes(app: FastifyInstance): void {
     const updated = await inTransaction(app.db, async (tx) => {
       const batch = await tx.selectFrom('batches').select('id').where('organization_id', '=', orgId).where('institute_id', '=', instId).where('id', '=', batchId).executeTakeFirst();
       if (!batch) throw notFound('Batch');
+      // forUpdate() without a table name: MariaDB does not know FOR UPDATE OF.
       const accounts = await tx.selectFrom('student_fee_accounts as a')
         .select(['a.id', 'a.next_due_date'])
         .where('a.institute_id', '=', instId).where('a.batch_id', '=', batchId).where('a.account_status', '=', 'OPEN')
         .where((eb) => eb.exists(eb.selectFrom('v_fee_account_balances as v').select('v.balance').whereRef('v.institute_id', '=', 'a.institute_id').whereRef('v.student_fee_account_id', '=', 'a.id').where('v.balance', '>', '0')))
-        .forUpdate('a').execute();
+        .forUpdate().execute();
       const changed = accounts.filter((a) => a.next_due_date !== body.next_due_date);
       if (changed.length === 0) return 0;
       await tx.updateTable('student_fee_accounts').set({ next_due_date: body.next_due_date }).where('institute_id', '=', instId).where('id', 'in', changed.map((a) => a.id)).execute();
