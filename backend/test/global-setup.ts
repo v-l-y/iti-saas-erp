@@ -4,7 +4,7 @@ import { createConnection } from 'mysql2/promise';
 
 export const TEST_DB = process.env.TEST_DB_NAME ?? 'iti_erp_test';
 
-/** Fresh test database: the real schema (renamed) plus all seed files. */
+/** Fresh test database: the real schema (renamed) plus all seed files, and the districts and rules of all States. */
 export default async function setup() {
   const base = process.env.TEST_DATABASE_URL ?? 'mysql://erp:erp@127.0.0.1:3306';
   const root = join(import.meta.dirname, '..', '..', 'database');
@@ -19,6 +19,7 @@ export default async function setup() {
   for (const file of readdirSync(join(root, 'seeds')).filter((f) => f.endsWith('.sql')).sort()) {
     await conn.query(readFileSync(join(root, 'seeds', file), 'utf8'));
   }
+  for (const file of ['003_india_districts.sql', '004_state_rules.sql']) await conn.query(readFileSync(join(root, 'masters', file), 'utf8'));
   await conn.end();
   process.env.DATABASE_URL = `${base.replace(/\/$/, '')}/${TEST_DB}`;
 }

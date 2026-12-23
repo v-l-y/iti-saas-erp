@@ -30,6 +30,7 @@ import { masterRoutes } from './routes/masters.js';
 import { memberRoutes } from './routes/members.js';
 import { organizationRoutes } from './routes/organizations.js';
 import { platformMasterRoutes } from './routes/platform-masters.js';
+import { platformStateRoutes } from './routes/platform-states.js';
 import { registerPrivacyRoutes } from './routes/privacy.js';
 import { registerResultRoutes } from './routes/results.js';
 import { roleRoutes } from './routes/roles.js';
@@ -71,6 +72,7 @@ export async function buildApp(config: Config, db: Database = createDatabase(con
   memberRoutes(app, config);
   masterRoutes(app);
   platformMasterRoutes(app);
+  platformStateRoutes(app);
   setupRoutes(app, config);
   roleRoutes(app);
   admissionRoutes(app, config);

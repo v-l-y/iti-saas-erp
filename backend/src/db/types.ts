@@ -68,7 +68,7 @@ export interface Admissions {
   application_number: string;
   application_year: Generated<number | null>;
   batch_id: number;
-  counselling_round: Generated<"MOP_UP" | "NOT_APPLICABLE" | "ONLINE" | "SPOT">;
+  counselling_round: Generated<"MOP_UP" | "NOT_APPLICABLE" | "ONLINE" | "ROUND_1" | "ROUND_2" | "ROUND_3" | "ROUND_4" | "ROUND_5" | "ROUND_6" | "SPOT">;
   created_at: Generated<Date>;
   created_by: number;
   horizontal_quota_id: Generated<number | null>;
@@ -86,7 +86,7 @@ export interface Admissions {
   reviewed_by: Generated<number | null>;
   seat_category_id: number;
   seat_district_id: Generated<number | null>;
-  seat_pool: Generated<"DIRECT" | "DISTRICT" | "MANAGEMENT" | "NOT_APPLICABLE" | "OPEN">;
+  seat_pool: Generated<"DIRECT" | "DISTRICT" | "MANAGEMENT" | "NOT_APPLICABLE" | "OPEN" | "OTHER_STATE" | "STATE">;
   state_reg_number: Generated<string | null>;
   status: Generated<"APPROVED" | "CANCELLED" | "DRAFT" | "REJECTED" | "RETURNED" | "SUBMITTED" | "UNDER_REVIEW">;
   student_id: number;
@@ -269,7 +269,7 @@ export interface CtsTrades {
   min_qualification: "10TH" | "12TH" | "8TH";
   name: string;
   name_hi: Generated<string | null>;
-  nsqf_level: Decimal | null;
+  nsqf_level: Generated<Decimal | null>;
   seats_per_unit: number;
   sector: Generated<string | null>;
   status: Generated<"ACTIVE" | "INACTIVE">;
@@ -279,6 +279,7 @@ export interface CtsTrades {
 
 export interface Districts {
   id: Generated<number>;
+  lgd_code: Generated<number | null>;
   name: string;
   state_id: number;
 }
@@ -715,6 +716,7 @@ export interface FormativeAssessmentMarks {
 export interface HorizontalQuotas {
   code: string;
   id: Generated<number>;
+  is_disability: Generated<number>;
   name: string;
   scope_state_id: Generated<number | null>;
   state_id: Generated<number | null>;
@@ -1072,6 +1074,20 @@ export interface StaffMembers {
   technical_qualification: Generated<string | null>;
   updated_at: Generated<Date>;
   user_id: Generated<number | null>;
+}
+
+export interface StateAdmissionPolicies {
+  authority_name: Generated<string | null>;
+  caution_money_rule: Generated<"AFTER_COMPLETION" | "NOT_SET" | "ON_LEAVING">;
+  counselling_name: Generated<string | null>;
+  domicile_rule: Generated<"CERTIFICATE" | "COUNSELLING_SEATS" | "NOT_REQUIRED" | "NOT_SET">;
+  dst_min_age_years: Generated<number | null>;
+  medical_rule: Generated<"ALL_ITI" | "GOVT_ITI" | "NOT_REQUIRED" | "NOT_SET">;
+  notes: Generated<string | null>;
+  portal_url: Generated<string | null>;
+  source_reference: string;
+  state_id: number;
+  updated_at: Generated<Date>;
 }
 
 export interface StateReservationRules {
@@ -1542,6 +1558,7 @@ export interface DB {
   shifts: Shifts;
   sidh_sync_log: SidhSyncLog;
   staff_members: StaffMembers;
+  state_admission_policies: StateAdmissionPolicies;
   state_reservation_rules: StateReservationRules;
   state_trade_eligibility: StateTradeEligibility;
   states: States;

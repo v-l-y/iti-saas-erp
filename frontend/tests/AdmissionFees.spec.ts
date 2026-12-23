@@ -147,6 +147,8 @@ describe('AdmissionsView', () => {
         return mockResponse(200, { categories: [{ id: 1, state_id: 4, code: 'GEN', name: 'General', sidh_category: 'GENERAL' }] });
       }
       if (url === '/api/masters/districts?state_id=4') return mockResponse(200, { districts: [{ id: 26, state_id: 4, name: 'Patna' }] });
+      if (url === '/api/masters/admission-policy?state_id=4') return mockResponse(200, { state: { id: 4, code: 'UP', name: 'Uttar Pradesh' }, policy: null });
+      if (url === '/api/masters/horizontal-quotas?state_id=4') return mockResponse(200, { quotas: [{ id: 7, state_id: 4, code: 'PWD', name: 'Persons with disability', is_disability: true }] });
       if (url === '/api/orgs/1/institutes/10/admissions' && init?.method === 'POST') {
         postBody = JSON.parse(String(init.body));
         return mockResponse(201, { admissionId: 44 });
@@ -165,6 +167,14 @@ describe('AdmissionsView', () => {
     await chooseSelect(wrapper, '#adm-student', '5');
     await chooseSelect(wrapper, '#adm-batch', '3');
     await chooseSelect(wrapper, '#adm-category', '1');
+    await chooseSelect(wrapper, '#adm-quota', '7');
+    // Outside Bihar: no ITICAT, the State's own seats and rounds, and a note that its rules are not entered.
+    const values = (selector: string) => selectOptions(wrapper, selector).map((o) => (o as { value: string }).value);
+    expect(values('#adm-mode')).not.toContain('ITICAT');
+    expect(values('#adm-pool')).toEqual(expect.arrayContaining(['STATE', 'OTHER_STATE']));
+    expect(values('#adm-round')).toContain('ROUND_6');
+    expect(wrapper.find('#adm-roll').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="state-hint"]').text()).toContain('Uttar Pradesh');
     await wrapper.find('[data-testid="admission-form"]').trigger('submit');
     await flushPromises();
 
@@ -173,6 +183,7 @@ describe('AdmissionsView', () => {
       student_id: 5,
       batch_id: 3,
       seat_category_id: 1,
+      horizontal_quota_id: 7,
       admission_mode: 'MERIT',
       trainee_type: 'REGULAR',
       seat_pool: 'NOT_APPLICABLE',

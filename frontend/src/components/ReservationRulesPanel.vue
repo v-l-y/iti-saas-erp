@@ -21,7 +21,7 @@ const error = ref<unknown>(null);
 const success = ref('');
 const saving = ref(false);
 /** Locks the fields: the answer replaces them, and would wipe what was typed meanwhile. */
-const loading = ref(true);
+const loading = ref(false);
 
 const total = computed(() => categories.value.reduce((n, c) => n + Math.round((Number(c.value) || 0) * 100), 0) / 100);
 const yearValid = computed(() => /^20\d\d$/.test(year.value));
@@ -69,7 +69,6 @@ async function save(): Promise<void> {
 onMounted(async () => {
   try {
     states.value = (await api.listStates()).states;
-    stateId.value = (states.value.find((s) => s.code === 'BR') ?? states.value[0])?.id ?? null;
   } catch (err) {
     error.value = err;
   }
@@ -91,7 +90,7 @@ watch([stateId, year], () => {
         <div class="grid formgrid">
           <div class="field col-12 md:col-4">
             <label for="rr-state">{{ t('State') }}</label>
-            <Select v-model="stateId" input-id="rr-state" :options="states" option-label="name" option-value="id" filter fluid />
+            <Select v-model="stateId" input-id="rr-state" :options="states" option-label="name" option-value="id" filter fluid :placeholder="t('Select state')" />
           </div>
           <div class="field col-12 md:col-2">
             <label for="rr-year">{{ t('Admission year') }}</label>
@@ -102,6 +101,7 @@ watch([stateId, year], () => {
             <InputText id="rr-source" v-model="source" :disabled="loading" maxlength="255" fluid />
           </div>
         </div>
+        <template v-if="stateId !== null">
         <h3 class="m-0">{{ t('Categories (together 100%)') }}</h3>
         <div class="grid formgrid">
           <div v-for="c in categories" :key="c.id" class="field col-6 md:col-3">
@@ -120,6 +120,7 @@ watch([stateId, year], () => {
           </div>
         </template>
         <div><Button type="submit" :label="saving ? t('Saving…') : t('Save')" :disabled="saving || loading || !yearValid || total !== 100" /></div>
+        </template>
       </form>
     </template>
   </Card>

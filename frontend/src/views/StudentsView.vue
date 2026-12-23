@@ -517,7 +517,7 @@ watch(
               <div class="field col-12 md:col-4">
                 <label for="stu-domicile">{{ t('Domicile state') }}</label>
                 <Select v-model="form.domicile_state_id" input-id="stu-domicile" :options="domicileOptions" option-label="label" option-value="value" show-clear :placeholder="t('Not entered')" />
-                <small>{{ t('Needed for ITICAT admissions.') }}</small>
+                <small>{{ t('Needed where the state reserves seats for its residents.') }}</small>
               </div>
               <div class="field col-12 md:col-4">
                 <label for="stu-state">{{ t('State *') }}</label>

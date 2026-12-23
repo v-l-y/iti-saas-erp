@@ -74,7 +74,7 @@ Every error has the same shape:
 | 422 | `CHANGE_REASON_REQUIRED` | A change reason is required when an intake date changes |
 | 422 | `CLOSING_NOTE_REQUIRED` | A cash difference needs a closing note |
 | 422 | `CONSENT_REQUIRED` | Collect the consent form before Aadhaar / APAAR verification |
-| 422 | `COUNSELLING_DETAILS_REQUIRED` | ITICAT / counselling admissions need a counselling round and a DISTRICT or OPEN seat pool |
+| 422 | `COUNSELLING_DETAILS_REQUIRED` | ITICAT and counselling admissions need the counselling round; in Bihar also a DISTRICT or OPEN seat pool |
 | 422 | `COURSE_YEAR_DATES_REQUIRED` | Provide both training_start_date and expected_end_date to confirm the course year |
 | 422 | `DRAWER_CLOSED` | This cash drawer is closed |
 | 422 | `DUPLICATE_CHARGE_ALLOCATION` | A charge is listed twice in allocations |
@@ -97,7 +97,9 @@ Every error has the same shape:
 | 422 | `INVALID_QUOTA` | Horizontal quota does not belong to the institute state |
 | 422 | `INVALID_STATUS` | The record is not in a status that allows this action |
 | 422 | `ITICAT_ROLL_REQUIRED` | ITICAT admissions need the ITICAT roll number |
-| 422 | `MEDICAL_FITNESS_REQUIRED` | Bihar government ITIs need a medical fitness date before approval |
+| 422 | `ITICAT_ONLY_BIHAR` | ITICAT chosen for an ITI outside Bihar |
+| 422 | `EMPTY_EXCEPTION` | Entry rule of a State for a trade without an age, a qualification or the Science rule |
+| 422 | `MEDICAL_FITNESS_REQUIRED` | The State asks for a medical fitness date before approval (`medical_rule` of its admission policy) |
 | 422 | `NODAL_ITI_REQUIRED` | Non-Aadhaar verification needs the Nodal ITI MIS code and a reason |
 | 422 | `NORMATIVE_FEE_EXCEEDED` | A private ITI cannot charge above the applicable normative fee |
 | 422 | `NOT_ELIGIBLE_AGE` | Below the minimum age on the cut-off date |
@@ -105,8 +107,8 @@ Every error has the same shape:
 | 422 | `NOT_ELIGIBLE_SCIENCE` | The trade needs Science and Mathematics (or a vocational subject) in class 10 |
 | 422 | `TENTH_SUBJECTS_REQUIRED` | The trade needs class 10 subjects and the student has none entered |
 | 422 | `SEAT_MATRIX_REQUIRED` | The trade unit is not in the seat matrix of the session |
-| 422 | `DOMICILE_REQUIRED` | ITICAT admission in Bihar: the domicile state of the student is not entered |
-| 422 | `NOT_DOMICILED` | ITICAT admission in Bihar for someone who is not a permanent resident |
+| 422 | `DOMICILE_REQUIRED` | Counselling seat kept for residents of the State: the domicile state of the student is not entered |
+| 422 | `NOT_DOMICILED` | Counselling seat kept for residents of the State, for someone who is not one |
 | 422 | `DOCUMENTS_PENDING` | Needed documents are not verified and no `missing_documents_reason` was given; `details.documents` lists them |
 | 422 | `SEAT_HELD_BY_PRN` | `release_seat` for a trainee who has a PRN |
 | 422 | `NO_FEE_STRUCTURE` | No active fee structure applies to this enrollment on the admission date |
@@ -233,7 +235,7 @@ Every error has the same shape:
 | 422 | `TRAINING_NOT_ENDED` | Settle the fee account after the trainee has left or the training period is over |
 | 422 | `REFUND_EXCEEDS_CREDIT` | Refund amount exceeds the verified credit balance of the fee account |
 | 422 | `REFUND_REFERENCE_REQUIRED` | Non-cash refunds need a reference number |
-| 422 | `RESERVATION_RULE_MISMATCH` | Seat category / horizontal quota is not in the state reservation rules for this admission year |
+| 422 | `RESERVATION_RULE_MISMATCH` | The seat category is not in the state reservation rules for this admission year |
 | 422 | `SAME_INSTITUTE` | Transfer must be to another institute |
 | 422 | `SEAT_DISTRICT_REQUIRED` | District seat pool needs the seat district |
 | 422 | `STRUCTURE_EMPTY` | Add at least one fee item before activation |
@@ -438,6 +440,8 @@ sanctioned seats (`MATRIX_ABOVE_SANCTIONED`), seats without an approved instruct
 | `/masters/intakes` | `session_id` |
 | `/masters/exam-cycles` | — |
 | `/masters/reservation-categories` | `state_id` (includes central ones) |
+| `/masters/horizontal-quotas` | `state_id` |
+| `/masters/admission-policy` | `state_id`; `policy` is null when no rule of the State is entered |
 | `/masters/normative-fees` | `state_id` (includes the DGT norm) |
 
 ## Platform masters (platform administrators)
@@ -744,4 +748,15 @@ returns the first payment with `200`, and a changed request gets `409 IDEMPOTENC
 | PATCH | `/platform/normative-fees/:capId` | platform admin | Change the normative fee |
 | GET | `/platform/reservation-rules` | platform admin | Reservation percentages of a state and year (`state_id`, `admission_year`) |
 | PUT | `/platform/reservation-rules` | platform admin | Replace the percentages of a state and year |
+| GET | `/platform/states` | platform admin | Every State and UT with its districts, institutes, latest reservation year and whether its rules are entered |
+| PUT | `/platform/states/:stateId/policy` | platform admin | Save how the State admits (authority, residence, medical, DST age, caution money, source) |
+| POST | `/platform/reservation-categories` | platform admin | Create a seat category of a State |
+| PATCH | `/platform/reservation-categories/:rowId` | platform admin | Change its name or SIDH category; the code stays |
+| POST | `/platform/horizontal-quotas` | platform admin | Create a quota of a State |
+| PATCH | `/platform/horizontal-quotas/:rowId` | platform admin | Change its name, or whether it needs a disability certificate |
+| POST | `/platform/districts` | platform admin | Create a district |
+| PATCH | `/platform/districts/:rowId` | platform admin | Change its name or LGD code |
+| GET | `/platform/states/:stateId/trade-exceptions` | platform admin | Trades for which the State has its own entry rules |
+| PUT | `/platform/states/:stateId/trade-exceptions/:tradeId` | platform admin | Save the entry rule of a trade |
+| DELETE | `/platform/states/:stateId/trade-exceptions/:tradeId` | platform admin | Remove it; the rule of DGT applies again |
 | PUT | `/platform/normative-fees/:capId/yearly/:feeYear` | platform admin | Set the confirmed fee of one year |

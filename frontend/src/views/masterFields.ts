@@ -217,6 +217,60 @@ export function normativeFields(states: { id: number; name: string }[]): MasterF
 }
 
 /** Starting values of a new record; checkbox values are '1' or '0'. */
+const QUALIFICATIONS = [{ value: '8TH', label: '8th pass' }, { value: '10TH', label: '10th pass' }, { value: '12TH', label: '12th pass' }];
+const NOT_SET = { value: 'NOT_SET', label: 'Not known' };
+
+/** Admission rules of a State (Masters > States). */
+export const POLICY_FIELDS: MasterField[] = [
+  { key: 'authority_name', label: 'Authority that runs the admission', type: 'text', maxlength: 200 },
+  { key: 'portal_url', label: 'Website', type: 'text', maxlength: 255, hint: 'With https://' },
+  { key: 'counselling_name', label: 'Name of the counselling', type: 'text', maxlength: 60, hint: 'For example ITICAT in Bihar.' },
+  {
+    key: 'domicile_rule', label: 'Residents of the state', type: 'select', required: true,
+    options: [NOT_SET, { value: 'NOT_REQUIRED', label: 'No residence rule' }, { value: 'CERTIFICATE', label: 'Residence certificate needed' }, { value: 'COUNSELLING_SEATS', label: 'Counselling seats only for residents' }],
+  },
+  {
+    key: 'medical_rule', label: 'Medical fitness before approval', type: 'select', required: true,
+    options: [NOT_SET, { value: 'NOT_REQUIRED', label: 'Not needed' }, { value: 'GOVT_ITI', label: 'Government ITIs' }, { value: 'ALL_ITI', label: 'All ITIs' }],
+  },
+  { key: 'dst_min_age_years', label: 'Minimum age in DST units', type: 'number', min: 14, max: 40, hint: 'Empty: the age of the trade.' },
+  {
+    key: 'caution_money_rule', label: 'Caution money of government ITIs', type: 'select', required: true,
+    options: [NOT_SET, { value: 'ON_LEAVING', label: 'Returned whenever the trainee leaves' }, { value: 'AFTER_COMPLETION', label: 'Returned only after completion' }],
+    hint: 'Not known: returned whenever the trainee leaves, less dues.',
+  },
+  { key: 'notes', label: 'Notes', type: 'text', maxlength: 1000 },
+  { key: 'source_reference', label: 'Source order reference', type: 'text', required: true, maxlength: 500, hint: 'Prospectus or order with its year.' },
+];
+
+export const CATEGORY_FIELDS: MasterField[] = [
+  { key: 'code', label: 'Code', type: 'text', required: true, maxlength: 20, hint: 'Capital letters, for example BC-A. Use EWS for the economically weaker section.' },
+  { key: 'name', label: 'Name', type: 'text', required: true, maxlength: 100 },
+  {
+    key: 'sidh_category', label: 'Category on SIDH', type: 'select', required: true,
+    options: ['GENERAL', 'OBC', 'SC', 'ST'].map((value) => ({ value, label: value })),
+  },
+];
+
+export const QUOTA_FIELDS: MasterField[] = [
+  { key: 'code', label: 'Code', type: 'text', required: true, maxlength: 20 },
+  { key: 'name', label: 'Name', type: 'text', required: true, maxlength: 100 },
+  { key: 'is_disability', label: 'Needs a disability certificate', type: 'checkbox' },
+];
+
+export const DISTRICT_FIELDS: MasterField[] = [
+  { key: 'name', label: 'Name', type: 'text', required: true, maxlength: 100 },
+  { key: 'lgd_code', label: 'LGD code', type: 'number', min: 1, max: 65535, hint: 'From the Local Government Directory. It stays the same when the name changes.' },
+];
+
+export const exceptionFields = (trades: { id: number; name: string }[]): MasterField[] => [
+  { key: 'cts_trade_id', label: 'Trade', type: 'select', required: true, options: trades.map((x) => ({ value: String(x.id), label: x.name })) },
+  { key: 'min_age_years', label: 'Minimum age', type: 'number', min: 14, max: 40 },
+  { key: 'min_qualification', label: 'Minimum qualification', type: 'select', options: [{ value: '', label: '—' }, ...QUALIFICATIONS] },
+  { key: 'science_required', label: 'Science and Mathematics needed', type: 'checkbox' },
+  { key: 'source_reference', label: 'Source order reference', type: 'text', required: true, maxlength: 255 },
+];
+
 export function emptyValues(fields: MasterField[]): Record<string, string> {
   return Object.fromEntries(fields.map((f) => [f.key, f.type === 'checkbox' ? '0' : '']));
 }

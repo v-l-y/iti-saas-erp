@@ -90,7 +90,9 @@ CREATE TABLE districts (
   id               INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   state_id         SMALLINT UNSIGNED NOT NULL,
   name             VARCHAR(100) NOT NULL,
+  lgd_code         SMALLINT UNSIGNED NULL,                -- Local Government Directory; stays the same when a district is renamed
   UNIQUE KEY uq_district (state_id, name),
+  UNIQUE KEY uq_district_lgd (lgd_code),
   -- lets other tables require that a district belongs to the state they name
   UNIQUE KEY uq_district_state (state_id, id),
   CONSTRAINT fk_district_state FOREIGN KEY (state_id) REFERENCES states(id)
@@ -260,6 +262,25 @@ CREATE TABLE cts_trades (
   CONSTRAINT chk_trade_duration CHECK (duration_months IN (6, 12, 24))
 );
 
+-- Admission rules of a State or UT, from its own prospectus. No row, or NOT_SET: no official source was read, so the
+-- software refuses nothing on that point.
+CREATE TABLE state_admission_policies (
+  state_id             SMALLINT UNSIGNED PRIMARY KEY,
+  authority_name       VARCHAR(200) NULL,                 -- who runs the admission (BCECEB, DTTE Delhi ...)
+  portal_url           VARCHAR(255) NULL,
+  counselling_name     VARCHAR(60) NULL,                  -- name of the State's counselling, e.g. ITICAT
+  -- CERTIFICATE: residence certificate at approval; COUNSELLING_SEATS: seats of the counselling only for residents
+  domicile_rule        ENUM('NOT_SET','NOT_REQUIRED','CERTIFICATE','COUNSELLING_SEATS') NOT NULL DEFAULT 'NOT_SET',
+  medical_rule         ENUM('NOT_SET','NOT_REQUIRED','GOVT_ITI','ALL_ITI') NOT NULL DEFAULT 'NOT_SET',
+  dst_min_age_years    TINYINT UNSIGNED NULL,             -- minimum age in DST units, where the State sets one
+  caution_money_rule   ENUM('NOT_SET','ON_LEAVING','AFTER_COMPLETION') NOT NULL DEFAULT 'NOT_SET',  -- government ITIs
+  notes                VARCHAR(1000) NULL,
+  source_reference     VARCHAR(500) NOT NULL,
+  updated_at           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_sap_state FOREIGN KEY (state_id) REFERENCES states(id),
+  CONSTRAINT chk_sap_age  CHECK (dst_min_age_years IS NULL OR dst_min_age_years BETWEEN 14 AND 40)
+);
+
 -- State overrides of trade entry rules (Bihar DET: minimum age 17 for Mechanic Motor Vehicle and Mechanic Tractor)
 CREATE TABLE state_trade_eligibility (
   state_id           SMALLINT UNSIGNED NOT NULL,
@@ -309,6 +330,7 @@ CREATE TABLE horizontal_quotas (
   state_id         SMALLINT UNSIGNED NULL,
   code             VARCHAR(20) NOT NULL,                  -- SMQ, DQ, LDQ ...
   name             VARCHAR(100) NOT NULL,
+  is_disability    BOOLEAN NOT NULL DEFAULT FALSE,        -- seats of this quota need a disability certificate
   scope_state_id   SMALLINT UNSIGNED GENERATED ALWAYS AS (COALESCE(state_id, 0)) STORED,
   UNIQUE KEY uq_horizontal_quota (scope_state_id, code),
   CONSTRAINT fk_hq_state FOREIGN KEY (state_id) REFERENCES states(id)
@@ -1185,11 +1207,11 @@ CREATE TABLE admissions (
   merit_rank             INT UNSIGNED NULL,
   seat_category_id       SMALLINT UNSIGNED NOT NULL,       -- seat allotted under
   horizontal_quota_id    SMALLINT UNSIGNED NULL,           -- ex-servicemen / disabled ... if allotted under one
-  seat_pool              ENUM('DISTRICT','OPEN','DIRECT','MANAGEMENT','NOT_APPLICABLE') NOT NULL DEFAULT 'NOT_APPLICABLE',
-  counselling_round      ENUM('ONLINE','MOP_UP','SPOT','NOT_APPLICABLE') NOT NULL DEFAULT 'NOT_APPLICABLE',
+  seat_pool              ENUM('DISTRICT','OPEN','DIRECT','MANAGEMENT','NOT_APPLICABLE','STATE','OTHER_STATE') NOT NULL DEFAULT 'NOT_APPLICABLE',  -- DISTRICT/OPEN: Bihar
+  counselling_round      ENUM('ONLINE','MOP_UP','SPOT','NOT_APPLICABLE','ROUND_1','ROUND_2','ROUND_3','ROUND_4','ROUND_5','ROUND_6') NOT NULL DEFAULT 'NOT_APPLICABLE',
   allotment_reference    VARCHAR(80) NULL,                 -- BCECEB allotment letter / number
   seat_district_id       INT UNSIGNED NULL,                -- district whose 75% district seats were used
-  medical_fit_on         DATE NULL,                        -- Bihar Govt ITI: admitted only after medical fitness
+  medical_fit_on         DATE NULL,                        -- needed where state_admission_policies.medical_rule says so
   medical_certificate_file_id BIGINT UNSIGNED NULL,
   status                 ENUM('DRAFT','SUBMITTED','UNDER_REVIEW','RETURNED','APPROVED','REJECTED','CANCELLED')
                          NOT NULL DEFAULT 'DRAFT',
@@ -1220,8 +1242,8 @@ CREATE TABLE admissions (
   CONSTRAINT fk_adm_seat_district FOREIGN KEY (seat_district_id) REFERENCES districts(id),
   CONSTRAINT fk_adm_medical  FOREIGN KEY (organization_id, medical_certificate_file_id) REFERENCES files(organization_id, id),
   CONSTRAINT chk_adm_district_pool CHECK (seat_pool <> 'DISTRICT' OR seat_district_id IS NOT NULL),
-  CONSTRAINT chk_adm_counselling CHECK (admission_mode NOT IN ('ITICAT','COUNSELLING')
-                                        OR (counselling_round <> 'NOT_APPLICABLE' AND seat_pool IN ('DISTRICT','OPEN'))),
+  CONSTRAINT chk_adm_counselling CHECK ((admission_mode NOT IN ('ITICAT','COUNSELLING') OR counselling_round <> 'NOT_APPLICABLE')
+                                        AND (admission_mode <> 'ITICAT' OR seat_pool IN ('DISTRICT','OPEN'))),
   CONSTRAINT fk_adm_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id),
   CONSTRAINT fk_adm_by       FOREIGN KEY (created_by) REFERENCES users(id),
   CONSTRAINT chk_adm_approved CHECK (status <> 'APPROVED' OR (admission_date IS NOT NULL AND reviewed_by IS NOT NULL)),
@@ -2285,4 +2307,5 @@ INSERT INTO schema_migrations (name, applied_at) VALUES
   ('0009_two_step_sign_in', UTC_TIMESTAMP()),
   ('0010_fee_limit_and_practical_fee', UTC_TIMESTAMP()),
   ('0011_nsqf_half_levels', UTC_TIMESTAMP()),
+  ('0012_all_india', UTC_TIMESTAMP()),
   ('0020_reports_permission', UTC_TIMESTAMP());

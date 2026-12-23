@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Phase 0 — Foundation (this commit)
-- [x] Multi-tenant SaaS schema (94 tables), checked against DGT, SIDH, NIMS, Affiliation Norms 2025, Bihar rules
+- [x] Multi-tenant SaaS schema (95 tables), checked against DGT, SIDH, NIMS, Affiliation Norms 2025, Bihar rules
 - [x] Database rule tests (`database/tests/run.sh`) and CI on MySQL 8.0 and MariaDB 10.11
 - [x] Regulatory compliance map, DB vs API rules, ER diagrams, open questions
 - [x] Application stack: TypeScript end to end (Fastify + Kysely, Vue 3), MySQL 8, VPS hosting
@@ -41,6 +41,8 @@
 9. [x] SaaS billing: plans, subscriptions, GST invoices with payments, usage limits, module switches (online payment
    needs a payment gateway account)
 10. [x] Fee and compliance reminders (SMS/WhatsApp/email, off until switched on), organization-wide dashboard
+11. [x] Every State and Union Territory: districts, seat categories and quotas, admission rules per State (Platform masters > States)
+    - [ ] Enter the 2026 rules of the States without an official source (`OPEN_QUESTIONS.md` item 17), each before its first ITI starts
 
 ## Phase 4 — Pilot
 - [x] Automated end-to-end cases: admission → NTC, transfer between ITIs, Year 2 fee, waiver,

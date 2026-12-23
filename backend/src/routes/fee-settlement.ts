@@ -32,6 +32,8 @@ const blockedErrors: Record<BlockedCode, () => AppError> = {
  *   the money paid goes back.
  * - REFUNDABLE_HEADS: training had started, so only refundable fee heads (caution money) are given
  *   back, less any unpaid dues.
+ * - NOT_REFUNDABLE: a government ITI of a State that returns caution money only after completion of
+ *   the training (Delhi), and the trainee left earlier. Only money above the dues goes back.
  * Waived amounts were never paid, so they are never refunded. Money above the dues always goes back.
  */
 async function settlementPlan(db: Database | Tx, instId: number, accountId: number, lock = false) {
@@ -41,10 +43,12 @@ async function settlementPlan(db: Database | Tx, instId: number, accountId: numb
     .innerJoin('enrollments as e', (j) => j.onRef('e.id', '=', 'a.enrollment_id').onRef('e.institute_id', '=', 'a.institute_id'))
     .innerJoin('batches as b', (j) => j.onRef('b.id', '=', 'e.batch_id').onRef('b.institute_id', '=', 'e.institute_id'))
     .innerJoin('academic_intakes as i', 'i.id', 'b.academic_intake_id')
+    .innerJoin('institutes as inst', 'inst.id', 'a.institute_id')
+    .leftJoin('state_admission_policies as pol', 'pol.state_id', 'inst.state_id')
     .leftJoin('batch_course_years as y1', (j) => j.onRef('y1.batch_id', '=', 'b.id').onRef('y1.institute_id', '=', 'b.institute_id').on('y1.course_year', '=', 1))
     .leftJoin('batch_course_years as y2', (j) => j.onRef('y2.batch_id', '=', 'b.id').onRef('y2.institute_id', '=', 'b.institute_id').on('y2.course_year', '=', 2))
     .select([
-      'e.status', 'y2.id as year2_id', 'y2.expected_end_date as year2_end', 'y1.expected_end_date as year1_end',
+      'e.status', 'inst.ownership', 'pol.caution_money_rule', 'y2.id as year2_id', 'y2.expected_end_date as year2_end', 'y1.expected_end_date as year1_end',
       'i.training_period_end_date as intake_end',
       sql<string>`DATE_FORMAT(COALESCE(y1.training_start_date, i.training_start_date), '%Y-%m-%d')`.as('start_date'),
       sql<string | null>`DATE_FORMAT(DATE_ADD(e.ended_at, INTERVAL 330 MINUTE), '%Y-%m-%d')`.as('ended_on'),
@@ -58,7 +62,9 @@ async function settlementPlan(db: Database | Tx, instId: number, accountId: numb
   const trainingEnd = training.year2_id !== null ? training.year2_end : (training.year1_end ?? training.intake_end);
   const live = ['PROVISIONAL', 'ACTIVE'].includes(training.status);
   const ended = live ? training.status === 'ACTIVE' && trainingEnd !== null && trainingEnd < training.today : true;
-  const rule = training.ended_on !== null && training.ended_on < training.start_date ? 'FULL' as const : 'REFUNDABLE_HEADS' as const;
+  const onlyAfterCompletion = training.ownership === 'GOVT' && training.caution_money_rule === 'AFTER_COMPLETION' && !live && training.status !== 'COMPLETED';
+  const rule = training.ended_on !== null && training.ended_on < training.start_date ? 'FULL' as const
+    : onlyAfterCompletion ? 'NOT_REFUNDABLE' as const : 'REFUNDABLE_HEADS' as const;
 
   const balances = await chargeBalances(db, instId, accountId, lock);
   const charges = await db
@@ -70,7 +76,7 @@ async function settlementPlan(db: Database | Tx, instId: number, accountId: numb
     .execute();
   const byId = new Map(charges.map((c) => [Number(c.id), c]));
   const lines = balances
-    .filter((b) => b.netCents > 0 && (rule === 'FULL' || Boolean(byId.get(b.chargeId)!.is_refundable)))
+    .filter((b) => b.netCents > 0 && (rule === 'FULL' || (rule === 'REFUNDABLE_HEADS' && Boolean(byId.get(b.chargeId)!.is_refundable))))
     .map((b) => ({ chargeId: b.chargeId, creditCents: b.netCents, charge: byId.get(b.chargeId)! }));
 
   const openRefund = await db
@@ -166,7 +172,7 @@ export function registerFeeSettlementRoutes(app: FastifyInstance): void {
 
       const inst = await getInstitute(tx, orgId, instId);
       const date = indianDate();
-      const ruleText = plan.rule === 'FULL' ? 'left before training started' : 'refundable fee head';
+      const ruleText = plan.rule === 'FULL' ? 'left before training started' : plan.rule === 'NOT_REFUNDABLE' ? 'money above the dues' : 'refundable fee head';
       for (const line of plan.lines) {
         const amount = centsToMoney(line.creditCents);
         const adjustmentNumber = await nextDocumentNumber(tx, {

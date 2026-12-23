@@ -44,6 +44,7 @@ async function prepareDatabase() {
     for (const file of readdirSync(join(rootDir, 'database', 'seeds')).filter((f) => f.endsWith('.sql')).sort()) {
       await conn.query(readFileSync(join(rootDir, 'database', 'seeds', file), 'utf8'));
     }
+    for (const file of ['003_india_districts.sql', '004_state_rules.sql']) await conn.query(readFileSync(join(rootDir, 'database', 'masters', file), 'utf8'));
     const passwordHash = await hash(platformPassword, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
     await conn.query('INSERT INTO users (name, email, user_type, password_hash) VALUES (?, ?, ?, ?)', [
       'Platform Admin',

@@ -289,6 +289,7 @@ export interface District {
   id: number;
   state_id: number;
   name: string;
+  lgd_code?: number | null;
 }
 
 export interface Trade {
@@ -386,6 +387,49 @@ export interface ReservationCategory {
   code: string;
   name: string;
   sidh_category: 'GENERAL' | 'OBC' | 'SC' | 'ST';
+}
+
+export interface HorizontalQuota {
+  id: number;
+  state_id: number | null;
+  code: string;
+  name: string;
+  is_disability: boolean;
+}
+
+/** How a State admits. NOT_SET: no official source was read, so nothing is refused. */
+export interface AdmissionPolicyBody {
+  authority_name: string | null;
+  portal_url: string | null;
+  counselling_name: string | null;
+  domicile_rule: 'NOT_SET' | 'NOT_REQUIRED' | 'CERTIFICATE' | 'COUNSELLING_SEATS';
+  medical_rule: 'NOT_SET' | 'NOT_REQUIRED' | 'GOVT_ITI' | 'ALL_ITI';
+  dst_min_age_years: number | null;
+  caution_money_rule: 'NOT_SET' | 'ON_LEAVING' | 'AFTER_COMPLETION';
+  notes: string | null;
+  source_reference: string;
+}
+export interface AdmissionPolicy extends AdmissionPolicyBody {
+  state_id: number;
+  updated_at: string;
+}
+
+export interface StateSummary extends State {
+  has_policy: boolean;
+  districts: number;
+  institutes: number;
+  reservation_year: number | null;
+}
+
+export interface TradeExceptionBody {
+  min_age_years: number | null;
+  min_qualification: '8TH' | '10TH' | '12TH' | null;
+  science_required: boolean;
+  source_reference: string;
+}
+export interface TradeException extends TradeExceptionBody {
+  cts_trade_id: number;
+  trade_name: string;
 }
 
 // —— Students and documents ——
@@ -562,8 +606,8 @@ export interface AdmissionBody {
   merit_rank?: number | null;
   seat_category_id: number;
   horizontal_quota_id?: number | null;
-  seat_pool?: 'DISTRICT' | 'OPEN' | 'DIRECT' | 'MANAGEMENT' | 'NOT_APPLICABLE';
-  counselling_round?: 'ONLINE' | 'MOP_UP' | 'SPOT' | 'NOT_APPLICABLE';
+  seat_pool?: 'DISTRICT' | 'OPEN' | 'DIRECT' | 'MANAGEMENT' | 'NOT_APPLICABLE' | 'STATE' | 'OTHER_STATE';
+  counselling_round?: 'ONLINE' | 'MOP_UP' | 'SPOT' | 'NOT_APPLICABLE' | `ROUND_${1 | 2 | 3 | 4 | 5 | 6}`;
   seat_district_id?: number | null;
   medical_fit_on?: string | null;
   medical_certificate_file_id?: number | null;
@@ -827,8 +871,8 @@ export interface FeeAccountDetail {
 }
 
 export interface FeeSettlement {
-  /** FULL: left before training started. REFUNDABLE_HEADS: only caution money, less dues. */
-  rule: 'FULL' | 'REFUNDABLE_HEADS';
+  /** FULL: left before training started. REFUNDABLE_HEADS: only caution money, less dues. NOT_REFUNDABLE: the State returns it only after completion. */
+  rule: 'FULL' | 'REFUNDABLE_HEADS' | 'NOT_REFUNDABLE';
   blocked_code: 'TRAINING_NOT_ENDED' | 'OPEN_REFUND_EXISTS' | 'NOTHING_TO_SETTLE' | null;
   training_start_date: string;
   ended_on: string | null;

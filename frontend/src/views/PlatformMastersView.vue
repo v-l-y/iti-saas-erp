@@ -39,6 +39,7 @@ import CalendarEventsPanel from '../components/CalendarEventsPanel.vue';
 import FormAlert from '../components/FormAlert.vue';
 import MasterForm from '../components/MasterForm.vue';
 import ReservationRulesPanel from '../components/ReservationRulesPanel.vue';
+import StateRulesPanel from '../components/StateRulesPanel.vue';
 import { t } from '../i18n';
 import { useAuthStore } from '../stores/auth';
 import { formatDate } from '../format';
@@ -61,7 +62,7 @@ import {
 
 const auth = useAuthStore();
 
-type Tab = 'plans' | 'trades' | 'sessions' | 'exam-cycles' | 'normative-fees' | 'reservation' | 'calendar';
+type Tab = 'plans' | 'trades' | 'sessions' | 'exam-cycles' | 'normative-fees' | 'states' | 'reservation' | 'calendar';
 type EditorKind = 'plans' | 'trades' | 'subjects' | 'sessions' | 'exam-cycles' | 'intakes' | 'normative-fees';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'plans', label: 'Plans' },
@@ -69,6 +70,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'sessions', label: 'Sessions and intakes' },
   { key: 'exam-cycles', label: 'Exam cycles' },
   { key: 'normative-fees', label: 'Normative fee caps' },
+  { key: 'states', label: 'States' },
   { key: 'reservation', label: 'Reservation' },
   { key: 'calendar', label: 'Calendar' },
 ];
@@ -970,6 +972,7 @@ onMounted(() => {
         </template>
       </Card>
 
+      <StateRulesPanel v-else-if="tab === 'states'" />
       <ReservationRulesPanel v-else-if="tab === 'reservation'" />
       <CalendarEventsPanel v-else-if="tab === 'calendar'" />
 

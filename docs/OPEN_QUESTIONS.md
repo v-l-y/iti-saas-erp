@@ -18,5 +18,7 @@ Items no public document answers. None needs a schema change: each is a value or
 | 14 | After a transfer, may the old seat be filled again if the trainee had a PRN? The API frees it. Does SIDH keep the PRN of a transferred trainee? The API keeps it | Bihar DET | `transfer` in the admission API |
 | 15 | Does SIDH accept a file for attendance and formative marks, and in what format? Until then the list is downloaded as plain CSV and typed in | SIDH helpdesk | Eligibility download |
 | 16 | Amount of the practical exam fee, and whether it is per trainee or per batch: neither the Mains 2026 nor the Supplementary 2026 papers of DGT give one. **Until answered (project decision, 23.12.2026): the ITI enters the amount of its State order per trainee, 0 if there is none** | Bihar DET | Exam fee entry |
+| 17 | Reservation percentages, residence, medical and caution money rules of the States other than Bihar and Delhi. No readable official paper of 2026 was found for them; Telangana and Odisha have figures of 2024 only. **Until entered, the software refuses nothing on these points** | Prospectus of the State's directorate | Platform masters > States and Reservation |
+| 18 | LGD codes of the four West Bengal districts announced on 22.06.2026 (Arambagh, Basirhat, Jangipur, Sundarbans) | https://lgdirectory.gov.in | Platform masters > States > Districts |
 
 Resolved items are moved to `REGULATORY_COMPLIANCE.md` with their source.

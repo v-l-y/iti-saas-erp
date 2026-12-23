@@ -19,7 +19,7 @@ export function masterRoutes(app: FastifyInstance) {
   app.get('/masters/districts', async (request) => {
     requireUser(request);
     const { state_id } = stateQuery.parse(request.query);
-    let q = app.db.selectFrom('districts').select(['id', 'state_id', 'name']).orderBy('name');
+    let q = app.db.selectFrom('districts').select(['id', 'state_id', 'name', 'lgd_code']).orderBy('name');
     if (state_id) q = q.where('state_id', '=', state_id);
     return { districts: await q.execute() };
   });

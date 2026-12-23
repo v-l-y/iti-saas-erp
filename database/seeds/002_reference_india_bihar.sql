@@ -1,5 +1,6 @@
 -- Reference data a fresh install needs. Safe to re-run (upserts / INSERT IGNORE).
--- States and UTs with GST state codes; Bihar's 38 districts; Bihar ITI reservation for 2026.
+-- States and UTs with GST state codes; Bihar's 38 districts; Bihar ITI reservation for 2026 and admission rules.
+-- The districts and rules of the other States are in database/masters/003 and 004.
 
 INSERT INTO states (code, name, gst_state_code) VALUES
   ('AP','Andhra Pradesh','37'), ('AR','Arunachal Pradesh','12'), ('AS','Assam','18'), ('BR','Bihar','10'),
@@ -44,8 +45,8 @@ SELECT s.id, c.code, c.name, c.sidh FROM states s JOIN (
 ON DUPLICATE KEY UPDATE name = VALUES(name), sidh_category = VALUES(sidh_category);
 
 -- Horizontal quotas named in the prospectus (percentage known only for ex-servicemen).
-INSERT INTO horizontal_quotas (state_id, code, name)
-SELECT s.id, q.code, q.name FROM states s JOIN (
+INSERT INTO horizontal_quotas (state_id, code, name, is_disability)
+SELECT s.id, q.code, q.name, q.code = 'DQ' FROM states s JOIN (
   SELECT 'SMQ' AS code, 'Ex-servicemen' AS name
   UNION ALL SELECT 'DQ',  'Disabled'
   UNION ALL SELECT 'LDQ', 'Land donor'
@@ -68,3 +69,10 @@ INSERT INTO state_reservation_rules (state_id, admission_year, reservation_categ
 SELECT s.id, 2026, NULL, hq.id, 5.00, 'BCECEB ITICAT-2026 prospectus, section 6.1'
 FROM states s JOIN horizontal_quotas hq ON hq.state_id = s.id AND hq.code = 'SMQ'
 WHERE s.code = 'BR';
+
+-- How Bihar admits. Other States: database/masters/004_state_rules.sql.
+INSERT IGNORE INTO state_admission_policies
+  (state_id, authority_name, portal_url, counselling_name, domicile_rule, medical_rule, caution_money_rule, source_reference)
+SELECT id, 'BCECEB (government ITIs); Directorate of Training, Bihar (private ITIs)', 'https://bceceboard.bihar.gov.in', 'ITICAT',
+       'COUNSELLING_SEATS', 'GOVT_ITI', 'NOT_SET', 'BCECEB ITICAT-2026 prospectus, section 5; DET Bihar, About DET'
+FROM states WHERE code = 'BR';

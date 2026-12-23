@@ -79,10 +79,10 @@ describe('operator CLI', () => {
     const name = new URL(url).pathname.slice(1);
     await sql`DROP DATABASE IF EXISTS ${sql.id(name)}`.execute(w.app.db);
     const first = runCli('scripts/db-setup.mjs', [], { DATABASE_URL: url });
-    expect(first.stdout, first.stderr).toContain('DGT masters added: 165 trades, 1082 subjects, 2 sessions, 4 intakes, 2 exam cycles');
+    expect(first.stdout, first.stderr).toContain('Masters added: 165 trades, 1082 subjects, 2 sessions, 4 intakes, 2 exam cycles, 753 districts, 179 seat categories, 5 State rules');
     // A platform administrator changed a date; the next run keeps it.
     await sql`UPDATE ${sql.table(`${name}.academic_intakes`)} SET prn_cutoff_date = '2027-02-01'`.execute(w.app.db);
-    expect(runCli('scripts/db-masters.mjs', [], { DATABASE_URL: url }).stdout).toContain('0 trades, 0 subjects, 0 sessions, 0 intakes, 0 exam cycles');
+    expect(runCli('scripts/db-masters.mjs', [], { DATABASE_URL: url }).stdout).toContain('0 trades, 0 subjects, 0 sessions, 0 intakes, 0 exam cycles, 0 districts, 0 seat categories, 0 State rules');
     const { rows } = await sql<{ d: string }>`SELECT DISTINCT prn_cutoff_date AS d FROM ${sql.table(`${name}.academic_intakes`)}`.execute(w.app.db);
     expect(rows).toEqual([{ d: '2027-02-01' }]);
     await sql`DROP DATABASE ${sql.id(name)}`.execute(w.app.db);

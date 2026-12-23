@@ -15,7 +15,7 @@ flowchart TD
   C --> D[SUBMITTED / UNDER_REVIEW]
   D -->|returned| C
   D -->|rejected| X[REJECTED]
-  D -->|approved: admission_date set,<br/>medical fitness for Bihar Govt ITI| E[APPROVED]
+  D -->|approved: admission_date set,<br/>medical fitness where the State asks| E[APPROVED]
   E --> F[Enrollment PROVISIONAL]
   F --> G[SIDH trainee verification<br/>Aadhaar / APAAR / Non-Aadhaar at Nodal ITI]
   G -->|PRN issued| H[Enrollment ACTIVE]
@@ -33,14 +33,16 @@ flowchart TD
    trade minimum, or the state override in `state_trade_eligibility` (Bihar: 17 for MMV and Mechanic
    Tractor); minimum qualification; class 10 subjects where the trade needs them
    (`cts_trades.tenth_subject_rule`, `students.tenth_subjects`); admission date within the intake window; seat
-   available in `trade_unit_seat_matrix` (a unit without a row there cannot admit). For ITICAT and counselling
-   admissions in Bihar the student's domicile must be Bihar.
+   available in `trade_unit_seat_matrix` (a unit without a row there cannot admit). What a State decides
+   (residence, medical fitness, age in DST units) comes from `state_admission_policies`: in Bihar, ITICAT and counselling
+   seats need a domicile in Bihar. No row or `NOT_SET` means nothing is refused.
 3. **Admission** (`admissions`) — mode: MERIT, ITICAT, COUNSELLING, DIRECTORATE_ENROLLMENT (Bihar
-   private ITIs), DIRECT, MANAGEMENT. ITICAT/counselling admissions need the counselling round and
-   seat pool (DISTRICT seats need the district). Seat category and optional horizontal quota checked
-   against `state_reservation_rules`. State registration number alphanumeric and unique.
+   private ITIs), DIRECT, MANAGEMENT. ITICAT exists only in Bihar. ITICAT/counselling admissions need the counselling round,
+   in Bihar also a DISTRICT or OPEN seat (DISTRICT seats need the district); other States have STATE and OTHER_STATE seats and
+   rounds 1 to 6. The seat category must be in `state_reservation_rules` once the year is entered; an optional horizontal
+   quota must belong to the State. State registration number alphanumeric and unique.
 4. **Approval** — Principal (`admission.approve`). Needed documents must be verified: marksheet always; caste, EWS and
-   disability certificates when the seat or student needs them; residence certificate for Bihar counselling. The
+   disability certificates when the seat or student needs them; residence certificate where the State asks for it. The
    Principal may approve earlier with a reason, which is kept in the history. Aadhaar is never compulsory. The database requires `admission_date` and the
    reviewer for APPROVED. Every status change goes to `admission_status_history`.
    An approved applicant who never joins is cancelled by the Principal, which frees the seat, the ITICAT

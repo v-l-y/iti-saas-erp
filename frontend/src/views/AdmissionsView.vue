@@ -10,7 +10,7 @@ import Message from 'primevue/message';
 import Select from 'primevue/select';
 import Tag from 'primevue/tag';
 import { api } from '../api';
-import type { Admission, AdmissionBody, AdmissionDocument, AdmissionMode, AdmissionStatus, AdmissionStatusHistory, Batch, District, ReservationCategory, Student, StudentDocument } from '../api/types';
+import type { Admission, AdmissionBody, AdmissionDocument, AdmissionMode, AdmissionPolicy, AdmissionStatus, AdmissionStatusHistory, Batch, District, HorizontalQuota, ReservationCategory, Student, StudentDocument } from '../api/types';
 import { mergeById, searchWhileTyping } from '../api/picker';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
@@ -23,6 +23,10 @@ const batches = ref<Batch[]>([]);
 const students = ref<Student[]>([]);
 const categories = ref<ReservationCategory[]>([]);
 const districts = ref<District[]>([]);
+const quotas = ref<HorizontalQuota[]>([]);
+/** undefined: not loaded. null: no rule of the state of this ITI is entered. */
+const policy = ref<AdmissionPolicy | null | undefined>(undefined);
+const stateInfo = ref<{ code: string; name: string } | null>(null);
 const loading = ref(false);
 const error = ref<unknown>(null);
 const success = ref('');
@@ -37,9 +41,17 @@ const statusOptions = [
   { value: '', label: t('All statuses') },
   ...['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'RETURNED', 'APPROVED', 'REJECTED', 'CANCELLED'].map((s) => ({ value: s, label: t(s.replaceAll('_', ' ')) })),
 ];
-const modeOptions = ['MERIT', 'ITICAT', 'COUNSELLING', 'DIRECTORATE_ENROLLMENT', 'DIRECT', 'MANAGEMENT'].map((value) => ({ value, label: t(value.replaceAll('_', ' ')) }));
-const seatPoolOptions = ['NOT_APPLICABLE', 'DISTRICT', 'OPEN', 'DIRECT', 'MANAGEMENT'].map((value) => ({ value, label: t(value.replaceAll('_', ' ')) }));
-const roundOptions = ['NOT_APPLICABLE', 'ONLINE', 'MOP_UP', 'SPOT'].map((value) => ({ value, label: t(value.replaceAll('_', ' ')) }));
+/** ITICAT, its rounds and its pools exist only in Bihar; a value already saved always stays in the list. */
+const isBihar = computed(() => stateInfo.value === null || stateInfo.value.code === 'BR');
+const choices = (values: string[], current: string) =>
+  [...values, ...(values.includes(current) ? [] : [current])].map((value) => ({ value, label: t(value.replaceAll('_', ' ')) }));
+const modeOptions = computed(() =>
+  choices(['MERIT', ...(isBihar.value ? ['ITICAT'] : []), 'COUNSELLING', 'DIRECTORATE_ENROLLMENT', 'DIRECT', 'MANAGEMENT'], form.value.admission_mode).map((o) =>
+    o.value === 'COUNSELLING' && !isBihar.value && policy.value?.counselling_name ? { ...o, label: `${o.label} (${policy.value.counselling_name})` } : o));
+const seatPoolOptions = computed(() => choices(['NOT_APPLICABLE', 'DISTRICT', 'OPEN', ...(isBihar.value ? [] : ['STATE', 'OTHER_STATE']), 'DIRECT', 'MANAGEMENT'], form.value.seat_pool));
+const roundOptions = computed(() =>
+  choices(['NOT_APPLICABLE', ...(isBihar.value ? ['ONLINE'] : ['ROUND_1', 'ROUND_2', 'ROUND_3', 'ROUND_4', 'ROUND_5', 'ROUND_6']), 'MOP_UP', 'SPOT'], form.value.counselling_round));
+const quotaOptions = computed(() => quotas.value.map((q) => ({ value: String(q.id), label: q.name })));
 const batchOptions = computed(() => batches.value.map((b) => ({ value: String(b.id), label: `${b.batch_code} — ${b.trade_name}` })));
 const studentOptions = computed(() => students.value.map((s) => ({ value: String(s.id), label: `${s.full_name} (${s.student_code})` })));
 const categoryOptions = computed(() => categories.value.map((c) => ({ value: String(c.id), label: `${c.code} — ${c.name}` })));
@@ -60,6 +72,7 @@ const form = ref({
   iticat_roll_number: '',
   merit_rank: '',
   seat_category_id: '',
+  horizontal_quota_id: '',
   seat_pool: 'NOT_APPLICABLE',
   counselling_round: 'NOT_APPLICABLE',
   seat_district_id: '',
@@ -134,6 +147,15 @@ async function loadOptions(): Promise<void> {
   } catch {
     // Options are optional; the API still validates the input.
   }
+  if (!inst) return;
+  try {
+    const [rules, quotaResult] = await Promise.all([api.admissionPolicy(inst.state_id), api.listHorizontalQuotas(inst.state_id)]);
+    policy.value = rules.policy;
+    stateInfo.value = rules.state;
+    quotas.value = quotaResult.quotas;
+  } catch {
+    // The API still applies the rules of the state.
+  }
 }
 
 const searchStudents = searchWhileTyping(async (q) => {
@@ -162,6 +184,7 @@ async function openCreate(): Promise<void> {
     iticat_roll_number: '',
     merit_rank: '',
     seat_category_id: '',
+    horizontal_quota_id: '',
     seat_pool: 'NOT_APPLICABLE',
     counselling_round: 'NOT_APPLICABLE',
     seat_district_id: '',
@@ -186,6 +209,7 @@ async function openEdit(): Promise<void> {
     iticat_roll_number: detail.value.iticat_roll_number ?? '',
     merit_rank: detail.value.merit_rank !== null ? String(detail.value.merit_rank) : '',
     seat_category_id: String(detail.value.seat_category_id),
+    horizontal_quota_id: detail.value.horizontal_quota_id ? String(detail.value.horizontal_quota_id) : '',
     seat_pool: detail.value.seat_pool,
     counselling_round: detail.value.counselling_round,
     seat_district_id: detail.value.seat_district_id ? String(detail.value.seat_district_id) : '',
@@ -211,6 +235,7 @@ async function save(): Promise<void> {
       trainee_type: f.trainee_type,
       admission_mode: f.admission_mode,
       seat_category_id: Number(f.seat_category_id),
+      horizontal_quota_id: f.horizontal_quota_id ? Number(f.horizontal_quota_id) : null,
       seat_pool: f.seat_pool as AdmissionBody['seat_pool'],
       counselling_round: f.counselling_round as AdmissionBody['counselling_round'],
       iticat_roll_number: f.iticat_roll_number.trim() || null,
@@ -363,6 +388,12 @@ watch(
         <template #content>
           <div class="flex flex-column gap-3">
             <FormAlert :error="formError" />
+            <Message v-if="stateInfo && policy === null" severity="info" :closable="false" data-testid="state-hint">{{ t('No admission rules are entered for {state}. Check the prospectus of the state yourself.', { state: stateInfo.name }) }}</Message>
+            <Message v-else-if="policy" severity="info" :closable="false" data-testid="state-hint">
+              <strong>{{ stateInfo?.name }}</strong><template v-if="policy.authority_name">: {{ policy.authority_name }}</template>
+              <div v-if="policy.notes">{{ policy.notes }}</div>
+              <div class="text-sm">{{ policy.source_reference }}</div>
+            </Message>
             <form class="grid formgrid" novalidate data-testid="admission-form" @submit.prevent="save">
               <div class="field col-12 md:col-4">
                 <label for="adm-student">{{ t('Student *') }}</label>
@@ -400,7 +431,11 @@ watch(
                 <label for="adm-district">{{ t('Seat district *') }}</label>
                 <Select v-model="form.seat_district_id" input-id="adm-district" :options="districtOptions" option-label="label" option-value="value" :placeholder="t('Select district')" />
               </div>
-              <div class="field col-12 md:col-4">
+              <div v-if="quotaOptions.length > 0" class="field col-12 md:col-4">
+                <label for="adm-quota">{{ t('Quota across categories') }}</label>
+                <Select v-model="form.horizontal_quota_id" input-id="adm-quota" :options="quotaOptions" option-label="label" option-value="value" show-clear :placeholder="t('None')" />
+              </div>
+              <div v-if="isBihar || form.iticat_roll_number" class="field col-12 md:col-4">
                 <label for="adm-roll">{{ t('ITICAT roll number') }}</label>
                 <InputText id="adm-roll" v-model="form.iticat_roll_number" maxlength="40" fluid />
               </div>

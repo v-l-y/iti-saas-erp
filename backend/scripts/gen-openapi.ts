@@ -21,6 +21,7 @@ import { adjustmentRequestBody, cancelBody, decisionOptional, decisionRequired, 
 import { settlementBody } from '../src/routes/fee-settlement.js';
 import { inviteBody } from '../src/routes/members.js';
 import { createOrg, renewSubscriptionBody, updateOrg } from '../src/routes/organizations.js';
+import { categoryBody, categoryUpdate, districtBody, districtUpdate, quotaBody, quotaUpdate, statePolicyBody, tradeExceptionBody } from '../src/routes/platform-states.js';
 import { cycleBody, cycleUpdate, intakeBody, intakeUpdate, normativeCapBody, normativeCapUpdate, normativeYearlyBody, planBody, planUpdate, reservationRulesBody, sessionBody, sessionUpdate, subjectBody, subjectUpdate, tradeBody, tradeUpdate } from '../src/routes/platform-masters.js';
 import { overrideBody, roleBody, roleUpdateBody } from '../src/routes/roles.js';
 import { seatMatrixBody, shiftBody, unitBody, unitUpdate } from '../src/routes/setup.js';
@@ -293,6 +294,7 @@ const masters: [string, string, Json[]][] = [
   ['/masters/intakes', 'intakes', [intQuery('session_id', 'Only this session')]],
   ['/masters/exam-cycles', 'examCycles', []],
   ['/masters/reservation-categories', 'categories', [intQuery('state_id', 'This state plus central categories')]],
+  ['/masters/horizontal-quotas', 'quotas', [intQuery('state_id', 'The state (required)')]],
   ['/masters/normative-fees', 'normativeFees', [intQuery('state_id', 'This state plus the DGT norm')]],
 ];
 for (const [path, key, params] of masters) {
@@ -490,6 +492,18 @@ const routes: [string, string, string, string, z.ZodType?][] = [
   ['patch', '/platform/normative-fees/:capId', 'Platform', "Change the normative fee", normativeCapUpdate],
   ['get', '/platform/reservation-rules', 'Platform', 'Reservation percentages of a state and year (state_id, admission_year)'],
   ['put', '/platform/reservation-rules', 'Platform', 'Replace the percentages of a state and year', reservationRulesBody],
+  ['get', '/masters/admission-policy', 'Masters', 'How a state admits (state_id); policy is null where no rule is known'],
+  ['get', '/platform/states', 'Platform', 'Every state with what is known about it'],
+  ['put', '/platform/states/:stateId/policy', 'Platform', 'Set the admission rules of a state', statePolicyBody],
+  ['get', '/platform/states/:stateId/trade-exceptions', 'Platform', 'Trades for which a state asks for more than DGT'],
+  ['put', '/platform/states/:stateId/trade-exceptions/:tradeId', 'Platform', 'Set the entry rule of a state for a trade', tradeExceptionBody],
+  ['delete', '/platform/states/:stateId/trade-exceptions/:tradeId', 'Platform', 'Remove the entry rule of a state for a trade'],
+  ['post', '/platform/reservation-categories', 'Platform', 'Add a seat category of a state', categoryBody],
+  ['patch', '/platform/reservation-categories/:rowId', 'Platform', 'Change a seat category', categoryUpdate],
+  ['post', '/platform/horizontal-quotas', 'Platform', 'Add a quota of a state', quotaBody],
+  ['patch', '/platform/horizontal-quotas/:rowId', 'Platform', 'Change a quota', quotaUpdate],
+  ['post', '/platform/districts', 'Platform', 'Add a district', districtBody],
+  ['patch', '/platform/districts/:rowId', 'Platform', 'Rename a district or set its LGD code', districtUpdate],
   ['put', '/platform/normative-fees/:capId/yearly/:feeYear', 'Platform', "Set the confirmed fee of one year", normativeYearlyBody],
 ];
 for (const [method, route, tag, summary, schema] of routes) {

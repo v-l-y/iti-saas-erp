@@ -2,7 +2,7 @@
 
 Multi-institute ERP for Industrial Training Institutes, offered as SaaS to societies and trusts
 that run one or more ITIs. Built around DGT / NCVET rules, the Skill India Digital Hub (SIDH),
-NIMS and State (Bihar) admission rules.
+NIMS and the admission rules of each State (Bihar and Delhi loaded, others entered from their prospectus).
 
 ## Documentation
 
@@ -27,10 +27,10 @@ Everything is indexed in [docs/README.md](docs/README.md). Most used:
 |---|---|
 | `backend/` | API server: Node.js 22, TypeScript, Fastify, Kysely |
 | `frontend/` | Web app: Vue 3 + Vite + TypeScript, Vue Router, Pinia (login, setup, staff, shifts, trade units) |
-| `database/schema.sql` | Full MySQL 8 schema: 94 tables, one balance view, verified reference data |
+| `database/schema.sql` | Full MySQL 8 schema: 95 tables, one balance view, verified reference data |
 | `database/seeds/` | Roles and permissions, states and Bihar districts, Bihar 2026 reservation, a TRIAL plan, DGT normative fee |
 | `database/masters/` | Official DGT masters: 165 CTS trades and exam subjects, sessions, intakes, exam cycles |
-| `database/tests/` | Sample data and 68 rule tests the database must pass |
+| `database/tests/` | Sample data and 73 rule tests the database must pass |
 | `docs/` | All documentation |
 | `scripts/gen_er.py` | Regenerates the ER diagrams from the schema |
 
