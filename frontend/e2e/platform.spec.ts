@@ -131,5 +131,18 @@ test('platform admin → masters → plans, trades, sessions and exam cycles', a
 
   await page.getByTestId('tab-exam-cycles').click();
   await expect(page.getByTestId('master-plans')).toHaveCount(0);
+
+  // Percentages of a new admission year.
+  await page.getByTestId('tab-reservation').click();
+  const rules = page.getByTestId('reservation-rules');
+  await rules.getByLabel('Admission year').fill('2030');
+  await rules.getByLabel('Source order reference *').fill('E2E prospectus 2030');
+  await rules.getByLabel(/\(UR\)/).fill('90');
+  await expect(rules.getByTestId('reservation-total')).toHaveText('Total: 90%');
+  await expect(rules.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await rules.getByLabel(/\(SC\)/).fill('10');
+  await rules.getByRole('button', { name: 'Save' }).click();
+  await expect(rules.getByText('Saved.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/platform-reservation.png', fullPage: true });
   await page.screenshot({ path: 'test-results/platform-masters.png', fullPage: true });
 });

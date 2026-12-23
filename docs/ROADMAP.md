@@ -17,6 +17,7 @@
    - [x] Message worker for `notification_outbox` (email/SMS), so invitations reach people in production
    - [x] Phase 1B: Vue frontend for login, organization/institute setup, staff, shifts, trade units
 3. [x] Admission and enrollment, document upload, SIDH trainee verification and PRN
+   - [x] Seats by reservation category, limits on transfers, no second admission in a trade with an NTC
 4. [x] Fee: heads, structures (category-wise, normative cap), accounts, payments, receipts,
    cash drawer, waivers, refunds, reversals, ledger reports
    - [x] Refund path for fully paid fees: caution money, and trainees who withdraw (their account closes at once)
@@ -42,6 +43,6 @@
 10. [x] Fee and compliance reminders (SMS/WhatsApp/email, off until switched on), organization-wide dashboard
 
 ## Phase 4 — Pilot
-- Automated end-to-end cases: admission → NTC, transfer between ITIs, Year 2 fee, waiver,
-  cheque bounce, makeup eligibility, PRN cut-off
-- Pilot at one ITI for 1–2 months, then roll out to the remaining ITIs
+- [x] Automated end-to-end cases: admission → NTC, transfer between ITIs, Year 2 fee, waiver,
+  cheque bounce, makeup eligibility, PRN cut-off ([list](testing/E2E_TEST_SUITE.md#automated-journeys))
+- [ ] Pilot at one ITI for 1–2 months, then roll out to the remaining ITIs

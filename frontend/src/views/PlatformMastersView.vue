@@ -37,6 +37,7 @@ import type {
 } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
 import MasterForm from '../components/MasterForm.vue';
+import ReservationRulesPanel from '../components/ReservationRulesPanel.vue';
 import { t } from '../i18n';
 import { useAuthStore } from '../stores/auth';
 import { formatDate } from '../format';
@@ -59,7 +60,7 @@ import {
 
 const auth = useAuthStore();
 
-type Tab = 'plans' | 'trades' | 'sessions' | 'exam-cycles' | 'normative-fees';
+type Tab = 'plans' | 'trades' | 'sessions' | 'exam-cycles' | 'normative-fees' | 'reservation';
 type EditorKind = 'plans' | 'trades' | 'subjects' | 'sessions' | 'exam-cycles' | 'intakes' | 'normative-fees';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'plans', label: 'Plans' },
@@ -67,6 +68,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'sessions', label: 'Sessions and intakes' },
   { key: 'exam-cycles', label: 'Exam cycles' },
   { key: 'normative-fees', label: 'Normative fee caps' },
+  { key: 'reservation', label: 'Reservation' },
 ];
 
 const isPlatform = computed(() => auth.user?.userType === 'PLATFORM');
@@ -410,6 +412,7 @@ function intakePayload(): MasterIntakeBody {
     age_cutoff_date: rawOrNull('age_cutoff_date'),
     verification_start_date: rawOrNull('verification_start_date'),
     prn_cutoff_date: rawOrNull('prn_cutoff_date'),
+    no_transfer_from: rawOrNull('no_transfer_from'),
     source_order_reference: text('source_order_reference'),
   };
   const status = text('status');
@@ -964,6 +967,8 @@ onMounted(() => {
           </DataTable>
         </template>
       </Card>
+
+      <ReservationRulesPanel v-else-if="tab === 'reservation'" />
 
       <template v-else>
         <Card>

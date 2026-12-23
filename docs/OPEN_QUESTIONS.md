@@ -15,9 +15,9 @@ Items no public document answers. None needs a schema change: each is a value or
 | 8 | Percentages of the disabled (DQ) and land-donor (LDQ) quotas | BCECEB prospectus | `state_reservation_rules` |
 | 10 | For a trainee admitted late or by transfer, do working days count from the start of training or from the joining date? The API counts from the start of training | Bihar DET / SIDH helpdesk | Attendance percentage in the API |
 | 11 | New last date of trainee verification for session 2026-27 (DET notice, scanned) | Read https://det.bihar.gov.in/assets/letter/letter6.pdf by hand | `prn_cutoff_date` of the intake |
-| 12 | Is the 25th-week limit on transfers, with dues cleared, still in force? | Bihar DET | Transfer check in the API |
-| 13 | Exact text of the DGT re-admission order of 24.09.2025 (withdrawal, same trade, dropouts; scanned) | Read the order by hand | Re-admission checks in the API |
-| 14 | After a transfer, may the old seat be filled again if the trainee had a PRN? The API frees it | Bihar DET | `transfer` in the admission API |
+| 12 | Is the 25th-week limit on transfers, with dues cleared, still in force? The API applies it, unless the number of an order is given | Bihar DET | `TRANSFER_LAST_WEEK` (0 = no limit) |
+| 13 | Exact text of the DGT re-admission order of 24.09.2025 (withdrawal, same trade, dropouts; scanned) | Read the order by hand | The API refuses only the same trade after an NTC; the dropout rules are not checked |
+| 14 | After a transfer, may the old seat be filled again if the trainee had a PRN? The API frees it. Does SIDH keep the PRN of a transferred trainee? The API keeps it | Bihar DET | `transfer` in the admission API |
 | 15 | Does SIDH accept a file for attendance and formative marks, and in what format? Until then the list is downloaded as plain CSV and typed in | SIDH helpdesk | Eligibility download |
 | 16 | Amount of the practical exam fee, and whether it is per trainee or per batch (the Mains 2026 guidelines require it but give no amount). The API accepts any amount per trainee | Bihar DET | Exam fee entry |
 

@@ -11,6 +11,7 @@ import Select from 'primevue/select';
 import { api } from '../api';
 import type { AcademicSession, SeatMatrixBody, SeatMatrixRow, TradeUnit } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
+import SeatReservationCard from '../components/SeatReservationCard.vue';
 import { t } from '../i18n';
 import { useAuthStore } from '../stores/auth';
 
@@ -75,6 +76,8 @@ const ruleProblems = computed<string[]>(() => {
   return problems;
 });
 
+/** Grows with each saved matrix, so the seats by category are read again. */
+const revision = ref(0);
 const hasMatrix = computed(() => savedRows.value.length > 0);
 
 function emptyDraft(): Record<number, Draft> {
@@ -156,6 +159,7 @@ async function save(): Promise<void> {
     };
     await api.saveSeatMatrix(auth.activeOrgId, instituteId.value, body);
     success.value = t('Seat matrix saved.');
+    revision.value += 1;
     await loadMatrix();
   } catch (err) {
     formError.value = err;
@@ -349,6 +353,8 @@ watch(sessionId, () => {
             </div>
           </template>
         </Card>
+
+        <SeatReservationCard v-if="auth.activeOrgId && sessionId" :org-id="auth.activeOrgId" :institute-id="instituteId" :session-id="Number(sessionId)" :revision="revision" />
       </template>
     </template>
   </section>

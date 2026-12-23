@@ -20,6 +20,9 @@ import type {
   Dashboard,
   DstMou,
   NotificationOverview,
+  ReservationRulesBody,
+  ReservationShare,
+  SeatReservation,
   InvoiceDetail,
   InvoiceRow,
   OrganizationUsage,
@@ -174,6 +177,10 @@ export const api = {
   voidInvoice: (invoiceId: number, reason: string) => request<{ ok: true }>(`/platform/invoices/${invoiceId}/void`, { method: 'POST', body: { reason } }),
   setOrganizationStatus: (orgId: number, body: { status: string; reason?: string }) =>
     request<{ ok: true }>(`/platform/organizations/${orgId}/status`, { method: 'POST', body }),
+  reservationRules: (stateId: number, year: number) =>
+    request<{ source_reference: string | null; categories: ReservationShare[]; quotas: ReservationShare[] }>(`/platform/reservation-rules?state_id=${stateId}&admission_year=${year}`),
+  saveReservationRules: (body: ReservationRulesBody) => request<{ ok: true }>('/platform/reservation-rules', { method: 'PUT', body }),
+  seatReservation: (orgId: number, instId: number, sessionId: number) => request<SeatReservation>(`/orgs/${orgId}/institutes/${instId}/seat-reservation?session_id=${sessionId}`),
   dashboard: (orgId: number) => request<Dashboard>(`/orgs/${orgId}/dashboard`),
   notifications: (orgId: number, instId: number) => request<NotificationOverview>(`/orgs/${orgId}/institutes/${instId}/notifications`),
   saveNotificationRule: (orgId: number, instId: number, ruleCode: string, body: { is_enabled: boolean; channel: string; language: string; every_days: number }) =>
@@ -361,7 +368,7 @@ export const api = {
     request<{ verificationId: number }>(`/orgs/${orgId}/institutes/${instId}/enrollments/${enrollmentId}/verification`, { method: 'POST', body }),
   withdrawEnrollment: (orgId: number, instId: number, enrollmentId: number, body: { reason: string; release_seat?: boolean }) =>
     request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/enrollments/${enrollmentId}/withdraw`, { method: 'POST', body }),
-  transferEnrollment: (orgId: number, instId: number, enrollmentId: number, body: { to_admission_id: number }) =>
+  transferEnrollment: (orgId: number, instId: number, enrollmentId: number, body: { to_admission_id: number; exception_order_reference?: string | null }) =>
     request<{ ok: true; status: string; enrollmentId: number; feeAccountId: number | null }>(`/orgs/${orgId}/institutes/${instId}/enrollments/${enrollmentId}/transfer`, { method: 'POST', body }),
 
   // Fee setup

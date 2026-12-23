@@ -8,6 +8,7 @@ import { authorize } from '../auth/context.js';
 import { inTransaction, insertedId } from '../db/index.js';
 import { AppError, notFound } from '../errors.js';
 import { indianDate } from '../dates.js';
+import { reservationByTrade } from '../services/admission-rules.js';
 import { thirdShiftCodes } from '../services/compliance.js';
 import { defined, id, instParams, isoDate } from './params.js';
 
@@ -173,6 +174,14 @@ export function setupRoutes(app: FastifyInstance, config: Config) {
       .orderBy('u.unit_no');
     if (session_id) q = q.where('m.academic_session_id', '=', session_id);
     return { seatMatrix: await q.execute() };
+  });
+
+  /** Seats of each trade by reservation category, against the admissions that hold a seat. */
+  app.get('/orgs/:orgId/institutes/:instId/seat-reservation', async (request) => {
+    const { orgId, instId } = instParams.parse(request.params);
+    await authorize(request, orgId, instId, 'setup.view');
+    const { session_id } = z.object({ session_id: id }).parse(request.query);
+    return reservationByTrade(app.db, instId, session_id);
   });
 
   /**

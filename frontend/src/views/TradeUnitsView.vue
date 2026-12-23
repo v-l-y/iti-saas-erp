@@ -392,7 +392,7 @@ watch(
                   v-if="editingId === null"
                   v-model="form.cts_trade_id"
                   input-id="tu-trade"
-                  :options="tradeSelectOptions"
+                  :options="tradeSelectOptions" :placeholder="tradeSelectOptions[0]?.label"
                   option-label="label"
                   option-value="value"
                 />
@@ -412,7 +412,7 @@ watch(
                 <Select
                   v-model="form.shift_id"
                   input-id="tu-shift"
-                  :options="shiftSelectOptions"
+                  :options="shiftSelectOptions" :placeholder="shiftSelectOptions[0]?.label"
                   option-label="label"
                   option-value="value"
                   :disabled="shifts.length === 0"

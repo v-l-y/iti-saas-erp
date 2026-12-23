@@ -171,6 +171,7 @@ export function intakeFields(sessions: { id: number; label: string }[]): MasterF
     { key: 'age_cutoff_date', label: 'Age cut-off date', type: 'date' },
     { key: 'verification_start_date', label: 'Verification starts', type: 'date' },
     { key: 'prn_cutoff_date', label: 'PRN cut-off date', type: 'date' },
+    { key: 'no_transfer_from', label: 'No change of ITI from', type: 'date', hint: 'First day of an extended admission period. Trainees admitted on or after it cannot be transferred.' },
     { key: 'source_order_reference', label: 'Source order reference', type: 'text', required: true, maxlength: 255 },
     {
       key: 'status', label: 'Status', type: 'select',

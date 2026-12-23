@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-23 (admission rules)
+
+Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` (migration `0008`).
+
+### Added
+- Reservation percentages of each state and year in Masters, and seats by category on the seat-matrix screen (a guide).
+
+### Changed
+- A transfer needs all dues paid, and is refused after the 25th week (`TRANSFER_LAST_WEEK`) or for an admission of an
+  extended period, unless the number of an order is given.
+- The receiving ITI of a transfer can date its admission after the closing date, and the trainee keeps the PRN.
+- A person who holds the NTC of a trade in this organization cannot be admitted to that trade again.
+
 ## 2026-12-23 (messages and dashboard)
 
 Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` (migration `0007`).

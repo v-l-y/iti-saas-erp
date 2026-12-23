@@ -228,7 +228,7 @@ watch(
                   </div>
                   <div class="field m-0">
                     <label for="db-method" class="text-sm">{{ t('Payment method') }}</label>
-                    <Select v-model="methodFilter" input-id="db-method" :options="methodOptions" option-label="label" option-value="value" />
+                    <Select v-model="methodFilter" input-id="db-method" :options="methodOptions" :placeholder="methodOptions[0]?.label" option-label="label" option-value="value" />
                   </div>
                   <Button type="submit" :label="loading ? t('Loading…') : t('Run report')" :disabled="loading" />
                 </form>
@@ -300,11 +300,11 @@ watch(
                 <form class="flex flex-wrap align-items-end gap-2" @submit.prevent="load">
                   <div class="field m-0">
                     <label for="os-session" class="text-sm">{{ t('Session') }}</label>
-                    <Select v-model="sessionFilter" input-id="os-session" :options="sessionOptions" option-label="label" option-value="value" />
+                    <Select v-model="sessionFilter" input-id="os-session" :options="sessionOptions" :placeholder="sessionOptions[0]?.label" option-label="label" option-value="value" />
                   </div>
                   <div class="field m-0">
                     <label for="os-batch" class="text-sm">{{ t('Batch') }}</label>
-                    <Select v-model="batchFilter" input-id="os-batch" :options="batchOptions" option-label="label" option-value="value" />
+                    <Select v-model="batchFilter" input-id="os-batch" :options="batchOptions" :placeholder="batchOptions[0]?.label" option-label="label" option-value="value" />
                   </div>
                   <div class="field m-0">
                     <label for="os-q" class="text-sm">{{ t('Search') }}</label>
@@ -351,11 +351,11 @@ watch(
                   </div>
                   <div class="field m-0">
                     <label for="df-session" class="text-sm">{{ t('Session') }}</label>
-                    <Select v-model="sessionFilter" input-id="df-session" :options="sessionOptions" option-label="label" option-value="value" />
+                    <Select v-model="sessionFilter" input-id="df-session" :options="sessionOptions" :placeholder="sessionOptions[0]?.label" option-label="label" option-value="value" />
                   </div>
                   <div class="field m-0">
                     <label for="df-batch" class="text-sm">{{ t('Batch') }}</label>
-                    <Select v-model="batchFilter" input-id="df-batch" :options="batchOptions" option-label="label" option-value="value" />
+                    <Select v-model="batchFilter" input-id="df-batch" :options="batchOptions" :placeholder="batchOptions[0]?.label" option-label="label" option-value="value" />
                   </div>
                   <div class="field m-0">
                     <label for="df-q" class="text-sm">{{ t('Search') }}</label>
@@ -397,7 +397,7 @@ watch(
                   </div>
                   <div class="field m-0">
                     <label for="rc-status" class="text-sm">{{ t('Status') }}</label>
-                    <Select v-model="statusFilter" input-id="rc-status" :options="drawerStatusOptions" option-label="label" option-value="value" />
+                    <Select v-model="statusFilter" input-id="rc-status" :options="drawerStatusOptions" :placeholder="drawerStatusOptions[0]?.label" option-label="label" option-value="value" />
                   </div>
                   <Button type="submit" :label="loading ? t('Loading…') : t('Run report')" :disabled="loading" />
                 </form>
@@ -429,7 +429,7 @@ watch(
               <form class="flex flex-wrap align-items-end gap-2" @submit.prevent="load">
                 <div class="field m-0">
                   <label for="rg-status" class="text-sm">{{ t('Status') }}</label>
-                  <Select v-model="statusFilter" input-id="rg-status" :options="registerStatusOptions" option-label="label" option-value="value" />
+                  <Select v-model="statusFilter" input-id="rg-status" :options="registerStatusOptions" :placeholder="registerStatusOptions[0]?.label" option-label="label" option-value="value" />
                 </div>
                 <div class="field m-0">
                   <label for="rg-from" class="text-sm">{{ t('From date') }}</label>

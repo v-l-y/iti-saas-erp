@@ -42,6 +42,7 @@ export interface AcademicIntakes {
   created_at: Generated<Date>;
   expected_exam_period: Generated<string | null>;
   id: Generated<number>;
+  no_transfer_from: Generated<string | null>;
   prn_cutoff_date: Generated<string | null>;
   source_order_reference: string;
   status: Generated<"ACTIVE" | "COMPLETED" | "PLANNED">;
@@ -330,6 +331,7 @@ export interface Enrollments {
   created_at: Generated<Date>;
   created_by: number;
   current_course_year: Generated<number>;
+  current_prn: Generated<string | null>;
   ended_at: Generated<Date | null>;
   ended_by: Generated<number | null>;
   ended_reason: Generated<string | null>;

@@ -6,8 +6,9 @@ import { authorize, loadAccess, requireUser } from '../auth/context.js';
 import type { Config } from '../config.js';
 import { inTransaction, insertedId, type Database, type Tx } from '../db/index.js';
 import { indianDate } from '../dates.js';
-import type { Admissions } from '../db/types.js';
+import type { Admissions, Enrollments } from '../db/types.js';
 import { AppError, forbidden, notFound } from '../errors.js';
+import { assertNotCertified, assertTransfer, comesByTransfer } from '../services/admission-rules.js';
 import { assertDstMou, assertPrivateCandidate } from '../services/compliance.js';
 import { openFeeAccount, type Money } from '../services/fees.js';
 import { signedFileUrl, storeUpload, uploadBodyLimit } from '../services/files.js';
@@ -209,7 +210,11 @@ export const withdrawBody = z.object({
   release_seat: z.boolean().optional(),
 });
 export const completeBody = z.object({ enrollment_ids: z.array(id).min(1).max(500) });
-export const transferBody = z.object({ to_admission_id: id });
+export const transferBody = z.object({
+  to_admission_id: id,
+  /** Order by which DGT allows a transfer after the last date. */
+  exception_order_reference: z.string().trim().min(3).max(255).nullish(),
+});
 const enrollmentParams = z.object({ orgId: id, instId: id, enrollmentId: id });
 
 interface BatchContext {
@@ -302,11 +307,12 @@ async function assertEligibility(
   batch: BatchContext,
   student: StudentEligibilityRow,
   onDate: string,
+  isTransfer = false,
 ): Promise<void> {
   if (onDate < batch.admissionEndDate && batch.admissionStartDate !== null && onDate < batch.admissionStartDate) {
     throw new AppError(422, 'OUTSIDE_INTAKE_WINDOW', 'Date is before the admission window opens', { admission_start_date: batch.admissionStartDate, admission_end_date: batch.admissionEndDate });
   }
-  if (onDate > batch.admissionEndDate) {
+  if (onDate > batch.admissionEndDate && !isTransfer) {
     throw new AppError(422, 'OUTSIDE_INTAKE_WINDOW', 'Date is after the admission window closes', { admission_start_date: batch.admissionStartDate, admission_end_date: batch.admissionEndDate });
   }
   await assertAgeAndQualification(db, batch, student, onDate);
@@ -1005,9 +1011,10 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       }
       const student = await loadStudent(tx, orgId, Number(admission.student_id), true);
       const batch = await getBatchContext(tx, orgId, instId, Number(admission.batch_id));
-      await assertEligibility(tx, batch, student, admission.application_date);
+      await assertEligibility(tx, batch, student, admission.application_date, await comesByTransfer(tx, orgId, instId, Number(admission.student_id), batch));
       await assertTenthSubjects(tx, batch, student.tenth_subjects);
       assertDomicile(batch, admission.admission_mode, student.domicile_state_id);
+      if (admission.trainee_type !== 'PRIVATE') await assertNotCertified(tx, orgId, Number(admission.student_id), batch.tradeId);
       if (admission.trainee_type === 'PRIVATE') await assertPrivateCandidate(tx, instId, batch.instituteOwnership);
       await assertSeatAvailable(tx, batch, true, true);
       await tx.updateTable('admissions').set({ status: 'SUBMITTED' }).where('id', '=', admissionId).execute();
@@ -1046,9 +1053,10 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       const medicalFileId = body.medical_certificate_file_id === undefined ? admission.medical_certificate_file_id : body.medical_certificate_file_id;
       const student = await loadStudent(tx, orgId, Number(admission.student_id), true);
       const batch = await getBatchContext(tx, orgId, instId, Number(admission.batch_id), true);
-      await assertEligibility(tx, batch, student, admissionDate);
+      await assertEligibility(tx, batch, student, admissionDate, await comesByTransfer(tx, orgId, instId, Number(admission.student_id), batch));
       await assertTenthSubjects(tx, batch, student.tenth_subjects);
       assertDomicile(batch, admission.admission_mode, student.domicile_state_id);
+      if (admission.trainee_type !== 'PRIVATE') await assertNotCertified(tx, orgId, Number(admission.student_id), batch.tradeId);
       if (admission.trainee_type === 'PRIVATE') await assertPrivateCandidate(tx, instId, batch.instituteOwnership);
       await assertDstMou(tx, instId, batch.tradeUnitId, admissionDate);
       // Bihar Govt ITIs admit only after medical fitness.
@@ -1151,10 +1159,13 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     tx: Tx,
     input: {
       orgId: number; instId: number; admission: Selectable<Admissions>;
-      userId: number; courseYear: number; transferredFromId?: number | null;
+      userId: number; courseYear: number; transferredFrom?: Selectable<Enrollments>;
     },
   ): Promise<{ enrollmentId: number; feeAccountId: number | null }> {
     const batch = await getBatchContext(tx, input.orgId, input.instId, Number(input.admission.batch_id));
+    // The PRN is permanent, so a transferred trainee who has one goes on as an active trainee.
+    const from = input.transferredFrom;
+    const active = from?.prn ? { status: 'ACTIVE' as const, prn: from.prn, confirmed_at: from.confirmed_at, confirmed_by: from.confirmed_by } : { status: 'PROVISIONAL' as const };
     const enrollmentId = insertedId(
       await tx
         .insertInto('enrollments')
@@ -1165,16 +1176,16 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
           student_id: input.admission.student_id,
           batch_id: input.admission.batch_id,
           current_course_year: input.courseYear,
-          status: 'PROVISIONAL',
+          ...active,
           enrolled_at: sql<Date>`UTC_TIMESTAMP()`,
-          transferred_from_enrollment_id: input.transferredFromId ?? null,
+          transferred_from_enrollment_id: from?.id ?? null,
           created_by: input.userId,
         })
         .executeTakeFirstOrThrow(),
     );
     await addEnrollmentHistory(tx, {
       orgId: input.orgId, instId: input.instId, enrollmentId,
-      from: null, to: 'PROVISIONAL', courseYear: input.courseYear, changedBy: input.userId,
+      from: null, to: active.status, courseYear: input.courseYear, changedBy: input.userId,
     });
     const batchCourseYear = await tx
       .selectFrom('batch_course_years')
@@ -1263,6 +1274,10 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
         .where('admission_id', '=', admission.id)
         .executeTakeFirst();
       if (existing) throw new AppError(409, 'DUPLICATE', 'An enrollment already exists for this admission', { key: 'uq_enrollment_admission' });
+      const batch = await getBatchContext(tx, orgId, instId, Number(admission.batch_id));
+      if (admission.admission_date !== null && admission.admission_date > batch.admissionEndDate) {
+        throw new AppError(422, 'TRANSFER_NEEDED', 'This admission is dated after the closing date; it can be used only for the transfer of a trainee');
+      }
       await assertStudentLimit(tx, orgId);
       const result = await createEnrollmentFromAdmission(tx, {
         orgId, instId, admission, userId: user.id, courseYear: body.current_course_year ?? 1,
@@ -1287,8 +1302,9 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       .selectFrom('enrollments as e')
       .innerJoin('students as s', (j) => j.onRef('s.id', '=', 'e.student_id').onRef('s.organization_id', '=', 'e.organization_id'))
       .innerJoin('admissions as a', (j) => j.onRef('a.id', '=', 'e.admission_id').onRef('a.institute_id', '=', 'e.institute_id'))
+      .innerJoin('batches as b', (j) => j.onRef('b.id', '=', 'e.batch_id').onRef('b.institute_id', '=', 'e.institute_id'))
       .selectAll('e')
-      .select(['s.student_code', 's.full_name as student_name', 's.father_name', 's.mobile', 's.aadhaar_last4', 'a.application_number', 'a.admission_date'])
+      .select(['s.student_code', 's.full_name as student_name', 's.father_name', 's.mobile', 's.aadhaar_last4', 'a.application_number', 'a.admission_date', 'b.batch_code'])
       .where('e.id', '=', enrollmentId)
       .where('e.organization_id', '=', orgId)
       .where('e.institute_id', '=', instId)
@@ -1522,6 +1538,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
         .where('admission_id', '=', target.id)
         .executeTakeFirst();
       if (targetEnrollment) throw new AppError(409, 'DUPLICATE', 'The target admission already has an enrollment', { key: 'uq_enrollment_admission' });
+      await assertTransfer(tx, config, instId, enrollmentId, body.exception_order_reference ?? null);
 
       await tx
         .updateTable('enrollments')
@@ -1553,15 +1570,15 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
         admission: target,
         userId: user.id,
         courseYear: Number(source.current_course_year),
-        transferredFromId: enrollmentId,
+        transferredFrom: source,
       });
       await audit(tx, request, {
         organizationId: orgId, instituteId: instId, action: 'ENROLLMENT_TRANSFERRED_OUT', entityType: 'enrollment', entityId: enrollmentId,
-        oldData: { status: source.status }, newData: { status: 'TRANSFERRED_OUT', to_enrollment_id: created.enrollmentId, to_institute_id: target.institute_id },
+        oldData: { status: source.status }, newData: { status: 'TRANSFERRED_OUT', to_enrollment_id: created.enrollmentId, to_institute_id: target.institute_id, exception_order_reference: body.exception_order_reference ?? null },
       });
       await audit(tx, request, {
         organizationId: orgId, instituteId: Number(target.institute_id), action: 'ENROLLMENT_TRANSFERRED_IN', entityType: 'enrollment', entityId: created.enrollmentId,
-        newData: { status: 'PROVISIONAL', from_enrollment_id: enrollmentId, admission_id: target.id },
+        newData: { status: source.prn ? 'ACTIVE' : 'PROVISIONAL', from_enrollment_id: enrollmentId, admission_id: target.id },
       });
       return created;
     });

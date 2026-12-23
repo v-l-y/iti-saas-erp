@@ -325,6 +325,7 @@ export interface Intake {
   training_period_end_date: string | null;
   age_cutoff_date: string | null;
   prn_cutoff_date: string | null;
+  no_transfer_from: string | null;
   status: string;
   source_order_reference: string | null;
 }
@@ -656,6 +657,7 @@ export interface MasterIntakeBody {
   age_cutoff_date?: string | null;
   verification_start_date?: string | null;
   prn_cutoff_date?: string | null;
+  no_transfer_from?: string | null;
   source_order_reference: string;
   status?: 'PLANNED' | 'ACTIVE' | 'COMPLETED';
 }
@@ -1500,4 +1502,34 @@ export interface NotificationOverview {
     created_at: string;
     sent_at: string | null;
   }[];
+}
+
+export interface ReservationShare {
+  id: number;
+  code: string;
+  name: string;
+  percentage: string | null;
+}
+
+export interface ReservationRulesBody {
+  state_id: number;
+  admission_year: number;
+  source_reference: string;
+  categories: { reservation_category_id: number; percentage: number }[];
+  quotas: { horizontal_quota_id: number; percentage: number }[];
+}
+
+interface CategorySeats {
+  id: number;
+  code: string;
+  name: string;
+  percentage: number;
+  seats: number;
+  taken: number;
+}
+
+export interface SeatReservation {
+  rules_known: boolean;
+  sources: string[];
+  trades: { trade_id: number; trade_name: string; seats: number; taken: number; categories: CategorySeats[]; quotas: CategorySeats[] }[];
 }

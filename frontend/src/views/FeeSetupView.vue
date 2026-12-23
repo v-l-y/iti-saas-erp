@@ -442,7 +442,7 @@ watch(scopeKey, () => {
                 </div>
                 <div class="field col-12 md:col-4">
                   <label for="fs-category">{{ t('Reservation category') }}</label>
-                  <Select v-model="form.reservation_category_id" input-id="fs-category" :options="categoryOptions" option-label="label" option-value="value" />
+                  <Select v-model="form.reservation_category_id" input-id="fs-category" :options="categoryOptions" :placeholder="categoryOptions[0]?.label" option-label="label" option-value="value" />
                 </div>
                 <div class="field col-12 md:col-4">
                   <label for="fs-code">{{ t('Structure code *') }}</label>

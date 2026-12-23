@@ -299,7 +299,7 @@ watch(
                   <Select
                     :model-value="form.state_id"
                     input-id="org-state"
-                    :options="stateOptions"
+                    :options="stateOptions" :placeholder="stateOptions[0]?.label"
                     option-label="label"
                     option-value="value"
                     @update:model-value="onStateChange"
@@ -310,7 +310,7 @@ watch(
                   <Select
                     v-model="form.district_id"
                     input-id="org-district"
-                    :options="districtOptions"
+                    :options="districtOptions" :placeholder="districtOptions[0]?.label"
                     option-label="label"
                     option-value="value"
                     :disabled="!form.state_id"

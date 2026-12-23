@@ -441,7 +441,7 @@ watch(
               </div>
               <div class="field m-0">
                 <label for="fa-status" class="text-sm">{{ t('Status') }}</label>
-                <Select v-model="statusFilter" input-id="fa-status" :options="statusOptions" option-label="label" option-value="value" />
+                <Select v-model="statusFilter" input-id="fa-status" :options="statusOptions" :placeholder="statusOptions[0]?.label" option-label="label" option-value="value" />
               </div>
               <div class="flex align-items-center gap-2">
                 <Checkbox v-model="outstandingOnly" input-id="fa-outstanding" binary />

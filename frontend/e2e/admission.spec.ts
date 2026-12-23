@@ -34,3 +34,21 @@ test('the principal sees which documents are missing and approves with a reason'
   await page.getByRole('button', { name: 'Save student' }).click();
   await expect(page.getByText('Student saved.')).toBeVisible();
 });
+
+test('the seat matrix shows the seats of each reservation category', async ({ page, request }) => {
+  const { enroll } = await makeSchool(request, 'seats', 'GR10001515', ['PRINCIPAL'], 'ELEC', 2026);
+  await enroll('Rani Kumari', '9200000011');
+
+  await page.goto('/login');
+  await page.getByLabel('Email or mobile').fill('seats-principal@e2e.test');
+  await page.getByLabel('Password').fill(staffPassword);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('link', { name: 'Seat matrix' }).click();
+  await page.locator('#seat-session').click();
+  await page.getByRole('option', { name: /2026/ }).click();
+  // 40% of 20 seats are unreserved in the 2026 prospectus.
+  const row = page.getByTestId('seat-reservation').getByRole('row', { name: /Electrician/ });
+  await expect(row).toContainText('1 of 20');
+  await expect(row).toContainText('1 of 8');
+  await page.screenshot({ path: 'test-results/seat-reservation.png', fullPage: true });
+});

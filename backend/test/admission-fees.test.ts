@@ -183,7 +183,7 @@ describe('admission workflow', () => {
     const a = await addApproved(s);
     const e = await ok('POST', `${s.base}/enrollments`, s.admin, { admission_id: a.admissionId, current_course_year: 2 });
     const target = await addApproved(other, a.studentId);
-    const moved = await ok('POST', `${s.base}/enrollments/${e.enrollmentId}/transfer`, s.admin, { to_admission_id: target.admissionId });
+    const moved = await ok('POST', `${s.base}/enrollments/${e.enrollmentId}/transfer`, s.admin, { to_admission_id: target.admissionId, exception_order_reference: 'Keeps this test free of the calendar' });
     const detail = await ok('GET', `${other.base}/enrollments/${moved.enrollmentId}`, s.admin);
     expect(detail.enrollment.transferred_from_enrollment_id).toBe(e.enrollmentId);
     expect(detail.enrollment.current_course_year).toBe(2);

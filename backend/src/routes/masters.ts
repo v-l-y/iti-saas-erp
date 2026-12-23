@@ -75,7 +75,7 @@ export function masterRoutes(app: FastifyInstance) {
     let q = app.db
       .selectFrom('academic_intakes as i')
       .innerJoin('academic_sessions as s', 's.id', 'i.academic_session_id')
-      .select(['i.id', 'i.academic_session_id', 's.label as session_label', 'i.training_pattern', 'i.admission_start_date', 'i.admission_end_date', 'i.training_start_date', 'i.training_period_end_date', 'i.age_cutoff_date', 'i.prn_cutoff_date', 'i.status', 'i.source_order_reference'])
+      .select(['i.id', 'i.academic_session_id', 's.label as session_label', 'i.training_pattern', 'i.admission_start_date', 'i.admission_end_date', 'i.training_start_date', 'i.training_period_end_date', 'i.age_cutoff_date', 'i.prn_cutoff_date', 'i.no_transfer_from', 'i.status', 'i.source_order_reference'])
       .orderBy('s.session_year', 'desc');
     if (session_id) q = q.where('i.academic_session_id', '=', session_id);
     return { intakes: await q.execute() };

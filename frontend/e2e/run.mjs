@@ -55,7 +55,8 @@ async function prepareDatabase() {
       `INSERT INTO cts_trades (dgt_trade_code, name, trade_type, duration_months, min_qualification, seats_per_unit)
        VALUES ('ELEC', 'Electrician', 'ENGINEERING', 24, '10TH', 20),
               ('SEW6', 'Sewing Technology', 'NON_ENGINEERING', 6, '8TH', 20),
-              ('COPA', 'Computer Operator and Programming Assistant', 'ENGINEERING', 12, '10TH', 24)`,
+              ('COPA', 'Computer Operator and Programming Assistant', 'ENGINEERING', 12, '10TH', 24),
+              ('FITT', 'Fitter', 'ENGINEERING', 24, '10TH', 20)`,
     );
   } finally {
     await conn.end();
@@ -185,6 +186,7 @@ async function main() {
           ...process.env,
           E2E_BASE_URL: frontendUrl,
           E2E_API_URL: backendUrl,
+          E2E_WORKER_DATABASE_URL: databaseUrl,
           E2E_PLATFORM_EMAIL: platformEmail,
           E2E_PLATFORM_PASSWORD: platformPassword,
         },

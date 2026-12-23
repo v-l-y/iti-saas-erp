@@ -86,11 +86,11 @@ TRUST_PROXY=loopback               # Nginx on the same server; set its address i
 
 ### Reference data
 
-Platform administrators keep trades, subjects, sessions, intakes, exam cycles, plans and normative fees
-under **Masters** in the web app. Enter your real plans there (the seed adds only a 30-day TRIAL plan),
+Platform administrators keep trades, subjects, sessions, intakes, exam cycles, plans, normative fees and
+reservation percentages under **Masters** in the web app. Enter your real plans there (the seed adds only a 30-day TRIAL plan),
 the intake dates from each DGT calendar order, and the normative fee once Bihar DET confirms it.
-Rows that come from the seeds and have no editor yet (`state_reservation_rules`,
-`state_trade_eligibility`, `horizontal_quotas`) are changed with SQL.
+For session 2026-27 enter the first day of the extended admission period as "No change of ITI from" (DGT, 09.10.2026).
+Rows that come from the seeds and have no editor (`state_trade_eligibility`, `horizontal_quotas`) are changed with SQL.
 
 ### Invitations
 

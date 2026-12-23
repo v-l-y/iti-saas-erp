@@ -3877,6 +3877,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/institutes/{instId}/seat-reservation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: number;
+                instId: number;
+            };
+            cookie?: never;
+        };
+        /** Seats of each trade by reservation category, against the admissions that hold a seat */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: number;
+                    instId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Seats of each trade by reservation category, against the admissions that hold a seat */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (NOT_FOUND) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/dashboard": {
         parameters: {
             query?: never;
@@ -9286,6 +9355,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         to_admission_id: number;
+                        exception_order_reference?: string | null;
                     };
                 };
             };
@@ -17931,6 +18001,7 @@ export interface paths {
                         age_cutoff_date?: string | null;
                         verification_start_date?: string | null;
                         prn_cutoff_date?: string | null;
+                        no_transfer_from?: string | null;
                         source_order_reference: string;
                         /** @enum {string} */
                         status?: "PLANNED" | "ACTIVE" | "COMPLETED";
@@ -18097,6 +18168,7 @@ export interface paths {
                         age_cutoff_date?: string | null;
                         verification_start_date?: string | null;
                         prn_cutoff_date?: string | null;
+                        no_transfer_from?: string | null;
                         source_order_reference?: string;
                         /** @enum {string} */
                         status?: "PLANNED" | "ACTIVE" | "COMPLETED";
@@ -18395,6 +18467,133 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/platform/reservation-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reservation percentages of a state and year (state_id, admission_year) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Reservation percentages of a state and year (state_id, admission_year) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /** Replace the percentages of a state and year */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        state_id: number;
+                        admission_year: number;
+                        source_reference: string;
+                        categories: {
+                            reservation_category_id: number;
+                            percentage: number;
+                        }[];
+                        /** @default [] */
+                        quotas?: {
+                            horizontal_quota_id: number;
+                            percentage: number;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Replace the percentages of a state and year */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (DUPLICATE) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (VALIDATION, RULE_VIOLATION, INVALID_REFERENCE, INVALID_VALUE, TOO_LONG) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/platform/normative-fees/{capId}/yearly/{feeYear}": {

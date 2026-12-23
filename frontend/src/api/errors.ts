@@ -240,6 +240,13 @@ export const CODE_MESSAGES: Record<string, string> = {
   REASON_REQUIRED: 'Give a reason for this',
   SELLER_NOT_CONFIGURED: 'Set the name of the seller (PLATFORM_LEGAL_NAME) on the server before the first invoice',
   CHANNEL_NOT_CONFIGURED: 'This kind of message is not set up on the server yet; ask the platform team',
+  DUES_PENDING: 'The trainee still owes fees; a transfer needs all dues paid',
+  DUPLICATE_CATEGORY: 'Each category and quota can appear only once',
+  RESERVATION_TOTAL: 'The percentages of the categories must add up to 100',
+  TRADE_ALREADY_CERTIFIED: 'This person already holds the NTC of this trade; admission is possible only in another trade',
+  TRANSFER_NOT_ALLOWED: 'DGT allows no change of ITI for admissions of the extended period; an exception needs an order',
+  TRANSFER_TOO_LATE: 'A transfer is possible only up to the 25th week of the training year; an exception needs an order',
+  TRANSFER_NEEDED: 'This admission is dated after the closing date; it can be used only for the transfer of a trainee',
 };
 
 export interface DescribedError {

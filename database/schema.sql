@@ -400,6 +400,7 @@ CREATE TABLE academic_intakes (
   age_cutoff_date          DATE NULL,                     -- age must exceed the minimum on this date (SIDH 2026: 2026-08-17)
   verification_start_date  DATE NULL,                     -- SIDH trainee verification window
   prn_cutoff_date          DATE NULL,                     -- no PRN by this date: record deactivated
+  no_transfer_from         DATE NULL,                     -- admitted on or after this date (extended period): no change of ITI
   source_order_reference   VARCHAR(255) NOT NULL,
   status                   ENUM('PLANNED','ACTIVE','COMPLETED') NOT NULL DEFAULT 'PLANNED',
   created_at               TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1271,8 +1272,11 @@ CREATE TABLE enrollments (
   -- A student can be live in only one enrollment across the whole platform
   live_student_id        BIGINT UNSIGNED GENERATED ALWAYS AS
                          (CASE WHEN status IN ('PROVISIONAL','ACTIVE') THEN student_id END) STORED,
+  -- The PRN is permanent: it moves on with a transfer and stays readable on the enrollment that was left
+  current_prn            VARCHAR(30) GENERATED ALWAYS AS
+                         (CASE WHEN status <> 'TRANSFERRED_OUT' THEN prn END) STORED,
   UNIQUE KEY uq_enrollment_admission (institute_id, admission_id),
-  UNIQUE KEY uq_enrollment_prn (prn),
+  UNIQUE KEY uq_enrollment_prn (current_prn),
   UNIQUE KEY uq_enrollment_live (live_student_id),
   UNIQUE KEY uq_enrollment_tenant (institute_id, id),
   UNIQUE KEY uq_enrollment_org (organization_id, id),
@@ -2272,4 +2276,5 @@ INSERT INTO schema_migrations (name, applied_at) VALUES
   ('0004_admission_eligibility', UTC_TIMESTAMP()),
   ('0005_reuse_cancelled_certificate_numbers', UTC_TIMESTAMP()),
   ('0006_subscription_billing', UTC_TIMESTAMP()),
-  ('0007_notification_rules', UTC_TIMESTAMP());
+  ('0007_notification_rules', UTC_TIMESTAMP()),
+  ('0008_transfer_rules', UTC_TIMESTAMP());

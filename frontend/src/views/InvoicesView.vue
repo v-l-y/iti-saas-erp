@@ -46,7 +46,7 @@ onMounted(() => void load());
         <div v-else class="flex flex-column gap-3">
           <div class="flex flex-column gap-1 md:col-3 p-0">
             <label for="invoice-status">{{ t('Status') }}</label>
-            <Select v-model="status" input-id="invoice-status" :options="options" option-label="label" option-value="value" @update:model-value="load" />
+            <Select v-model="status" input-id="invoice-status" :options="options" :placeholder="options[0]?.label" option-label="label" option-value="value" @update:model-value="load" />
           </div>
           <p v-if="loading && invoices.length === 0" class="m-0">{{ t('Loading…') }}</p>
           <InvoiceTable v-else :invoices="invoices" route-name="platform-invoice" with-organization />

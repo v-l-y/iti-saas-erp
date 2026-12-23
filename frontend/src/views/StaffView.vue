@@ -401,7 +401,7 @@ watch(
                 <Select
                   :model-value="filterInstituteId"
                   input-id="staff-filter-institute"
-                  :options="filterInstituteOptions"
+                  :options="filterInstituteOptions" :placeholder="filterInstituteOptions[0]?.label"
                   option-label="label"
                   option-value="value"
                   @update:model-value="onFilterChange"

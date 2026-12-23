@@ -118,13 +118,25 @@ const intakeFields = {
   age_cutoff_date: isoDate.nullish(),
   verification_start_date: isoDate.nullish(),
   prn_cutoff_date: isoDate.nullish(),
+  no_transfer_from: isoDate.nullish(),
   source_order_reference: z.string().trim().min(3).max(255),
   status: z.enum(['PLANNED', 'ACTIVE', 'COMPLETED']).optional(),
 };
 export const intakeBody = z.object(intakeFields);
 export const intakeUpdate = z.object(intakeFields).partial().strict().extend({ change_reason: z.string().trim().min(3).max(255).optional() });
-const intakeHistoryFields = ['admission_start_date', 'admission_end_date', 'training_start_date', 'training_period_end_date', 'age_cutoff_date', 'verification_start_date', 'prn_cutoff_date'] as const;
+const intakeHistoryFields = ['admission_start_date', 'admission_end_date', 'training_start_date', 'training_period_end_date', 'age_cutoff_date', 'verification_start_date', 'prn_cutoff_date', 'no_transfer_from'] as const;
 const intakeParams = z.object({ intakeId: id });
+
+// — Reservation percentages of a state and admission year —
+const share = z.number().positive().max(100).multipleOf(0.01);
+export const reservationRulesBody = z.object({
+  state_id: id,
+  admission_year: z.number().int().min(2000).max(2100),
+  source_reference: z.string().trim().min(3).max(255),
+  categories: z.array(z.object({ reservation_category_id: id, percentage: share })).min(1).max(30),
+  quotas: z.array(z.object({ horizontal_quota_id: id, percentage: share })).max(30).default([]),
+}).strict();
+const reservationQuery = z.object({ state_id: id, admission_year: z.coerce.number().int().min(2000).max(2100) });
 
 // — Normative fee caps and confirmed yearly amounts —
 const yearlyFields = {
@@ -556,6 +568,48 @@ export function platformMasterRoutes(app: FastifyInstance) {
           .execute();
       }
       await audit(tx, request, { action: 'ACADEMIC_INTAKE_UPDATED', entityType: 'academic_intake', entityId: intakeId, oldData: before, newData: parsed });
+    });
+    return { ok: true };
+  });
+
+  // — Reservation percentages —
+  app.get('/platform/reservation-rules', async (request) => {
+    requirePlatformAdmin(request);
+    const query = reservationQuery.parse(request.query);
+    const [categories, quotas, rules] = await Promise.all([
+      app.db.selectFrom('reservation_categories').select(['id', 'code', 'name']).where((eb) => eb.or([eb('state_id', 'is', null), eb('state_id', '=', query.state_id)])).orderBy('id').execute(),
+      app.db.selectFrom('horizontal_quotas').select(['id', 'code', 'name']).where((eb) => eb.or([eb('state_id', 'is', null), eb('state_id', '=', query.state_id)])).orderBy('id').execute(),
+      app.db.selectFrom('state_reservation_rules').select(['reservation_category_id', 'horizontal_quota_id', 'percentage', 'source_reference']).where('state_id', '=', query.state_id).where('admission_year', '=', query.admission_year).execute(),
+    ]);
+    return {
+      source_reference: rules[0]?.source_reference ?? null,
+      categories: categories.map((c) => ({ ...c, percentage: rules.find((r) => r.reservation_category_id === c.id)?.percentage ?? null })),
+      quotas: quotas.map((q) => ({ ...q, percentage: rules.find((r) => r.horizontal_quota_id === q.id)?.percentage ?? null })),
+    };
+  });
+
+  /** Replace the percentages of one state and year. The categories share all seats, so they add up to 100. */
+  app.put('/platform/reservation-rules', async (request) => {
+    requirePlatformAdmin(request);
+    const body = reservationRulesBody.parse(request.body);
+    const total = body.categories.reduce((n, c) => n + Math.round(c.percentage * 100), 0);
+    if (total !== 10_000) throw new AppError(422, 'RESERVATION_TOTAL', 'The percentages of the categories must add up to 100', { total: total / 100 });
+    const categoryIds = [...new Set(body.categories.map((c) => c.reservation_category_id))];
+    const quotaIds = [...new Set(body.quotas.map((q) => q.horizontal_quota_id))];
+    if (categoryIds.length !== body.categories.length || quotaIds.length !== body.quotas.length) throw new AppError(422, 'DUPLICATE_CATEGORY', 'Each category and quota can appear only once');
+    const known = async (table: 'reservation_categories' | 'horizontal_quotas', ids: number[]) =>
+      ids.length === 0 || (await app.db.selectFrom(table).select('id').where('id', 'in', ids).where((eb) => eb.or([eb('state_id', 'is', null), eb('state_id', '=', body.state_id)])).execute()).length === ids.length;
+    if (!(await known('reservation_categories', categoryIds))) throw new AppError(422, 'UNKNOWN_CATEGORY', 'Reservation category not found');
+    if (!(await known('horizontal_quotas', quotaIds))) throw new AppError(422, 'UNKNOWN_CATEGORY', 'Reservation category not found');
+    await inTransaction(app.db, async (tx) => {
+      const before = await tx.selectFrom('state_reservation_rules').select(['reservation_category_id', 'horizontal_quota_id', 'percentage', 'source_reference']).where('state_id', '=', body.state_id).where('admission_year', '=', body.admission_year).forUpdate().execute();
+      await tx.deleteFrom('state_reservation_rules').where('state_id', '=', body.state_id).where('admission_year', '=', body.admission_year).execute();
+      const base = { state_id: body.state_id, admission_year: body.admission_year, source_reference: body.source_reference };
+      await tx.insertInto('state_reservation_rules').values([
+        ...body.categories.map((c) => ({ ...base, reservation_category_id: c.reservation_category_id, horizontal_quota_id: null, percentage: c.percentage.toFixed(2) })),
+        ...body.quotas.map((q) => ({ ...base, reservation_category_id: null, horizontal_quota_id: q.horizontal_quota_id, percentage: q.percentage.toFixed(2) })),
+      ]).execute();
+      await audit(tx, request, { action: 'RESERVATION_RULES_SAVED', entityType: 'state_reservation_rules', entityId: body.state_id, oldData: before, newData: body });
     });
     return { ok: true };
   });

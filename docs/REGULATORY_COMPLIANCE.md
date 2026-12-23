@@ -12,8 +12,7 @@ Each rule below was read in the listed source (accessed 18–20 December 2026; l
 | **Data** | The values are loaded (seed or table); the code that uses them is not built yet |
 | **Planned** | Not enforced yet; the module that will enforce it is listed in [ROADMAP.md](ROADMAP.md) |
 
-Institute setup, admission, fees and attendance are built. Exam and compliance APIs do not exist yet, so their API
-rules are **Planned** even where the schema is ready.
+All modules are built. What is still **Planned** waits for an answer listed in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 
 ## Admission, trainee data and SIDH
 
@@ -24,17 +23,17 @@ rules are **Planned** even where the schema is ready.
 | Bihar: minimum age 17 for Mechanic Motor Vehicle and Mechanic Tractor | [S4] | API (enter the row per trade) | `state_trade_eligibility` |
 | Class 10 with Science and Mathematics, or a vocational subject of the same sector, for about 58 trades (Electrician, Fitter, Mechanic Diesel ...); a few without the vocational alternative | [S23] rows 1–140 | API | `cts_trades.tenth_subject_rule`, `students.tenth_subjects` |
 | Admission only against units in the final seat matrix | [S21] | API | `trade_unit_seat_matrix` |
-| Session 2026-27: admission closed finally on 15.10.2026; no change of ITI or trade for admissions of the extended period | [S21] | API (closing date); change of ITI or trade Planned | `academic_intakes.admission_end_date` |
+| Session 2026-27: admission closed finally on 15.10.2026; no change of ITI or trade for admissions of the extended period | [S21] | API | `academic_intakes.admission_end_date`, `no_transfer_from` (the platform team enters the first day of the extended period); an exception needs the number of the order |
 | A seat is filled again only if the trainee who left had no PRN, and in the same ITI, trade, shift and unit. Written for session 2026-27 as a one-time measure; the API applies the PRN part always | [S22] | API | `enrollments.prn`, `seat_released` |
-| Transfer to another ITI only up to the 25th week, for reasons such as a parent's transfer, after all dues are paid | [S24] 3.1(iv) | Planned: confirm that this guideline is still in force | `enrollments.transferred_from_enrollment_id` |
-| No regular admission in a trade in which the person already holds a certificate; another trade is allowed | [S24] 3.3; [S25] | Planned: read the 2025 order first | `student_qualifications` |
+| Transfer to another ITI only up to the 25th week, for reasons such as a parent's transfer, after all dues are paid | [S24] 3.1(iv) | API (dues always; dates can be lifted by an order; `TRANSFER_LAST_WEEK`). Whether the limit is still in force: OPEN_QUESTIONS #12 | `assertTransfer` in `admission-rules.ts` |
+| No regular admission in a trade in which the person already holds a certificate; another trade is allowed | [S24] 3.3; [S25] | API (when the NTC is recorded in this organization; for others the ITI checks the certificate). Dropout rules of the order: OPEN_QUESTIONS #13 | `assertNotCertified` in `admission-rules.ts` |
 | Gender values Male / Female / Others | [S5] Annex II | DB | `students.gender` |
 | Category values General / OBC / SC / ST; EWS is a separate Yes/No | [S5] Annex II | DB | `reservation_categories.sidh_category`, `students.is_ews` |
 | Highest qualification: 8th, 10th, 12th, Diploma, Graduate and Above | [S5] Annex II | DB | `students.sidh_highest_qualification` |
 | PwD categories Blind / Deaf / Motor Disability / Mental Disability | [S5] Annex II | DB | `students.pwd_category`, `chk_student_pwd` |
 | Names under 100 characters | [S5] Annex II | DB | `students.full_name` etc. (VARCHAR(99)) |
 | Mobile: 10 digits, no +91 or 0 | [S5] Annex II | DB | `chk_student_mobile` |
-| Mobile not shared with another trainee | [S5] Annex II | DB within one organization; across organizations / SIDH: Planned | `uq_student_mobile` |
+| Mobile not shared with another trainee | [S5] Annex II | DB within one organization. Across organizations SIDH checks it: one customer must not learn about trainees of another | `uq_student_mobile` |
 | StateRegNumber alphanumeric and unique | [S5] Annex II | DB | `admissions.state_reg_number` |
 | TraineeType Private / Trainee | [S5] Annex II | DB | `admissions.trainee_type` |
 | Shift 1/2/3 (1- and 2-year trades, 6-month session I), 6/7/8 (6-month session II); unit 1–40 | [S3], [S5] Annex II | DB (values, unit range) + API (6/7/8 only on 6-month trades) | `trade_units.sidh_shift_no`, `unit_no` |
@@ -53,10 +52,10 @@ rules are **Planned** even where the schema is ready.
 | ITICAT seats are for permanent residents of Bihar | [S7] section 5 | API | `students.domicile_state_id` |
 | Matric certificate and marksheet, caste, residence certificate and Aadhaar with the application | [S7] enclosures | API (checklist at approval; Aadhaar never compulsory, see [S6]) | `student_documents` |
 | 75% district seats, 25% open seats | [S4], [S7] seat tables | DB (district seat needs district) | `chk_adm_district_pool` |
-| Seat split SC 16, ST 1, EBC 18, BC 12, RCG 3, EWS 10, UR 40 (= 100%); ex-servicemen 5% horizontal | [S7] sections 5, 6.1 | Data (seed `002`); one row per category enforced by DB; 100% total and seat counts Planned | `state_reservation_rules` (`uq_reservation_rule`) |
+| Seat split SC 16, ST 1, EBC 18, BC 12, RCG 3, EWS 10, UR 40 (= 100%); ex-servicemen 5% horizontal | [S7] sections 5, 6.1 | Data (seed `002`, editor in Masters); one row per category enforced by DB; 100% total by the API; seats per category are shown as a guide, admission is not refused, because the BCECEB seat table decides | `state_reservation_rules` (`uq_reservation_rule`) |
 | Counselling rounds: online, mop-up, spot | [S7] | DB (values) | `admissions.counselling_round` |
 | Admitted only after being declared medically fit | [S4] | API (government ITIs) | `admissions.medical_fit_on` |
-| Govt ITI fee varies by category (SC/ST ₹20/month; others ₹70–₹50/month), ₹500 refundable caution deposit — undated DET page; confirm current amounts | [S4] | Planned (fee module); schema supports category-wise structures | `fee_structures.reservation_category_id` |
+| Govt ITI fee varies by category (SC/ST ₹20/month; others ₹70–₹50/month), ₹500 refundable caution deposit — undated DET page; confirm current amounts | [S4] | API (fee structure per category); confirm the current amounts with DET | `fee_structures.reservation_category_id` |
 
 ## Affiliation (Affiliation Norms 2025, [S8])
 
@@ -109,7 +108,7 @@ before building the supplementary-exam flow and update the rows above if it chan
 
 | Rule | Source | Status | Where |
 |---|---|---|---|
-| Private ITI normative annual fee: Engineering ₹26,000, Non-Engineering ₹21,200 | [S20] | Data (seed `004`); cap check Planned | `normative_fee_caps` |
+| Private ITI normative annual fee: Engineering ₹26,000, Non-Engineering ₹21,200 | [S20] | Data (seed `004`); API (cap check at activation of a structure) | `normative_fee_caps` |
 | "Uniform escalation of 5% per annum starting from 2024" — the letter does not say simple or compound; States may set their own norms; review after 5 years | [S20] | Data (`escalation_method = NOT_SPECIFIED`); yearly amount to be confirmed per State (OPEN_QUESTIONS #1) | `normative_fee_caps`, `normative_fee_yearly` |
 
 ## Sources

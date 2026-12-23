@@ -289,7 +289,7 @@ describe('EnrollmentsView', () => {
     const transferForm = wrapper.findAll('form').find((f) => f.find('#tr-admission').exists());
     await transferForm!.trigger('submit');
     await flushPromises();
-    expect(transferBody).toEqual({ to_admission_id: 77 });
+    expect(transferBody).toEqual({ to_admission_id: 77, exception_order_reference: null });
   });
 });
 

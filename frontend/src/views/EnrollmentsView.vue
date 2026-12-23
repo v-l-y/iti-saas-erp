@@ -72,6 +72,7 @@ const failureReason = ref('');
 const withdrawReason = ref('');
 const releaseSeat = ref(true);
 const transferAdmissionId = ref('');
+const transferOrder = ref('');
 const transferTargets = ref<{ value: string; label: string }[]>([]);
 const methodOptions = ['AADHAAR', 'APAAR', 'NON_AADHAAR'].map((value) => ({ value, label: t(value.replaceAll('_', ' ')) }));
 const verifyStatusOptions = ['VERIFIED', 'PENDING', 'FAILED', 'CANCELLED'].map((value) => ({ value, label: t(value) }));
@@ -157,6 +158,7 @@ async function openEnrollment(enrollment: Enrollment): Promise<void> {
   withdrawReason.value = '';
   releaseSeat.value = true;
   transferAdmissionId.value = '';
+  transferOrder.value = '';
   transferTargets.value = [];
   try {
     const result = await api.getEnrollment(auth.activeOrgId, instituteId.value, enrollment.id);
@@ -271,6 +273,7 @@ async function transfer(): Promise<void> {
   try {
     await api.transferEnrollment(auth.activeOrgId, instituteId.value, detail.value.id, {
       to_admission_id: Number(transferAdmissionId.value),
+      exception_order_reference: transferOrder.value.trim() || null,
     });
     success.value = t('Enrollment transferred.');
     await load();
@@ -357,7 +360,7 @@ watch(
           <div class="flex flex-column gap-3">
             <div class="field m-0">
               <label for="enr-filter" class="text-sm">{{ t('Status') }}</label>
-              <Select :model-value="statusFilter" input-id="enr-filter" :options="statusOptions" option-label="label" option-value="value" @update:model-value="(v) => { statusFilter = v; void load(); }" />
+              <Select :model-value="statusFilter" input-id="enr-filter" :options="statusOptions" :placeholder="statusOptions[0]?.label" option-label="label" option-value="value" @update:model-value="(v) => { statusFilter = v; void load(); }" />
             </div>
             <p v-if="loading && enrollments.length === 0" class="m-0">{{ t('Loading…') }}</p>
             <p v-else-if="enrollments.length === 0" class="m-0">{{ t('No enrollments found.') }}</p>
@@ -464,11 +467,16 @@ watch(
 
               <template v-if="canManage && ['PROVISIONAL', 'ACTIVE'].includes(detail.status)">
                 <h3 class="m-0">{{ t('Transfer enrollment') }}</h3>
+                <p class="m-0 text-sm">{{ t('Possible up to the 25th week of the training year, with all dues paid.') }}</p>
                 <p v-if="transferTargets.length === 0" class="m-0">{{ t('No approved admission in another institute for this student.') }}</p>
                 <form v-else class="flex flex-wrap align-items-end gap-2" novalidate @submit.prevent="transfer">
                   <div class="field m-0">
                     <label for="tr-admission" class="text-sm">{{ t('Target approved admission *') }}</label>
                     <Select v-model="transferAdmissionId" input-id="tr-admission" :options="transferTargets" option-label="label" option-value="value" :placeholder="t('Select admission')" />
+                  </div>
+                  <div class="field m-0">
+                    <label for="tr-order" class="text-sm">{{ t('DGT order, only after the last date') }}</label>
+                    <InputText id="tr-order" v-model="transferOrder" maxlength="255" />
                   </div>
                   <Button type="submit" severity="secondary" :label="t('Transfer')" :disabled="working" />
                 </form>

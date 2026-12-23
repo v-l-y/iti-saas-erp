@@ -516,7 +516,7 @@ watch(
               <div class="flex flex-wrap align-items-end gap-2">
                 <div class="field m-0">
                   <label for="wv-filter" class="text-sm">{{ t('Status') }}</label>
-                  <Select v-model="waiverFilter" input-id="wv-filter" :options="statusFilterOptions" option-label="label" option-value="value" @update:model-value="load" />
+                  <Select v-model="waiverFilter" input-id="wv-filter" :options="statusFilterOptions" :placeholder="statusFilterOptions[0]?.label" option-label="label" option-value="value" @update:model-value="load" />
                 </div>
                 <Button v-if="canManage" :label="showWaiver ? t('Close form') : t('Request waiver')" @click="toggleWaiverForm" />
                 <div v-if="canApprove" class="field m-0">
@@ -586,7 +586,7 @@ watch(
               <div class="flex flex-wrap align-items-end gap-2">
                 <div class="field m-0">
                   <label for="adj-filter" class="text-sm">{{ t('Status') }}</label>
-                  <Select v-model="adjustmentFilter" input-id="adj-filter" :options="statusFilterOptions" option-label="label" option-value="value" @update:model-value="load" />
+                  <Select v-model="adjustmentFilter" input-id="adj-filter" :options="statusFilterOptions" :placeholder="statusFilterOptions[0]?.label" option-label="label" option-value="value" @update:model-value="load" />
                 </div>
                 <Button v-if="canManage" :label="showAdjustment ? t('Close form') : t('Request adjustment')" @click="toggleAdjustmentForm" />
                 <div v-if="canApprove" class="field m-0">
@@ -653,7 +653,7 @@ watch(
               <div class="flex flex-wrap align-items-end gap-2">
                 <div class="field m-0">
                   <label for="rf-filter" class="text-sm">{{ t('Status') }}</label>
-                  <Select v-model="refundFilter" input-id="rf-filter" :options="statusFilterOptions" option-label="label" option-value="value" @update:model-value="load" />
+                  <Select v-model="refundFilter" input-id="rf-filter" :options="statusFilterOptions" :placeholder="statusFilterOptions[0]?.label" option-label="label" option-value="value" @update:model-value="load" />
                 </div>
                 <Button v-if="canManage" :label="showRefund ? t('Close form') : t('Request refund')" @click="toggleRefundForm" />
                 <div v-if="canApprove" class="field m-0">
@@ -727,7 +727,7 @@ watch(
               <div class="flex flex-wrap align-items-end gap-2">
                 <div class="field m-0">
                   <label for="rv-filter" class="text-sm">{{ t('Status') }}</label>
-                  <Select v-model="reversalFilter" input-id="rv-filter" :options="statusFilterOptions" option-label="label" option-value="value" @update:model-value="load" />
+                  <Select v-model="reversalFilter" input-id="rv-filter" :options="statusFilterOptions" :placeholder="statusFilterOptions[0]?.label" option-label="label" option-value="value" @update:model-value="load" />
                 </div>
                 <Button v-if="canManage" :label="showReversal ? t('Close form') : t('Request reversal')" @click="toggleReversalForm" />
                 <div v-if="canApprove" class="field m-0">

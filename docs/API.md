@@ -153,6 +153,13 @@ Every error has the same shape:
 | 422 | `EXAM_FEE_TOO_LOW` | The amount is less than the fee of this exam cycle |
 | 422 | `EXAM_FEE_ALREADY_PAID` | This fee is already recorded for the trainee in this exam cycle |
 | 422 | `ELIGIBILITY_NOT_FINALISED` | Finalise the eligibility of this trainee first |
+| 422 | `TRADE_ALREADY_CERTIFIED` | This person already holds the NTC of this trade; admission is possible only in another trade |
+| 422 | `DUES_PENDING` | The trainee still owes fees; a transfer needs all dues paid |
+| 422 | `TRANSFER_NOT_ALLOWED` | DGT allows no change of ITI for admissions of the extended period; an exception needs an order |
+| 422 | `TRANSFER_NEEDED` | This admission is dated after the closing date; it can be used only for the transfer of a trainee |
+| 422 | `TRANSFER_TOO_LATE` | A transfer is possible only up to the 25th week of the training year; an exception needs an order |
+| 422 | `RESERVATION_TOTAL` | The percentages of the categories must add up to 100 |
+| 422 | `DUPLICATE_CATEGORY` | Each category and quota can appear only once |
 | 422 | `CHANNEL_NOT_CONFIGURED` | This kind of message is not set up on the server yet; ask the platform team |
 | 403 | `FEATURE_NOT_IN_PLAN` | This module is not part of your plan; existing data can still be read |
 | 422 | `SELLER_NOT_CONFIGURED` | Set the name of the seller (PLATFORM_LEGAL_NAME) on the server before the first invoice |
@@ -362,6 +369,7 @@ district must belong to that state, otherwise `422 INVALID_REFERENCE` with const
 | GET / POST | `/orgs/:orgId/institutes/:instId/trade-units` | `setup.view` / `setup.manage` |
 | PATCH | `/orgs/:orgId/institutes/:instId/trade-units/:unitId` | `setup.manage` |
 | GET / PUT | `/orgs/:orgId/institutes/:instId/seat-matrix` | `setup.view` / `setup.manage` |
+| GET | `/orgs/:orgId/institutes/:instId/seat-reservation` (`session_id`): seats by category, a guide only | `setup.view` |
 
 Shift: `{ "code": "S1", "name": "Shift 1", "start_time": "08:00", "end_time": "13:00" }`
 
@@ -699,4 +707,6 @@ returns the first payment with `200`, and a changed request gets `409 IDEMPOTENC
 | GET | `/platform/normative-fees` | platform admin | List normative fees |
 | POST | `/platform/normative-fees` | platform admin | Create: normative fees |
 | PATCH | `/platform/normative-fees/:capId` | platform admin | Change the normative fee |
+| GET | `/platform/reservation-rules` | platform admin | Reservation percentages of a state and year (`state_id`, `admission_year`) |
+| PUT | `/platform/reservation-rules` | platform admin | Replace the percentages of a state and year |
 | PUT | `/platform/normative-fees/:capId/yearly/:feeYear` | platform admin | Set the confirmed fee of one year |

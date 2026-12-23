@@ -26,6 +26,9 @@ const schema = z.object({
   // Months after the end of training in which a trainee can still sit AITT. 0 = no limit. Goa states 18
   // months; no DGT order was found, so it is off until confirmed — see docs/OPEN_QUESTIONS.md.
   AITT_REGISTRATION_MONTHS: z.coerce.number().int().min(0).default(0),
+  // Last week of the training year in which a trainee may change the ITI. 0 = no limit. Confirm with DET that the
+  // guideline is still in force — see docs/OPEN_QUESTIONS.md.
+  TRANSFER_LAST_WEEK: z.coerce.number().int().min(0).default(25),
   // Update auth_sessions.last_seen_at at most this often per session.
   SESSION_TOUCH_SECONDS: z.coerce.number().int().positive().default(300),
   // Local directory for uploaded documents (never served without an authenticated check).

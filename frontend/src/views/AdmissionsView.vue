@@ -431,7 +431,7 @@ watch(
           <div class="flex flex-column gap-3">
             <div class="field m-0">
               <label for="adm-filter-status" class="text-sm">{{ t('Status') }}</label>
-              <Select :model-value="statusFilter" input-id="adm-filter-status" :options="statusOptions" option-label="label" option-value="value" @update:model-value="(v) => { statusFilter = v; void load(); }" />
+              <Select :model-value="statusFilter" input-id="adm-filter-status" :options="statusOptions" :placeholder="statusOptions[0]?.label" option-label="label" option-value="value" @update:model-value="(v) => { statusFilter = v; void load(); }" />
             </div>
             <p v-if="loading && admissions.length === 0" class="m-0">{{ t('Loading…') }}</p>
             <p v-else-if="admissions.length === 0" class="m-0">{{ t('No admissions found.') }}</p>

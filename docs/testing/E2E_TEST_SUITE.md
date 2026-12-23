@@ -29,7 +29,7 @@
 | Area | Screens / APIs | Regulation anchor | Status in build |
 |---|---|---|---|
 | Platform administration: plans, organizations, masters, normative fee caps, intake calendar | Platform admin screens | DGT calendar and normative fee order; SaaS commercial rules | Ready |
-| Organization onboarding, institutes, affiliation data, setup (shifts, trade units, seat matrix) | Organization, Institutes, Shifts, Trade units, Seat matrix | Affiliation Norms 2025 (ch. 2–4, 7, 10) | Ready for stored data; reminders/approval orders Planned |
+| Organization onboarding, institutes, affiliation data, setup (shifts, trade units, seat matrix) | Organization, Institutes, Shifts, Trade units, Seat matrix | Affiliation Norms 2025 (ch. 2–4, 7, 10) | Ready |
 | Staff, invitations, built-in and custom roles, per-person overrides | Staff, Roles, Permissions | Role matrix; separation of duties | Ready |
 | Students and documents (Aadhaar last-4 only, SIDH fields) | Students | SIDH Revised Trainee Verification Schedule (Annexure-II) | Ready |
 | Batches, admissions, approvals | Batches, Admissions | CTS admission rules, ITICAT, Bihar seat rules | Ready |
@@ -139,7 +139,7 @@ For each executed case record: build/commit, environment, date/time (IST), teste
 | PR1 | principal-a1 | PRINCIPAL, institute A1 (Bihar Govt ITI) | Approvals, institute setup, admissions, fees approve, compliance |
 | AC1 | accountant-a1 | ACCOUNTANT, institute A1 | Collection, fee setup, drawer, reports; must not approve |
 | CK1 | clerk-a1 | CLERK, institute A1 | Students, admissions (maker), training/exam view |
-| IN1 | instructor-a1 | INSTRUCTOR, institute A1 | Attendance/assessment (planned), read views |
+| IN1 | instructor-a1 | INSTRUCTOR, institute A1 | Attendance and formative marks, read views |
 | PR2 | principal-a2 | PRINCIPAL, institute A2 (other state / private ITI) | Cross-institute isolation, normative cap |
 | OA2 | org-admin-b | ORG_ADMIN, organization B | Tenant isolation |
 | SUSP | org-suspended | ORG_ADMIN on SUSPENDED organization | Read-only rule |
@@ -163,6 +163,20 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 | Payment instruments | Cash drawer with opening balance; UPI reference; cheque with bounce scenario |
 
 ## 7. Scenario overview and detailed test cases
+
+### Automated journeys
+
+`npm run test:e2e` in `frontend/` runs these in a browser against a fresh database:
+
+| File | Journey |
+|---|---|
+| `journey.spec.ts` | Admission → PRN → Year 1 with makeup → transfer to another ITI → Year 2 → NTC; PRN cut-off and a late PRN |
+| `fees.spec.ts` | Bounced cheque, waiver, Year 2 fee |
+| `admission.spec.ts` | Missing documents at approval; seats by reservation category |
+| `attendance.spec.ts`, `exam.spec.ts`, `results.spec.ts` | Attendance and makeup; marks to hall ticket; result, supplementary, correction, certificate |
+| `refund.spec.ts` | Caution money: settled by one person, paid by another |
+| `compliance.spec.ts`, `dashboard.spec.ts` | Instructors, MoU, renewals; dashboard and automatic messages |
+| `platform.spec.ts`, `app.spec.ts` | New customer, invoice, suspension, masters; sign-in, institute, seat matrix, Hindi |
 
 ### 7.0 Case index
 
@@ -507,7 +521,7 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 - **Priority:** P1 | **Role:** CK1 | **Status:** Ready | **Regulation:** R-AGE, R-ITICAT, R-GRADE
 1. Student qualification below trade minimum qualification → rejected.
 2. Application/admission date outside intake admission start/end window → rejected (or warning per configured rule) with clear message.
-3. Private candidate admission only in Govt ITI with grading ≥ 2.0 (when grading data present) → verify enforcement or documented planned gap.
+3. Private candidate admission only in Govt ITI with grading ≥ 2.0 (when grading data present) → refused otherwise.
 
 #### TC-ADM-06 — Approval workflow, return, reject and history
 - **Priority:** P0 | **Role:** CK1, PR1 | **Status:** Ready | **Regulation:** R-SOD, R-MEDFIT
@@ -572,17 +586,17 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 
 #### TC-ENR-06 — Transfer between institutes
 - **Priority:** P1 | **Role:** PR1 | **Status:** Ready | **Regulation:** R-PRN, R-ITICAT
-1. On enrollment detail choose Transfer to: dropdown offers only approved admissions of the same student in other institutes where user has `admission.view` + `admission.manage` → select target admission → confirm.
-2. Source enrollment becomes TRANSFERRED_OUT with `transferred_from_enrollment_id` on new enrollment; new enrollment created PROVISIONAL in target institute; histories appended.
+1. On enrollment detail choose Transfer to: dropdown offers only approved admissions of the same student in other institutes where user has `admission.view` + `admission.manage` → select target admission → confirm. Dues, the 25th week and an extended admission period block it; the number of a DGT order lifts the dates, never the dues.
+2. Source enrollment becomes TRANSFERRED_OUT with `transferred_from_enrollment_id` on new enrollment; new enrollment in the target institute is ACTIVE with the same PRN (PROVISIONAL without one); histories appended.
 3. No target admission of same student → empty message, transfer button disabled.
 4. Transfer to own institute, non-approved or already-enrolled admission → not offered/rejected.
 
 #### TC-ENR-07 — PRN cut-off deactivation
 - **Priority:** P0 | **Role:** system job / PR1 | **Status:** Ready | **Regulation:** R-PRN
 - **Preconditions:** Intake `prn_cutoff_date` passed; enrollment still PROVISIONAL without PRN.
-1. Cut-off job marks such enrollments DEACTIVATED with reason; no later PRN claim gives ACTIVE status.
+1. Cut-off job marks such enrollments DEACTIVATED with reason.
 2. Enrollment with PRN remains ACTIVE; report lists deactivated trainees.
-3. Manual verification after cut-off for deactivated enrollment → rejected with rule message.
+3. A PRN that SIDH issued late is recorded on the deactivated enrollment → ACTIVE again.
 4. Audit/system log records job run and affected IDs.
 
 ### I. Fee setup and normative cap

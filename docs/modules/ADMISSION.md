@@ -53,7 +53,9 @@ flowchart TD
 7. **Cut-off** — after `prn_cutoff_date`, enrollments without PRN become DEACTIVATED. They keep the seat until
    withdrawn, because a late PRN can still activate them.
 8. **End states** — completion, withdrawal, cancellation, transfer (new enrollment with
-   `transferred_from_enrollment_id`; the trainee's record and documents move to the receiving ITI). Withdrawal while admissions are open releases the seat,
+   `transferred_from_enrollment_id`; the trainee's record and documents move to the receiving ITI).
+   A transfer needs all dues paid and is possible up to the 25th week, unless the number of a DGT order is given.
+   The receiving ITI may date its admission after the closing date. The PRN moves on with the trainee. Withdrawal while admissions are open releases the seat,
    unless the trainee already has a PRN.
    The admission in the receiving ITI is created by someone with `admission.view` in both ITIs, usually the
    organization administrator.

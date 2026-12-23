@@ -20,7 +20,7 @@ import { adjustmentRequestBody, cancelBody, decisionOptional, decisionRequired, 
 import { settlementBody } from '../src/routes/fee-settlement.js';
 import { inviteBody } from '../src/routes/members.js';
 import { createOrg, renewSubscriptionBody, updateOrg } from '../src/routes/organizations.js';
-import { cycleBody, cycleUpdate, intakeBody, intakeUpdate, normativeCapBody, normativeCapUpdate, normativeYearlyBody, planBody, planUpdate, sessionBody, sessionUpdate, subjectBody, subjectUpdate, tradeBody, tradeUpdate } from '../src/routes/platform-masters.js';
+import { cycleBody, cycleUpdate, intakeBody, intakeUpdate, normativeCapBody, normativeCapUpdate, normativeYearlyBody, planBody, planUpdate, reservationRulesBody, sessionBody, sessionUpdate, subjectBody, subjectUpdate, tradeBody, tradeUpdate } from '../src/routes/platform-masters.js';
 import { overrideBody, roleBody, roleUpdateBody } from '../src/routes/roles.js';
 import { seatMatrixBody, shiftBody, unitBody, unitUpdate } from '../src/routes/setup.js';
 import { attemptRemoveBody, correctionBody, resultsBody } from '../src/routes/results.js';
@@ -270,6 +270,7 @@ for (const [path, key, params] of masters) {
 
 // Admission, fee and platform routes: [method, path, tag, summary, body?]
 const routes: [string, string, string, string, z.ZodType?][] = [
+  ['get', '/orgs/:orgId/institutes/:instId/seat-reservation', 'Setup', 'Seats of each trade by reservation category, against the admissions that hold a seat'],
   ['get', '/orgs/:orgId/dashboard', 'Dashboard', 'Figures of every active institute the person can see, and their totals; a figure is null without the permission for it'],
   ['get', '/orgs/:orgId/institutes/:instId/notifications', 'Notifications', 'Rules, channels set up on the server, and the last 100 messages with masked recipients'],
   ['put', '/orgs/:orgId/institutes/:instId/notifications/rules/:ruleCode', 'Notifications', 'Switch FEE_DUE or COMPLIANCE_DIGEST on or off, with channel, language and the days between two messages', notificationRuleBody],
@@ -447,6 +448,8 @@ const routes: [string, string, string, string, z.ZodType?][] = [
   ['get', '/platform/normative-fees', 'Platform', "List normative fees"],
   ['post', '/platform/normative-fees', 'Platform', "Create: normative fees", normativeCapBody],
   ['patch', '/platform/normative-fees/:capId', 'Platform', "Change the normative fee", normativeCapUpdate],
+  ['get', '/platform/reservation-rules', 'Platform', 'Reservation percentages of a state and year (state_id, admission_year)'],
+  ['put', '/platform/reservation-rules', 'Platform', 'Replace the percentages of a state and year', reservationRulesBody],
   ['put', '/platform/normative-fees/:capId/yearly/:feeYear', 'Platform', "Set the confirmed fee of one year", normativeYearlyBody],
 ];
 for (const [method, route, tag, summary, schema] of routes) {
