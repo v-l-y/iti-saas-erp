@@ -31,12 +31,12 @@ export async function makeTraining(w: World) {
     return res.statusCode === 204 ? null : res.json();
   }
 
-  async function makeClass(size = 2, trainingMode: 'REGULAR' | 'DST' = 'REGULAR') {
+  async function makeClass(size = 2, trainingMode: 'REGULAR' | 'DST' = 'REGULAR', tradeId = w.m.trade2y) {
     const { orgId, token: admin } = await w.onboard('TRIAL');
     const instId = await w.addInstitute(orgId, admin);
     const base = `/orgs/${orgId}/institutes/${instId}`;
     const { shiftId } = await ok('POST', `${base}/shifts`, admin, { code: 'S1', name: 'First', start_time: '08:00', end_time: '14:00' });
-    const unit = await ok('POST', `${base}/trade-units`, admin, { cts_trade_id: w.m.trade2y, shift_id: shiftId, sidh_shift_no: 1, unit_no: 1, affiliation_body: 'NCVT', training_mode: trainingMode, sanctioned_seats: 20 });
+    const unit = await ok('POST', `${base}/trade-units`, admin, { cts_trade_id: tradeId, shift_id: shiftId, sidh_shift_no: 1, unit_no: 1, affiliation_body: 'NCVT', training_mode: trainingMode, sanctioned_seats: 20 });
     await ok('PUT', `${base}/seat-matrix`, admin, { academic_session_id: sessionId, rows: [{ trade_unit_id: unit.tradeUnitId, seats_in_matrix: 20, mapped_instructors: 1 }] });
     const { batchId } = await ok('POST', `${base}/batches`, admin, { trade_unit_id: unit.tradeUnitId, academic_intake_id: intakeId, seat_capacity: 20 });
     const enrollmentIds: number[] = [];

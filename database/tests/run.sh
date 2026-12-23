@@ -144,6 +144,12 @@ reject "first attempt recorded as supplementary" \
 accept "first attempt recorded as main" \
   "INSERT INTO exam_attempts(organization_id,institute_id,enrollment_id,course_year,attempt_no,attempt_type,exam_cycle_id,academic_session_id,entered_by) VALUES(1,1,1,1,1,'MAIN',1,1,1)"
 
+Q="INSERT INTO student_certificates(organization_id,institute_id,enrollment_id,certificate_type,certificate_number,issuing_authority_id,issue_date,status,created_by) VALUES(1,1,1"
+accept "NTC of another number" "$Q,'NTC','N2',1,'2027-10-01','RECEIVED',1)"
+reject "same NTC number twice" "$Q,'NTC','N1',1,'2027-10-01','RECEIVED',1)"
+accept "duplicate copy after the first is cancelled" "UPDATE student_certificates SET status='CANCELLED'; $Q,'NTC','N1',1,'2027-10-01','RECEIVED',1)"
+reject "certificate handed over to nobody" "UPDATE student_certificates SET status='HANDED_OVER' WHERE status='RECEIVED'"
+
 echo "== Fee"
 reject "UPI payment without reference" \
   "INSERT INTO fee_payments(organization_id,institute_id,student_fee_account_id,payment_number,idempotency_key,amount,payment_method,payment_date,collected_by) VALUES(1,1,1,'PAY2','k2',100,'UPI',NOW(),2)"

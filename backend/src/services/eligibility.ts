@@ -62,7 +62,7 @@ export async function loadExamCycle(db: Database | Tx, cycleId: number) {
     id: Number(c.id), minAttendancePct: Number(c.min_attendance_pct), minMakeupPct: orNull(c.min_makeup_attendance_pct), minFaPct: Number(c.min_fa_pct), faMaxMarks: orNull(c.fa_max_marks),
     cbtFeeRequired: Boolean(c.cbt_fee_required), cbtFee: orNull(c.cbt_fee_per_trainee), practicalFeeRequired: Boolean(c.practical_fee_required), minLearningHours: orNull(c.min_learning_hours), minOjtHours: orNull(c.min_ojt_hours),
   };
-  return { rules, trainingPattern: c.training_pattern };
+  return { rules, cycle: c, trainingPattern: c.training_pattern };
 }
 
 /** Amounts paid per trainee and fee type in an exam cycle, in the smallest unit (paise). */

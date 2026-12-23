@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-23 (exam results and certificates)
+
+Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` (migration `0005`).
+
+### Added
+- Exam results per batch and exam: draft, declare, withhold and release, supplementary attempts, corrections by order.
+- Marksheets, NTC and the institute's own certificates: awaited, received, handed over, cancelled, with the scan.
+- Completing the training of a batch (Principal).
+- `AITT_REGISTRATION_MONTHS` for the time limit after training. It is off until a DGT order confirms it.
+
+### Changed
+- Finalised eligibility cannot be reopened once marks exist for that exam.
+- The number of a cancelled certificate can be used again for its duplicate.
+
 ## 2026-12-23 (second review)
 
 Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` **before** starting the new version

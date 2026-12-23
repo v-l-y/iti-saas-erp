@@ -1102,6 +1102,7 @@ export interface StudentCertificates {
   institute_id: number;
   issue_date: Generated<string | null>;
   issuing_authority_id: number;
+  live_certificate_number: Generated<string | null>;
   organization_id: number;
   received_at: Generated<string | null>;
   status: Generated<"CANCELLED" | "DRAFT" | "HANDED_OVER" | "ISSUED" | "RECEIVED">;

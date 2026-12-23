@@ -1,7 +1,7 @@
 # Module: Training, assessment and examination
 
-Status: attendance, formative assessment, exam fee and hall-ticket eligibility are built (API and screens).
-Results and certificates: schema ready and tested, API planned (Phase 2).
+Status: built (API and screens): attendance, formative assessment, exam fee, hall-ticket eligibility, results,
+supplementary attempts and certificates.
 
 ## Calendar
 
@@ -92,3 +92,39 @@ How the API applies this:
 - Corrections only through `exam_result_corrections` with an order reference.
 - `student_certificates`: NTC, provisional NTC, marksheets, TC etc. with received/issued/handed-over
   tracking. No marksheet/certificate without OJT/project marks.
+
+How the API applies this:
+
+- **Entering**: the Principal types the marks per subject (or AB) and can save them as a draft. **Declaring** needs the
+  date and where the result was published. After that a mark changes only by a correction with an order.
+- An attempt needs the eligibility of that exam cycle uploaded to SIDH. For an exam sat before this software was
+  used, a reason is asked for instead and kept in the audit log.
+- Maximum and pass marks are copied when the first attempt starts. Those subjects are the syllabus of all later attempts.
+- A subject counts as passed once it is passed. A supplementary attempt has only the subjects still open, and the
+  totals use the standing marks of every subject. The percentage is cut to two decimals.
+- When a result is declared, an empty theory, practical or drawing mark means absent. An empty OJT or project mark
+  keeps the result awaited; it can be filled in later.
+- Formative marks come from the uploaded eligibility, on the scale of the subject.
+- Attempts are numbered by the API, also across a transfer between ITIs of the organization in the same trade.
+  No new attempt after a pass, before the last result is declared, or after 1 + 3 attempts.
+- **Registration limit**: `AITT_REGISTRATION_MONTHS` (default 0 = off) refuses exams held later than that many months
+  after the training. Only a state source gives 18 months ([OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md) #4).
+- **Withheld** results are released with a new date.
+- A **correction** works out this and every later attempt again. It is refused while a marksheet or NTC made from the
+  old marks exists: cancel that first.
+- **Completing the training** (Principal, after the last day of the last course year) is separate from the exam:
+  a trainee who completed it can still sit exams and get certificates.
+
+### Certificates
+
+| Paper | Who makes it | When |
+|---|---|---|
+| Marksheet (per course year) | DGT or SCVT | Result declared, no OJT or project mark missing; also after a fail |
+| NTC, provisional NTC | DGT or SCVT | Every course year of the trade passed |
+| Transfer certificate | ITI | The trainee has left or completed the training |
+| Character, bonafide, migration | ITI | Any time |
+
+- DGT and SCVT papers go from awaited to received (number, issue date, scan) to handed over (who took it, relation, date).
+- Papers of the ITI get the next number of the institute and year, `CERT/<MIS code>/<year>/000001`.
+- A lost or wrong paper is cancelled with a reason; the duplicate can carry the same number.
+- Fee dues do not block any of them (project decision, see [FEE.md](FEE.md)).

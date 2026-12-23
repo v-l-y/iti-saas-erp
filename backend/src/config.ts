@@ -23,6 +23,9 @@ const schema = z.object({
   // SIDH shift codes treated as a third shift (DST only). 3 is certain; 8 (6-month session II) is
   // assumed by analogy with 6/7/8 = 1/2/3 — see docs/OPEN_QUESTIONS.md.
   THIRD_SHIFT_SIDH_CODES: z.string().default('3,8'),
+  // Months after the end of training in which a trainee can still sit AITT. 0 = no limit. Goa states 18
+  // months; no DGT order was found, so it is off until confirmed — see docs/OPEN_QUESTIONS.md.
+  AITT_REGISTRATION_MONTHS: z.coerce.number().int().min(0).default(0),
   // Update auth_sessions.last_seen_at at most this often per session.
   SESSION_TOUCH_SECONDS: z.coerce.number().int().positive().default(300),
   // Local directory for uploaded documents (never served without an authenticated check).

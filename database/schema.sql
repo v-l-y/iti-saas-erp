@@ -1615,7 +1615,10 @@ CREATE TABLE student_certificates (
   created_by           BIGINT UNSIGNED NOT NULL,
   created_at           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_cert_number (issuing_authority_id, certificate_type, certificate_number),
+  -- A cancelled certificate (lost, wrong) frees its number for the duplicate copy
+  live_certificate_number VARCHAR(80) GENERATED ALWAYS AS
+                       (CASE WHEN status <> 'CANCELLED' THEN certificate_number END) STORED,
+  UNIQUE KEY uq_cert_live_number (issuing_authority_id, certificate_type, live_certificate_number),
   KEY idx_cert_enrollment (institute_id, enrollment_id, certificate_type),
   CONSTRAINT fk_cert_inst FOREIGN KEY (organization_id, institute_id) REFERENCES institutes(organization_id, id),
   CONSTRAINT fk_cert_enr  FOREIGN KEY (institute_id, enrollment_id) REFERENCES enrollments(institute_id, id),
@@ -2226,4 +2229,5 @@ INSERT INTO schema_migrations (name, applied_at) VALUES
   ('0001_district_belongs_to_state', UTC_TIMESTAMP()),
   ('0002_review_fixes', UTC_TIMESTAMP()),
   ('0003_reuse_cancelled_admission_numbers', UTC_TIMESTAMP()),
-  ('0004_admission_eligibility', UTC_TIMESTAMP());
+  ('0004_admission_eligibility', UTC_TIMESTAMP()),
+  ('0005_reuse_cancelled_certificate_numbers', UTC_TIMESTAMP());

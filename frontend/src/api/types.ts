@@ -1212,3 +1212,93 @@ export interface EligibilityList {
   };
   trainees: EligibilityRow[];
 }
+
+export type AttemptResult = 'PENDING' | 'PASS' | 'FAIL' | 'ABSENT' | 'WITHHELD';
+export type MarksSource = 'CBT' | 'PRACTICAL_EXAMINER' | 'ITI_OJT_PROJECT' | 'ITI_FORMATIVE';
+
+export interface ResultSubject {
+  id: number;
+  subject_code: string;
+  name: string;
+  assessment_type: string;
+  marks_source: MarksSource;
+  max_marks: number;
+  pass_marks: number;
+}
+
+export interface ExamAttempt {
+  id: number;
+  attempt_no: number;
+  exam_cycle_id: number;
+  exam_cycle_name: string;
+  exam_roll_number: string | null;
+  result: AttemptResult;
+  result_declared_on: string | null;
+  source_reference: string | null;
+  total_marks: number | null;
+  max_marks: number | null;
+  percentage: number | null;
+  /** False for an attempt sat at another ITI before a transfer. */
+  here: boolean;
+  latest: boolean;
+  subjects: { trade_subject_id: number; marks_obtained: number | null; max_marks: number; pass_marks: number; is_absent: boolean; marks_source: MarksSource; result: 'PASS' | 'FAIL' | 'ABSENT' | 'PENDING' }[];
+}
+
+export interface ResultTrainee extends AttendanceTrainee {
+  prn: string | null;
+  eligible: boolean;
+  hall_ticket_number: string | null;
+  /** Error code of the reason no further attempt can start, if any. */
+  blocked: string | null;
+  next_attempt_no: number | null;
+  open_subject_ids: number[];
+  formative_marks: Record<number, number>;
+  attempts: ExamAttempt[];
+}
+
+export interface ResultList {
+  subjects: ResultSubject[];
+  trainees: ResultTrainee[];
+}
+
+export interface ResultsSave {
+  exam_cycle_id: number;
+  course_year_id: number;
+  result_declared_on?: string;
+  source_reference?: string;
+  trainees: {
+    enrollment_id: number;
+    exam_roll_number?: string | null;
+    withheld?: boolean;
+    without_eligibility_reason?: string;
+    marks: { trade_subject_id: number; marks_obtained: number | null; is_absent?: boolean }[];
+  }[];
+}
+
+export type CertificateType = 'NTC' | 'PROVISIONAL_NTC' | 'MARKSHEET' | 'TC' | 'CHARACTER' | 'BONAFIDE' | 'MIGRATION';
+export type CertificateStatus = 'DRAFT' | 'RECEIVED' | 'ISSUED' | 'HANDED_OVER' | 'CANCELLED';
+
+export interface Certificate {
+  id: number;
+  certificate_type: CertificateType;
+  course_year: number | null;
+  certificate_number: string | null;
+  issue_date: string | null;
+  status: CertificateStatus;
+  received_at: string | null;
+  handed_over_to: string | null;
+  handed_over_relation: string | null;
+  handed_over_at: string | null;
+  cancel_reason: string | null;
+  authority_name: string;
+  has_file: boolean;
+}
+
+export interface CertificateTrainee extends AttendanceTrainee {
+  prn: string | null;
+  years: { course_year: number; result: AttemptResult | null; percentage: number | null; attempts: number; marksheet_problem: string | null }[];
+  ntc_problem: string | null;
+  certificates: Certificate[];
+}
+
+export type UploadedScan = { original_name: string; content_base64: string } | null;

@@ -672,6 +672,7 @@ erDiagram
     enum status
     bigint file_id FK
     bigint created_by FK
+    varchar live_certificate_number
   }
   institutes ||--o{ student_certificates : "organization_id,institute_id"
   enrollments ||--o{ student_certificates : "institute_id,enrollment_id"

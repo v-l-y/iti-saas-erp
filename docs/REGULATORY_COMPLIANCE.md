@@ -91,13 +91,13 @@ rules are **Planned** even where the schema is ready.
 | States may relax attendance; 50–80% may sit after makeup if the ITI declares them eligible | [S13]; [S15] | DB (makeup needs declaration) + API | `attendance_makeups`, `chk_el_makeup` |
 | Working days counted as decided by the State SSDEC | [S13] | API | `batch_working_days` |
 | 1,200 learning hours + 150 OJT/project hours per year | [S16]; [S8] ch. 1.3 | Data (per cycle) + API (hours typed in) | `exam_cycles.min_learning_hours`, `min_ojt_hours` |
-| OJT/project marks required before marksheet and certificate | [S13] | Planned | `trade_subjects.assessment_type = 'OJT_PROJECT'` |
-| Practical marks uploaded by examiners; no practical/drawing marks = absent | [S13]; [S14] | DB (source recorded) + Planned | `exam_subject_results.marks_source` |
-| Mains 2026 CBT pattern: 2 hours, 75 questions, 150 marks; pass 33% in Trade Theory and in Employability Skills | [S13] | Data (per subject) + Planned | `trade_subjects.max_marks`, `pass_marks` |
-| Trade practical and formative assessment pass mark 60%; other subjects 33% (CTS 2.0 curricula; same for private candidates) | [S2], [S10] | Data (per subject) + Planned | `trade_subjects.pass_marks` |
+| OJT/project marks required before marksheet and certificate | [S13] | API (result stays awaited; no marksheet or NTC) | `trade_subjects.assessment_type = 'OJT_PROJECT'` |
+| Practical marks uploaded by examiners; no practical/drawing marks = absent | [S13]; [S14] | DB (source recorded) + API (empty = absent) | `exam_subject_results.marks_source` |
+| Mains 2026 CBT pattern: 2 hours, 75 questions, 150 marks; pass 33% in Trade Theory and in Employability Skills | [S13] | Data (per subject) + API | `trade_subjects.max_marks`, `pass_marks` |
+| Trade practical and formative assessment pass mark 60%; other subjects 33% (CTS 2.0 curricula; same for private candidates) | [S2], [S10] | Data (per subject) + API | `trade_subjects.pass_marks` |
 | No grace marks under CTS 2.0 curricula | [S2] | — (no grace field) | `cts_trades.curriculum_version` |
 | One main + three supplementary attempts | [S15] | DB | `chk_ea_attempts` |
-| Registration ends after 1+3 attempts or 1.5 years after training, whichever is earlier — **state source only** (Goa DSDE); not found in a DGT order | [S17] | Planned, as a setting to confirm | `enrollments.aitt_registration_expires_on` |
+| Registration ends after 1+3 attempts or 1.5 years after training, whichever is earlier — **state source only** (Goa DSDE); not found in a DGT order | [S17] | API, switched off until confirmed (`AITT_REGISTRATION_MONTHS`) | `enrollments.aitt_registration_expires_on` |
 | CBT fee ₹213 per trainee (Mains 2026), online via SIDH by the ITI or the trainee; Govt ITIs without a gateway may bulk-deposit to NIMI with proof | [S13] | DB (proof required) + API (Govt ITIs only) | `exam_fee_payments`, `chk_efp_proof` |
 | DST: formative assessment by the ITI and the industry partner with equal weightage; practical exam by the ITI | [S18] | DB (party recorded) + API (weighting) | `formative_assessment_marks.assessed_by_party` |
 

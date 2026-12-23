@@ -28,11 +28,11 @@ flowchart LR
 
 | Part | Status | Responsibility |
 |---|---|---|
-| API | Built (Phase 1) | Authentication, tenancy, permissions, business rules, transactions, audit |
+| API | Built | Authentication, tenancy, permissions, business rules, transactions, audit |
 | MySQL 8 | Built | Single shared database for all customers, isolated by `organization_id` |
-| Web app | Built (Phase 1) | Screens for sign-in, invitation acceptance, organization/institute setup, staff, roles and permission overrides, shifts, trade units, seat matrix, customer onboarding and platform masters; trainee screens follow in later phases |
-| Workers | Planned | Send queued messages (`notification_outbox`), SIDH sync, due-date and compliance reminders |
-| Object storage | Planned | Uploaded documents and photos; the database stores only `files.storage_key` |
+| Web app | Built | Screens for sign-in, invitation acceptance, organization/institute setup, staff, roles and permission overrides, shifts, trade units, seat matrix, customer onboarding, platform masters, students, admission, enrollment, fees, attendance, marks, exam eligibility, results and certificates |
+| Workers | Messages built; reminders planned | `npm run worker` sends queued messages (`notification_outbox`). SIDH has no public API, so nothing is synchronised: figures are typed in |
+| Object storage | Built (server disk; S3-compatible later) | Uploaded documents and photos; the database stores only `files.storage_key` |
 
 ## Multi-tenancy
 

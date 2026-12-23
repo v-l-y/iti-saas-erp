@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { acceptBody, forgotPasswordBody, loginBody, resetPasswordBody } from '../src/auth/routes.js';
 import { createInstitute, updateInstitute } from '../src/routes/institutes.js';
-import { admissionBody, admissionUpdate, approveBody, batchBody, documentBody, documentUpdate, enrollBody, rejectBody, returnBody, studentBody, studentUpdate, transferBody, verificationBody, withdrawBody } from '../src/routes/admissions.js';
+import { admissionBody, admissionUpdate, approveBody, batchBody, completeBody, documentBody, documentUpdate, enrollBody, rejectBody, returnBody, studentBody, studentUpdate, transferBody, verificationBody, withdrawBody } from '../src/routes/admissions.js';
 import { feeHeadBody, feeHeadUpdate, feeStructureBody, feeStructureCopyBody, feeStructureUpdate } from '../src/routes/fee-setup.js';
 import { formativeMarksBody } from '../src/routes/assessment.js';
 import { calendarFillBody, dailyAttendanceBody, makeupBody, makeupUpdate, monthlyAttendanceBody, workingDaysBody } from '../src/routes/attendance.js';
@@ -23,6 +23,8 @@ import { createOrg, renewSubscriptionBody, updateOrg } from '../src/routes/organ
 import { cycleBody, cycleUpdate, intakeBody, intakeUpdate, normativeCapBody, normativeCapUpdate, normativeYearlyBody, planBody, planUpdate, sessionBody, sessionUpdate, subjectBody, subjectUpdate, tradeBody, tradeUpdate } from '../src/routes/platform-masters.js';
 import { overrideBody, roleBody, roleUpdateBody } from '../src/routes/roles.js';
 import { seatMatrixBody, shiftBody, unitBody, unitUpdate } from '../src/routes/setup.js';
+import { attemptRemoveBody, correctionBody, resultsBody } from '../src/routes/results.js';
+import { certificateBody, certificateCancelBody, certificateHandOverBody, certificateReceiveBody } from '../src/routes/certificates.js';
 
 type Json = Record<string, unknown>;
 
@@ -290,6 +292,7 @@ const routes: [string, string, string, string, z.ZodType?][] = [
   ['get', '/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId', 'Admissions', "One enrollment with details"],
   ['post', '/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/verification', 'Admissions', "Record a SIDH verification attempt; a PRN activates the enrollment", verificationBody],
   ['post', '/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/withdraw', 'Admissions', "Withdraw the trainee; releases the seat unless told otherwise", withdrawBody],
+  ['post', '/orgs/:orgId/institutes/:instId/enrollments/complete', 'Admissions', 'Mark the training of the listed trainees as completed, after the last day of the course', completeBody],
   ['post', '/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/transfer', 'Admissions', "Transfer to an approved admission in another institute", transferBody],
   ['get', '/files/:fileId', 'Admissions', "Download a file through its signed link"],
   ['get', '/orgs/:orgId/institutes/:instId/attendance/course-years', 'Attendance', "Confirmed batch years, for choosing a class"],
@@ -315,6 +318,17 @@ const routes: [string, string, string, string, z.ZodType?][] = [
   ['post', '/orgs/:orgId/institutes/:instId/exams/eligibility/uploaded', 'Assessment and exam', "Mark finalised results as uploaded to SIDH; locks the formative marks", uploadedBody],
   ['patch', '/orgs/:orgId/institutes/:instId/exams/eligibility/:eligibilityId', 'Assessment and exam', "Enter or clear the hall ticket number", hallTicketBody],
   ['post', '/orgs/:orgId/institutes/:instId/exams/eligibility/:eligibilityId/reopen', 'Assessment and exam', "Undo the upload, with a reason; unlocks the formative marks", reopenBody],
+  ['get', '/orgs/:orgId/institutes/:instId/exams/results', 'Assessment and exam', 'Attempts and marks of a class (query: exam cycle id and course year id), with the subjects still open for each trainee'],
+  ['post', '/orgs/:orgId/institutes/:instId/exams/results', 'Assessment and exam', 'Save marks as a draft, or declare the result; numbers the attempts and works out the results', resultsBody],
+  ['post', '/orgs/:orgId/institutes/:instId/exams/results/:attemptId/remove', 'Assessment and exam', 'Take back an attempt whose result is not declared', attemptRemoveBody],
+  ['get', '/orgs/:orgId/institutes/:instId/exams/results/:attemptId/corrections', 'Assessment and exam', 'Corrections of an attempt with their orders'],
+  ['post', '/orgs/:orgId/institutes/:instId/exams/results/:attemptId/corrections', 'Assessment and exam', 'Correct a declared mark by an order; works out this and later attempts again', correctionBody],
+  ['get', '/orgs/:orgId/institutes/:instId/exams/certificates', 'Assessment and exam', 'Results of every year and the certificates of a class (query: course year id), with what still blocks a marksheet or NTC'],
+  ['post', '/orgs/:orgId/institutes/:instId/exams/certificates', 'Assessment and exam', 'Record a marksheet or NTC (awaited or received), or write a certificate of the ITI itself', certificateBody],
+  ['post', '/orgs/:orgId/institutes/:instId/exams/certificates/:certificateId/receive', 'Assessment and exam', 'An awaited marksheet or NTC has arrived', certificateReceiveBody],
+  ['post', '/orgs/:orgId/institutes/:instId/exams/certificates/:certificateId/hand-over', 'Assessment and exam', 'Record who took the certificate, and when', certificateHandOverBody],
+  ['post', '/orgs/:orgId/institutes/:instId/exams/certificates/:certificateId/cancel', 'Assessment and exam', 'Cancel a lost or wrong certificate, with a reason; its number can be used again', certificateCancelBody],
+  ['get', '/orgs/:orgId/institutes/:instId/exams/certificates/:certificateId/file', 'Assessment and exam', 'Short-lived signed link to the scan'],
   ['get', '/orgs/:orgId/fee-heads', 'Fees', "List fee heads"],
   ['post', '/orgs/:orgId/fee-heads', 'Fees', "Create: fee heads", feeHeadBody],
   ['patch', '/orgs/:orgId/fee-heads/:headId', 'Fees', "Change the fee head", feeHeadUpdate],

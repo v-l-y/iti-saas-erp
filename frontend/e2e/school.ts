@@ -9,7 +9,7 @@ const platformPassword = process.env.E2E_PLATFORM_PASSWORD ?? 'Platform-pass-202
  * An ITI made through the API: its training runs from 2025-09-01 to 2026-08-31, with one Electrician
  * batch and staff `<code>-<role>@e2e.test`. `code` keeps the data of each test apart.
  */
-export async function makeSchool(request: APIRequestContext, code: string, misCode: string, roles: string[]) {
+export async function makeSchool(request: APIRequestContext, code: string, misCode: string, roles: string[], tradeCode = 'ELEC') {
   async function call(method: 'GET' | 'POST' | 'PUT', path: string, token: string | null, data?: object) {
     const res = await request.fetch(`${apiUrl}${path}`, { method, data, headers: token ? { authorization: `Bearer ${token}` } : {} });
     expect(res.ok(), `${method} ${path}: ${await res.text()}`).toBeTruthy();
@@ -43,7 +43,7 @@ export async function makeSchool(request: APIRequestContext, code: string, misCo
     const invited = await call('POST', `${orgPath}/invitations`, admin, { email: `${code}-${role.toLowerCase()}@e2e.test`, role_code: role, institute_id: instituteId });
     await call('POST', '/auth/invitations/accept', null, { token: invited.token, name: `E2E ${role}`, password: staffPassword });
   }
-  const trade = (await call('GET', '/masters/trades', admin)).trades.find((t: { dgt_trade_code: string }) => t.dgt_trade_code === 'ELEC');
+  const trade = (await call('GET', '/masters/trades', admin)).trades.find((t: { dgt_trade_code: string }) => t.dgt_trade_code === tradeCode);
   const category = (await call('GET', `/masters/reservation-categories?state_id=${bihar.id}`, admin)).categories.find((c: { code: string }) => c.code === 'UR');
   const { shiftId } = await call('POST', `${base}/shifts`, admin, { code: 'S1', name: 'First', start_time: '08:00', end_time: '14:00' });
   const { tradeUnitId } = await call('POST', `${base}/trade-units`, admin, { cts_trade_id: trade.id, shift_id: shiftId, sidh_shift_no: 1, unit_no: 1, affiliation_body: 'NCVT', sanctioned_seats: 20 });
@@ -66,5 +66,7 @@ export async function makeSchool(request: APIRequestContext, code: string, misCo
     await call('POST', `${base}/admissions/${admissionId}/approve`, admin, { admission_date: '2025-08-20', missing_documents_reason: 'Originals seen' });
     return call('POST', `${base}/enrollments`, admin, { admission_id: admissionId });
   }
-  return { call, platform, admin, orgPath, base, tradeId: trade.id as number, apply, enroll };
+  /** Year 1 of the batch, once someone is enrolled. */
+  const courseYearId = async () => (await call('GET', `${base}/attendance/course-years`, admin)).courseYears[0].id as number;
+  return { courseYearId, call, platform, admin, orgPath, base, tradeId: trade.id as number, apply, enroll };
 }

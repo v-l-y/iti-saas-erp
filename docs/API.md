@@ -153,6 +153,32 @@ Every error has the same shape:
 | 422 | `EXAM_FEE_TOO_LOW` | The amount is less than the fee of this exam cycle |
 | 422 | `EXAM_FEE_ALREADY_PAID` | This fee is already recorded for the trainee in this exam cycle |
 | 422 | `ELIGIBILITY_NOT_FINALISED` | Finalise the eligibility of this trainee first |
+| 422 | `ALREADY_PASSED` | This trainee has already passed this course year |
+| 422 | `PREVIOUS_RESULT_PENDING` | The result of the previous attempt is not declared yet |
+| 422 | `ATTEMPTS_EXHAUSTED` | One main and three supplementary attempts are used up |
+| 422 | `UNKNOWN_TRADE` | Trade not found or inactive |
+| 422 | `RESULT_NOT_DECLARED` | The result is not declared yet |
+| 422 | `ITI_MARKS_MISSING` | Enter the OJT or project marks first; without them there is no marksheet or certificate |
+| 422 | `NOT_PASSED` | The trainee has not passed every course year |
+| 422 | `CERTIFICATE_DATE_INVALID` | The dates of a certificate cannot be in the future |
+| 422 | `CERTIFICATE_NUMBER_AND_DATE` | Enter both the number and the issue date of the certificate, or neither while it is awaited |
+| 422 | `COURSE_YEAR_INVALID` | Choose a course year of this trade for the marksheet |
+| 422 | `TRAINEE_NOT_LEFT` | A transfer certificate is for a trainee who has left or completed the training |
+| 409 | `CERTIFICATE_ALREADY_RECORDED` | This certificate is already recorded; cancel it before a new or duplicate copy |
+| 422 | `RESULT_EXISTS` | Exam marks of this trainee are already entered for this exam cycle |
+| 422 | `UNKNOWN_ROLE` | Role ${body.base_role_code} does not exist |
+| 422 | `RESULT_REFERENCE_REQUIRED` | Enter where the result was published, for example the result order or the SIDH page |
+| 422 | `RESULT_DATE_INVALID` | The result date must be after the exam began and not in the future |
+| 422 | `TRADE_SUBJECTS_MISSING` | This trade has no subjects for the course year; the platform administrator adds them under Masters |
+| 422 | `ELIGIBILITY_REQUIRED` | The eligibility of this trainee for the exam is not uploaded to SIDH |
+| 422 | `AITT_REGISTRATION_EXPIRED` | The AITT registration of this trainee ended before this exam |
+| 422 | `SUBJECT_ALREADY_PASSED` | The trainee has already passed this subject |
+| 422 | `UNKNOWN_SUBJECT` | This subject does not belong to the course year |
+| 422 | `RESULT_DECLARED` | The result is declared; change marks only as a correction with an order |
+| 422 | `FORMATIVE_FROM_ELIGIBILITY` | Formative marks are the ones uploaded to SIDH with the eligibility |
+| 422 | `ABSENT_WITH_MARKS` | An absent trainee has no marks |
+| 422 | `MARKS_ABOVE_MAX` | The marks are more than the maximum of the subject |
+| 422 | `CERTIFICATE_EXISTS` | Cancel the marksheet or certificate made from the old marks first |
 | 422 | `ELIGIBILITY_OUTDATED` | The records of this trainee changed after finalising; finalise again |
 | 422 | `ELIGIBILITY_UPLOADED` | The eligibility of a trainee is already uploaded to SIDH; reopen it first |
 | 422 | `HALL_TICKET_NOT_ALLOWED` | A hall ticket is only for an eligible trainee whose eligibility is uploaded to SIDH |
@@ -435,6 +461,7 @@ the wrong order (`chk_ec_exam`), a makeup limit above the minimum attendance (`c
 | GET | `/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId` | `admission.view` | One enrollment with details |
 | POST | `/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/verification` | `admission.manage` | Record a SIDH verification attempt; a PRN activates the enrollment |
 | POST | `/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/withdraw` | `admission.manage` | Withdraw the trainee; releases the seat unless told otherwise |
+| POST | `/orgs/:orgId/institutes/:instId/enrollments/complete` | `admission.approve` | Mark the training of the listed trainees as completed, after the last day of the course |
 | POST | `/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/transfer` | `admission.manage` | Transfer to an approved admission in another institute |
 | GET | `/files/:fileId` | signed link | Download a file through its signed link |
 
@@ -474,6 +501,17 @@ Rules are in [modules/TRAINING_AND_EXAM.md](modules/TRAINING_AND_EXAM.md).
 | POST | `/orgs/:orgId/institutes/:instId/exams/eligibility/uploaded` | `exam.manage` | Mark finalised results as uploaded to SIDH; locks the formative marks |
 | PATCH | `/orgs/:orgId/institutes/:instId/exams/eligibility/:eligibilityId` | `exam.manage` | Enter or clear the hall ticket number |
 | POST | `/orgs/:orgId/institutes/:instId/exams/eligibility/:eligibilityId/reopen` | `exam.manage` | Undo the upload, with a reason; unlocks the formative marks |
+| GET | `/orgs/:orgId/institutes/:instId/exams/results` | `exam.view` | Attempts and marks of a class (query: exam cycle id and course year id), with the subjects still open for each trainee |
+| POST | `/orgs/:orgId/institutes/:instId/exams/results` | `exam.manage` | Save marks as a draft, or declare the result; numbers the attempts and works out the results |
+| POST | `/orgs/:orgId/institutes/:instId/exams/results/:attemptId/remove` | `exam.manage` | Take back an attempt whose result is not declared |
+| GET | `/orgs/:orgId/institutes/:instId/exams/results/:attemptId/corrections` | `exam.view` | Corrections of an attempt with their orders |
+| POST | `/orgs/:orgId/institutes/:instId/exams/results/:attemptId/corrections` | `exam.manage` | Correct a declared mark by an order; works out this and later attempts again |
+| GET | `/orgs/:orgId/institutes/:instId/exams/certificates` | `exam.view` | Results of every year and the certificates of a class (query: course year id), with what still blocks a marksheet or NTC |
+| POST | `/orgs/:orgId/institutes/:instId/exams/certificates` | `exam.manage` | Record a marksheet or NTC (awaited or received), or write a certificate of the ITI itself |
+| POST | `/orgs/:orgId/institutes/:instId/exams/certificates/:certificateId/receive` | `exam.manage` | An awaited marksheet or NTC has arrived |
+| POST | `/orgs/:orgId/institutes/:instId/exams/certificates/:certificateId/hand-over` | `exam.manage` | Record who took the certificate, and when |
+| POST | `/orgs/:orgId/institutes/:instId/exams/certificates/:certificateId/cancel` | `exam.manage` | Cancel a lost or wrong certificate, with a reason; its number can be used again |
+| GET | `/orgs/:orgId/institutes/:instId/exams/certificates/:certificateId/file` | `exam.view` | Short-lived signed link to the scan |
 
 Marks of one component:
 ```json

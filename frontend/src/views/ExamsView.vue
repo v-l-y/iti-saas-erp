@@ -22,7 +22,7 @@ import type { EligibilityList, EligibilityReason, EligibilityRow, EligibilitySta
 import { readAsBase64 } from '../api/upload';
 import { useClasses } from '../classes';
 import FormAlert from '../components/FormAlert.vue';
-import { toCsv } from '../csv';
+import { downloadCsv } from '../csv';
 import { formatDate, indianToday } from '../format';
 import { useAuthStore } from '../stores/auth';
 
@@ -202,14 +202,10 @@ function chooseProof(event: Event): void {
 }
 
 /** The figures to copy into SIDH; SIDH publishes no import format, so this is a plain list. */
-function downloadCsv(): void {
+function downloadList(): void {
   const header = [t('PRN'), t('Student code'), t('Name'), t('Father name'), t('Working days'), t('Days present'), t('Makeup days'), t('Attendance %'), t('Formative marks'), t('Maximum marks'), t('Formative %'), t('Result'), t('Reason'), t('Hall ticket number')];
   const body = rows.value.map((r) => [r.prn, r.student_code, r.student_name, r.father_name, r.working_days, r.present_days, r.makeup_days, r.attendance_pct_with_makeup, r.fa_marks, r.fa_max_marks, r.fa_pct, statusLabels.value[r.status], reasonText(r.reasons), r.saved?.hall_ticket_number]);
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([toCsv([header, ...body])], { type: 'text/csv;charset=utf-8' }));
-  link.download = `eligibility-${courseYears.value.find((y) => y.id === courseYearId.value)?.batch_code ?? ''}.csv`;
-  link.click();
-  URL.revokeObjectURL(link.href);
+  downloadCsv(`eligibility-${courseYears.value.find((y) => y.id === courseYearId.value)?.batch_code ?? ''}.csv`, [header, ...body]);
 }
 
 onMounted(() => void load());
@@ -272,7 +268,7 @@ watch(() => fee.value.type, () => {
               </p>
               <div class="flex flex-wrap align-items-center gap-3">
                 <strong>{{ t('{eligible} of {total} trainees are eligible', counts) }}</strong>
-                <Button v-if="rows.length > 0" size="small" severity="secondary" :label="t('Download list (CSV)')" @click="downloadCsv" />
+                <Button v-if="rows.length > 0" size="small" severity="secondary" :label="t('Download list (CSV)')" @click="downloadList" />
               </div>
               <DataTable v-model:selection="selected" :value="rows" data-key="enrollment_id">
                 <template #empty>{{ t('No trainees are enrolled in this batch.') }}</template>

@@ -36,7 +36,7 @@
 | Enrollments, SIDH verification, PRN, withdrawal, transfer | Enrollments | PRN/cut-off, Non-Aadhaar nodal ITI, consent-before-KYC | Ready |
 | Fee setup, normative caps, accounts, collection, drawers, approvals, reports | Fee setup … Fee reports | Normative fee cap; category-wise structures; refundable caution deposit | Ready (cap check and ledger rules enforced in API/DB) |
 | Training, attendance, formative assessment, exam eligibility | `/attendance`, `/assessment`, `/exams` | DGT Mains/Supplementary guidelines, CTS 2.0 curricula | Built |
-| AITT results, certificates | No screens yet | DGT Mains/Supplementary guidelines, CTS 2.0 curricula | Planned (Phase 2) |
+| AITT results, certificates | Results and certificates | DGT Mains/Supplementary guidelines, CTS 2.0 curricula | Ready |
 | Compliance workflow: affiliation events, DST MoU, NIMS/IPRN, compliance records, grading | Partial data screens | Affiliation Norms 2025, DST policy, NIMS guidelines | Planned (Phase 3) |
 | Subscription billing and invoicing | Plans and organization subscription fields | GST / commercial (not a DGT rule) | Planned (Phase 3) |
 
@@ -181,11 +181,11 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 | K. Fee collection, drawer, receipts | TC-COL-01..06 | 6 | 0 | 0 |
 | L. Waivers, adjustments, refunds, reversals | TC-APR-01..07 | 7 | 0 | 0 |
 | M. Fee reports | TC-REP-01..05 | 5 | 0 | 0 |
-| N. Training, attendance, exam eligibility | TC-TRN-01..04, TC-EXM-01..05 | 7 | 1 | 1 |
-| O. Results, attempts, certificates | TC-RES-01..05 | 0 | 0 | 5 |
+| N. Training, attendance, exam eligibility | TC-TRN-01..04, TC-EXM-01..05 | 8 | 1 | 0 |
+| O. Results, attempts, certificates | TC-RES-01..05 | 5 | 0 | 0 |
 | P. Compliance, affiliation, NIMS, DST | TC-CMP-01..07 | 0 | 0 | 7 |
 | Q. Security, tenancy, UI, i18n, non-functional | TC-SYS-01..06, TC-UI-01..03 | 9 | 0 | 0 |
-| **Total** | **110 cases** | **91** | **2** | **17** |
+| **Total** | **110 cases** | **97** | **2** | **11** |
 
 ### A. Access, onboarding and SaaS platform
 
@@ -845,7 +845,7 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 4. Re-upload after correction follows correction rules; no duplicate registration.
 
 #### TC-EXM-04 — Supplementary cycle and attempt limits
-- **Priority:** P0 | **Role:** PR1 | **Status:** Planned (Phase 2) | **Regulation:** R-ATTEMPTS
+- **Priority:** P0 | **Role:** PR1 | **Status:** Ready | **Regulation:** R-ATTEMPTS
 1. Create supplementary cycle; assign failed/absent trainees → attempts numbered 2–4 (1 main + up to 3 supplementary).
 2. Attempt after 1+3 exhausted → rejected (DB check).
 3. Registration expiry rule (if enabled by state setting): expired registration blocked with reason.
@@ -857,38 +857,38 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 2. Trainees at 70–79.99% become eligible per relaxation (or makeup per rule); those below remain not eligible.
 3. Audit/log records setting change and old/new threshold.
 
-### O. Results, attempts and certificates (planned)
+### O. Results, attempts and certificates
 
 #### TC-RES-01 — CBT theory result upload and pass rule
-- **Priority:** P0 | **Role:** PR1/system | **Status:** Planned (Phase 2) | **Regulation:** R-AITT-MAIN, R-AITT-PASS
+- **Priority:** P0 | **Role:** PR1/system | **Status:** Ready | **Regulation:** R-AITT-MAIN, R-AITT-PASS
 1. Upload CBT marks for trade theory and employability skills (out of 150, 75 questions pattern) → stored with source `CBT` and snapshot max/pass marks.
 2. Pass requires ≥33% in each of Trade Theory and Employability Skills → results compute PASS/FAIL per subject; boundary 49/150 (32.7%) fails, 50/150 passes; no grace marks.
 3. Missing result marks trainee absent; no grace adjustment fields exist.
 4. Result correction after publish only via `exam_result_corrections` with order reference.
 
 #### TC-RES-02 — Practical and OJT/project result rules
-- **Priority:** P0 | **Role:** PR1/exam cell | **Status:** Planned (Phase 2) | **Regulation:** R-AITT-PASS, R-HOURS
+- **Priority:** P0 | **Role:** PR1/exam cell | **Status:** Ready | **Regulation:** R-AITT-PASS, R-HOURS
 1. Practical marks uploaded by examiner (source recorded); pass 60% → computed; no practical marks = ABSENT.
 2. OJT/project marks recorded per trainee (150 hours requirement) → stored with source ITI OJT/project.
 3. Missing OJT/project marks blocks marksheet and certificate generation with clear message.
 4. DST practical exam by ITI and FA weighting rules respected in final result.
 
 #### TC-RES-03 — Final result, marksheet and NTC eligibility
-- **Priority:** P0 | **Role:** PR1 | **Status:** Planned (Phase 2) | **Regulation:** R-AITT-PASS, R-AITT-MAIN
+- **Priority:** P0 | **Role:** PR1 | **Status:** Ready | **Regulation:** R-AITT-PASS, R-AITT-MAIN
 1. Trainee passing all required subjects (theory 33%, practical/formative 60%, employability 33%) → overall PASS; marksheet shows subject marks/pass and total.
 2. Trainee failing any required subject → FAIL/Supplementary eligible; no certificate.
 3. Absent in practical or theory → absent shown correctly; not certified.
 4. Fee dues alone do not block result/NTC per project decision unless institute setting overrides (documented check).
 
 #### TC-RES-04 — Certificate and marksheet issuance tracking
-- **Priority:** P1 | **Role:** PR1 | **Status:** Planned (Phase 2) | **Regulation:** R-AITT-PASS, R-CORR
+- **Priority:** P1 | **Role:** PR1 | **Status:** Ready | **Regulation:** R-AITT-PASS, R-CORR
 1. Generate marksheet/provisional NTC/NTC/TC record for eligible trainee → certificate row with type, number, status.
 2. Hand over certificate to trainee with acknowledgement → received/issued/handed-over fields set with user/date.
 3. Duplicate/second copy issuance recorded with reason and audit.
 4. Certificate blocked for trainee missing OJT marks or failed subject.
 
 #### TC-RES-05 — Result correction with order reference
-- **Priority:** P1 | **Role:** PR1/PA | **Status:** Planned (Phase 2) | **Regulation:** R-CORR
+- **Priority:** P1 | **Role:** PR1/PA | **Status:** Ready | **Regulation:** R-CORR
 1. Correct marks in `exam_subject_results` through correction request with order reference, old/new marks and reason → approved correction stored and original preserved.
 2. Direct edit without correction entry → blocked.
 3. Recompute result after correction; update marksheet status; audit contains order reference, authority and user.

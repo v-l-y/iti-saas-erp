@@ -47,3 +47,7 @@ INSERT INTO exam_fee_payment_items(institute_id,exam_fee_payment_id,enrollment_i
 INSERT INTO exam_eligibility(organization_id,institute_id,enrollment_id,exam_cycle_id,course_year,working_days,present_days,attendance_pct,fa_marks,fa_max_marks,fa_pct,cbt_fee_paid,practical_fee_paid,computed_status) VALUES(1,1,1,1,1,200,170,85,80,120,66.67,1,1,'ELIGIBLE');
 INSERT INTO dst_mous(organization_id,institute_id,trade_unit_id,industry_name,industry_address,industry_state_id,trade_type,mou_start_date,mou_end_date,conversion_type,created_by) VALUES(1,1,1,'ABC Ltd','Patna',1,'ENGINEERING','2026-06-01','2029-05-31','CONVERSION_OF_EXISTING_UNIT',1);
 INSERT INTO institute_affiliation_events(organization_id,institute_id,event_type,old_value,new_value,status,created_by) VALUES(1,1,'NAME_CHANGE','{"name":"ITI A"}','{"name":"ITI A New"}','APPLIED',1);
+
+INSERT INTO certificate_issuing_authorities(id,code,name,authority_type) VALUES(1,'DGT','DGT','NCVT');
+INSERT INTO student_certificates(organization_id,institute_id,enrollment_id,certificate_type,certificate_number,issuing_authority_id,issue_date,status,created_by)
+  VALUES(1,1,1,'NTC','N1',1,'2027-10-01','RECEIVED',1);

@@ -19,7 +19,7 @@ settings that change per circular belong to the API, inside a transaction.
 - Admission date within the intake window; seat count ≤ `trade_unit_seat_matrix.seats_in_matrix`.
 - Reservation and horizontal quota counts per `state_reservation_rules`.
 - After `prn_cutoff_date`, enrollments without PRN become `DEACTIVATED`.
-- Set `aitt_registration_expires_on` from training end date and attempts.
+- Set `aitt_registration_expires_on` from the training end date, where the limit is switched on.
 
 ### Fee
 - Fee structure selected by institute, trade, category and the admission date.

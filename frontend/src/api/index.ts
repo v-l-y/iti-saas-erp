@@ -12,11 +12,17 @@ import type {
   AttendanceMonthlyRow,
   AttendanceSummary,
   WorkingDay,
+  AttemptResult,
+  CertificateTrainee,
+  CertificateType,
   EligibilityList,
   ExamCycle,
   ExamFeePayment,
   ExamFeeType,
   FormativeSheet,
+  ResultList,
+  ResultsSave,
+  UploadedScan,
   Intake,
   Institute,
   InstituteCreateBody,
@@ -412,6 +418,28 @@ export const api = {
     request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/exams/eligibility/${eligibilityId}`, { method: 'PATCH', body: { hall_ticket_number: hallTicketNumber } }),
   reopenEligibility: (orgId: number, instId: number, eligibilityId: number, reason: string) =>
     request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/exams/eligibility/${eligibilityId}/reopen`, { method: 'POST', body: { reason } }),
+  getExamResults: (orgId: number, instId: number, courseYearId: number, examCycleId: number) =>
+    request<ResultList>(`/orgs/${orgId}/institutes/${instId}/exams/results${queryString({ exam_cycle_id: examCycleId, course_year_id: courseYearId })}`),
+  saveExamResults: (orgId: number, instId: number, body: ResultsSave) =>
+    request<{ ok: true; results: { enrollment_id: number; attempt_id: number; attempt_no: number; result: AttemptResult }[] }>(`/orgs/${orgId}/institutes/${instId}/exams/results`, { method: 'POST', body }),
+  removeExamAttempt: (orgId: number, instId: number, attemptId: number, reason: string) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/exams/results/${attemptId}/remove`, { method: 'POST', body: { reason } }),
+  correctExamResult: (orgId: number, instId: number, attemptId: number, body: { trade_subject_id: number; marks_obtained: number | null; is_absent?: boolean; reason: string; order_reference: string }) =>
+    request<{ ok: true; subject_result: string; result: AttemptResult }>(`/orgs/${orgId}/institutes/${instId}/exams/results/${attemptId}/corrections`, { method: 'POST', body }),
+  listCertificates: (orgId: number, instId: number, courseYearId: number) =>
+    request<{ course_years: number; trainees: CertificateTrainee[] }>(`/orgs/${orgId}/institutes/${instId}/exams/certificates${queryString({ course_year_id: courseYearId })}`),
+  addCertificate: (orgId: number, instId: number, body: { enrollment_id: number; certificate_type: CertificateType; course_year?: number; certificate_number?: string | null; issue_date?: string | null; received_at?: string | null; file: UploadedScan }) =>
+    request<{ certificateId: number; certificate_number: string | null; status: string }>(`/orgs/${orgId}/institutes/${instId}/exams/certificates`, { method: 'POST', body }),
+  receiveCertificate: (orgId: number, instId: number, certificateId: number, body: { certificate_number: string; issue_date: string; received_at: string; file: UploadedScan }) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/exams/certificates/${certificateId}/receive`, { method: 'POST', body }),
+  handOverCertificate: (orgId: number, instId: number, certificateId: number, body: { handed_over_to: string; handed_over_relation: string | null; handed_over_on: string }) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/exams/certificates/${certificateId}/hand-over`, { method: 'POST', body }),
+  cancelCertificate: (orgId: number, instId: number, certificateId: number, reason: string) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/exams/certificates/${certificateId}/cancel`, { method: 'POST', body: { reason } }),
+  getCertificateFile: (orgId: number, instId: number, certificateId: number) =>
+    request<{ url: string; expires_at: string }>(`/orgs/${orgId}/institutes/${instId}/exams/certificates/${certificateId}/file`),
+  completeEnrollments: (orgId: number, instId: number, enrollmentIds: number[]) =>
+    request<{ ok: true; completed: number }>(`/orgs/${orgId}/institutes/${instId}/enrollments/complete`, { method: 'POST', body: { enrollment_ids: enrollmentIds } }),
 
   // Fee accounts
   listFeeAccounts: (orgId: number, instId: number, params: Record<string, string | number | boolean | undefined> = {}) =>

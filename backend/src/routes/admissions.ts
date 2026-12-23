@@ -10,6 +10,7 @@ import type { Admissions } from '../db/types.js';
 import { AppError, forbidden, notFound } from '../errors.js';
 import { openFeeAccount, type Money } from '../services/fees.js';
 import { signedFileUrl, storeUpload, uploadBodyLimit } from '../services/files.js';
+import { addMonths, batchTrade, trainingEnd } from '../services/results.js';
 import { docPrefix, nextDocumentNumber, financialYear } from '../services/sequences.js';
 import { defined, id, instParams, isoDate, mobile, pin } from './params.js';
 
@@ -206,6 +207,7 @@ export const withdrawBody = z.object({
   reason: z.string().trim().min(2).max(255),
   release_seat: z.boolean().optional(),
 });
+export const completeBody = z.object({ enrollment_ids: z.array(id).min(1).max(500) });
 export const transferBody = z.object({ to_admission_id: id });
 const enrollmentParams = z.object({ orgId: id, instId: id, enrollmentId: id });
 
@@ -1440,6 +1442,38 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       });
     });
     return { ok: true, status: 'WITHDRAWN' };
+  });
+
+  /** The training of these trainees is over. The exam is separate: they can still sit it afterwards. */
+  app.post('/orgs/:orgId/institutes/:instId/enrollments/complete', async (request) => {
+    const { orgId, instId } = instParams.parse(request.params);
+    const { user } = await authorize(request, orgId, instId, 'admission.approve');
+    const body = completeBody.parse(request.body);
+    const ids = [...new Set(body.enrollment_ids)];
+    await inTransaction(app.db, async (tx) => {
+      const rows = await tx.selectFrom('enrollments').select(['id', 'batch_id', 'status', 'current_course_year']).where('organization_id', '=', orgId).where('institute_id', '=', instId).where('id', 'in', ids).orderBy('id').forUpdate().execute();
+      if (rows.length !== ids.length) throw notFound('Enrollment');
+      const ends = new Map<number, { courseYears: number; end: string | null }>();
+      for (const row of rows) {
+        const [enrollmentId, batchId, at] = [Number(row.id), Number(row.batch_id), { enrollment_id: Number(row.id) }];
+        if (row.status !== 'ACTIVE') throw new AppError(422, 'INVALID_STATUS', 'Only active trainees can complete the training', { ...at, status: row.status });
+        if (!ends.has(batchId)) {
+          const courseYears = Number((await batchTrade(tx, instId, batchId)).courseYears);
+          ends.set(batchId, { courseYears, end: await trainingEnd(tx, instId, batchId, courseYears) });
+        }
+        const { courseYears, end } = ends.get(batchId)!;
+        if (end === null || end >= indianDate() || Number(row.current_course_year) !== courseYears) {
+          throw new AppError(422, 'TRAINING_NOT_ENDED', 'The last course year of this trainee is not over yet', { ...at, training_ends_on: end });
+        }
+        await tx.updateTable('enrollments').set({
+          status: 'COMPLETED', ended_at: sql<Date>`UTC_TIMESTAMP()`, ended_by: user.id, ended_reason: 'Training completed',
+          ...(config.AITT_REGISTRATION_MONTHS ? { aitt_registration_expires_on: addMonths(end, config.AITT_REGISTRATION_MONTHS) } : {}),
+        }).where('id', '=', enrollmentId).execute();
+        await addEnrollmentHistory(tx, { orgId, instId, enrollmentId, from: row.status, to: 'COMPLETED', courseYear: courseYears, reason: 'Training completed', changedBy: user.id });
+      }
+      await audit(tx, request, { organizationId: orgId, instituteId: instId, action: 'ENROLLMENTS_COMPLETED', entityType: 'enrollment', entityId: ids[0]!, newData: { enrollment_ids: ids } });
+    });
+    return { ok: true, completed: ids.length };
   });
 
   app.post('/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/transfer', async (request) => {

@@ -27,6 +27,7 @@ import OrganizationView from '../views/OrganizationView.vue';
 import PlatformOrganizationNewView from '../views/PlatformOrganizationNewView.vue';
 import PlatformMastersView from '../views/PlatformMastersView.vue';
 import PlatformOrganizationsView from '../views/PlatformOrganizationsView.vue';
+import ResultsView from '../views/ResultsView.vue';
 import RolesView from '../views/RolesView.vue';
 import SeatMatrixView from '../views/SeatMatrixView.vue';
 import ShiftsView from '../views/ShiftsView.vue';
@@ -167,6 +168,12 @@ export const router = createRouter({
           name: 'exams',
           component: ExamsView,
           meta: { title: 'Exam eligibility', permission: 'exam.view' },
+        },
+        {
+          path: 'results',
+          name: 'results',
+          component: ResultsView,
+          meta: { title: 'Results and certificates', permission: 'exam.view' },
         },
         {
           path: 'fee-setup',

@@ -147,6 +147,7 @@ async function onLogout(): Promise<void> {
               <Button v-if="showTraining" as="router-link" :to="{ name: 'attendance' }" variant="text" size="small" :label="t('Attendance')" />
               <Button v-if="showTraining" as="router-link" :to="{ name: 'assessment' }" variant="text" size="small" :label="t('Formative marks')" />
               <Button v-if="showExam" as="router-link" :to="{ name: 'exams' }" variant="text" size="small" :label="t('Exam eligibility')" />
+              <Button v-if="showExam" as="router-link" :to="{ name: 'results' }" variant="text" size="small" :label="t('Results and certificates')" />
               <template v-if="showFees">
                 <Button as="router-link" :to="{ name: 'fee-setup' }" variant="text" size="small" :label="t('Fee setup')" />
                 <Button as="router-link" :to="{ name: 'fee-accounts' }" variant="text" size="small" :label="t('Fee accounts')" />

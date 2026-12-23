@@ -33,7 +33,7 @@
 5. [x] Working days, attendance (daily and monthly), makeup
 6. [x] Formative assessment, exam cycles, exam fee, hall-ticket eligibility (figures are typed into SIDH; no
    direct upload, because SIDH publishes no import format or API)
-7. Exam results, supplementary attempts, marksheets and NTC tracking
+7. [x] Exam results, supplementary attempts, corrections by order, marksheets, NTC and other certificates
 
 ## Phase 3 — Compliance and SaaS
 8. Instructors and NIMS mapping, DST MoUs, affiliation events, compliance records, grading

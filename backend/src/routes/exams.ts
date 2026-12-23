@@ -286,6 +286,8 @@ export function registerExamRoutes(app: FastifyInstance, config: Config): void {
       if (!row) throw notFound('Eligibility');
       if (!row.sidh_uploaded_at) throw new AppError(422, 'INVALID_STATUS', 'This eligibility is not uploaded to SIDH');
       if (row.hall_ticket_number) throw new AppError(422, 'HALL_TICKET_ISSUED', 'Remove the hall ticket number first');
+      const attempt = await tx.selectFrom('exam_attempts').select('id').where('institute_id', '=', instId).where('enrollment_id', '=', row.enrollment_id).where('exam_cycle_id', '=', row.exam_cycle_id).where('course_year', '=', row.course_year).executeTakeFirst();
+      if (attempt) throw new AppError(422, 'RESULT_EXISTS', 'Exam marks of this trainee are already entered for this exam cycle');
       await tx.updateTable('exam_eligibility').set({ sidh_uploaded_at: null }).where('id', '=', eligibilityId).execute();
       // The marks stay locked while another exam cycle of the same year still relies on them.
       const other = await tx.selectFrom('exam_eligibility').select('id').where('institute_id', '=', instId).where('enrollment_id', '=', row.enrollment_id).where('course_year', '=', row.course_year).where('sidh_uploaded_at', 'is not', null).limit(1).executeTakeFirst();
