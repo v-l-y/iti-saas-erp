@@ -11,7 +11,7 @@ flowchart LR
   subgraph VPS
     N[Nginx - HTTPS, static files]
     A[API - Node.js 22, Fastify]
-    J[Workers - outbox, SIDH sync, reminders]
+    J[Workers - outbox, reminders, subscriptions]
     D[(MySQL 8)]
     F[(Object storage - files)]
   end
@@ -22,7 +22,7 @@ flowchart LR
   A --> F
   J --> D
   J --> G
-  J -. future API .-> S
+  M -. typed in or list file, by staff .-> S
   classDef c fill:#eef,stroke:#88a
 ```
 
@@ -30,7 +30,7 @@ flowchart LR
 |---|---|---|
 | API | Built | Authentication, tenancy, permissions, business rules, transactions, audit |
 | MySQL 8 | Built | Single shared database for all customers, isolated by `organization_id` |
-| Web app | Built | Screens for sign-in, invitation acceptance, organization/institute setup, staff, roles and permission overrides, shifts, trade units, seat matrix, customer onboarding, platform masters, students, admission, enrollment, fees, attendance, marks, exam eligibility, results and certificates |
+| Web app | Built | Screens for sign-in, invitation acceptance, organization/institute setup, staff, roles and permission overrides, shifts, trade units, seat matrix, customer onboarding, platform masters, students, admission, enrollment, fees, attendance, marks, exam eligibility, results and certificates, compliance, messages, dashboard, audit log |
 | Workers | Built | `npm run worker` sends queued messages (`notification_outbox`), queues fee and compliance reminders, keeps subscriptions up to date and applies the PRN cut-off. SIDH has no public API, so nothing is synchronised: figures are typed in |
 | Object storage | Built (server disk; S3-compatible later) | Uploaded documents and photos; the database stores only `files.storage_key` |
 
@@ -105,8 +105,10 @@ backend/src/
   auth/crypto.ts         Argon2id, tokens, password policy
   auth/context.ts        session lookup, loadAccess, authorize
   auth/routes.ts         login, logout, me, accept invitation
-  routes/*.ts            one file per area (organizations, institutes, members, invitations, roles,
-                         setup, masters, platform-masters)
+  routes/*.ts            one file per area: setup and masters, admissions, fees, attendance, assessment, exams, results,
+                         certificates, compliance, billing, notifications, dashboard, audit log, privacy
+  services/*.ts          rules shared by several routes (admission rules, fees, eligibility, results, billing ...)
+  workers/               message worker, reminders, subscriptions, PRN cut-off
   cli/                   bootstrap and operator commands (platform admin, password/sessions, org status)
 backend/scripts/db-setup.mjs   create the database from schema.sql + seeds
 backend/test/                  integration tests against a real database
@@ -130,7 +132,8 @@ frontend/src/
   api/schema.d.ts        generated from docs/openapi.json (do not edit)
   api/index.ts           typed endpoint functions
   views/*.vue            login, invitation, organization, institutes, staff, roles/permissions,
-                         shifts, trade units, seat matrix, platform administration and masters
+                         shifts, trade units, seat matrix, admission to certificates, fees, compliance,
+                         dashboard, audit log, platform administration and masters
   components/            layout, language switch, alerts and shared forms
 frontend/tests/          Vitest unit and component tests
 frontend/e2e/            Playwright spec and runner
@@ -146,5 +149,5 @@ minus DENY overrides); the API remains the authority for every permission check 
   `YYYY-MM-DD`; timestamps UTC.
 - Posted financial rows are never edited or deleted: corrections are adjustments or reversals.
 - Every change writes `audit_logs` in the same transaction.
-- Numbers shown to people (receipt, payment, waiver ...) will come from `document_sequences`,
-  gap-free per institute and period (with the fee module).
+- Numbers shown to people (receipt, payment, waiver ...) come from `document_sequences`,
+  gap-free per institute and period.

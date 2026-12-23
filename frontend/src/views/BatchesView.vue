@@ -191,7 +191,7 @@ watch(
           <div class="flex flex-column gap-3">
             <p v-if="loading && batches.length === 0" class="m-0">{{ t('Loading…') }}</p>
             <p v-else-if="batches.length === 0" class="m-0">{{ t('No batches yet.') }}</p>
-            <DataTable v-else :value="batches">
+            <DataTable v-else :value="batches" paginator :rows="25" :always-show-paginator="false">
               <Column :header="t('Batch code')"><template #body="{ data }"><code>{{ data.batch_code }}</code></template></Column>
               <Column :header="t('Trade')"><template #body="{ data }">{{ data.trade_name }}</template></Column>
               <Column :header="t('Unit')"><template #body="{ data }">{{ data.unit_no }}</template></Column>

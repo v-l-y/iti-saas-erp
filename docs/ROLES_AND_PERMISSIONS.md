@@ -46,6 +46,8 @@ permissions to one person (`membership_permission_overrides`; DENY always wins).
 | reports.view | ✓ | ✓ | ✓ | ✓ | | |
 | audit.view | ✓ | ✓ | ✓ | | | |
 
+`reports.view` opens the fee reports, `audit.view` the audit log; both show an institute role only its own institute.
+
 \* PRINCIPAL holds `org.view`, but organization-level checks count only organization-wide
 memberships, so it has no effect for an institute principal.
 

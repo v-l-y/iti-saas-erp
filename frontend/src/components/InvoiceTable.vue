@@ -14,7 +14,7 @@ const overdue = (row: InvoiceRow): boolean => row.status === 'ISSUED' && row.due
 
 <template>
   <p v-if="invoices.length === 0" class="m-0">{{ t('No invoices yet.') }}</p>
-  <DataTable v-else :value="invoices" data-testid="invoices">
+  <DataTable v-else :value="invoices" paginator :rows="25" :always-show-paginator="false" data-testid="invoices">
     <Column :header="t('Invoice number')">
       <template #body="{ data }"><RouterLink :to="{ name: routeName, params: { invoiceId: data.id } }">{{ data.invoice_number }}</RouterLink></template>
     </Column>

@@ -47,4 +47,5 @@
 ## Phase 4 — Pilot
 - [x] Automated end-to-end cases: admission → NTC, transfer between ITIs, Year 2 fee, waiver,
   cheque bounce, makeup eligibility, PRN cut-off ([list](testing/E2E_TEST_SUITE.md#automated-journeys))
+- [x] Whole flow tried by hand in a browser with the demo ITI, role by role, against the DGT and SIDH rules (24.12.2026)
 - [ ] Pilot at one ITI for 1–2 months, then roll out to the remaining ITIs

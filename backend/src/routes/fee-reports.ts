@@ -19,7 +19,7 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
   // ================= Day book =================
   app.get('/orgs/:orgId/institutes/:instId/fee-reports/day-book', async (request) => {
     const { orgId, instId } = instParams.parse(request.params);
-    await authorize(request, orgId, instId, 'fees.view');
+    await authorize(request, orgId, instId, 'reports.view');
     const query = z
       .object({
         date_from: isoDate.optional(),
@@ -128,7 +128,7 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
         date_to: isoDate.optional(),
       })
       .parse(request.query);
-    await authorizeFlexible(request, orgId, 'fees.view', query.institute_id ?? null);
+    const { instituteIds } = await authorizeFlexible(request, orgId, 'reports.view', query.institute_id ?? null);
     assertDateRange(query.date_from, query.date_to);
 
     let q = app.db
@@ -150,7 +150,7 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
       .orderBy('i.id')
       .orderBy('fh.sort_order')
       .orderBy('fh.id');
-    if (query.institute_id) q = q.where('p.institute_id', '=', query.institute_id);
+    if (instituteIds) q = q.where('p.institute_id', 'in', instituteIds);
     if (query.session_id) q = q.where('a.academic_session_id', '=', query.session_id);
     if (query.batch_id) q = q.where('a.batch_id', '=', query.batch_id);
     if (query.date_from) q = q.where(indianDateOf('p.payment_date'), '>=', query.date_from);
@@ -195,7 +195,7 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
   // ================= Outstanding =================
   app.get('/orgs/:orgId/institutes/:instId/fee-reports/outstanding', async (request) => {
     const { orgId, instId } = instParams.parse(request.params);
-    await authorize(request, orgId, instId, 'fees.view');
+    await authorize(request, orgId, instId, 'reports.view');
     const query = z
       .object({
         session_id: id.optional(),
@@ -290,7 +290,7 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
   // ================= Defaulters =================
   app.get('/orgs/:orgId/institutes/:instId/fee-reports/defaulters', async (request) => {
     const { orgId, instId } = instParams.parse(request.params);
-    await authorize(request, orgId, instId, 'fees.view');
+    await authorize(request, orgId, instId, 'reports.view');
     const query = z
       .object({
         as_on: isoDate.optional(),
@@ -358,7 +358,7 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
   // ================= Drawer reconciliation =================
   app.get('/orgs/:orgId/institutes/:instId/fee-reports/drawer-reconciliation', async (request) => {
     const { orgId, instId } = instParams.parse(request.params);
-    await authorize(request, orgId, instId, 'fees.view');
+    await authorize(request, orgId, instId, 'reports.view');
     const query = z
       .object({
         date_from: isoDate.optional(),
@@ -457,7 +457,7 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
         limit: z.coerce.number().int().min(1).max(2000).optional(),
       })
       .parse(request.query);
-    await authorizeFlexible(request, orgId, 'fees.view', query.institute_id ?? null);
+    const { instituteIds } = await authorizeFlexible(request, orgId, 'reports.view', query.institute_id ?? null);
     assertDateRange(query.date_from, query.date_to);
     const waiverStatuses = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'];
     const refundStatuses = ['PENDING', 'APPROVED', 'REJECTED', 'PAID', 'CANCELLED'];
@@ -480,7 +480,7 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
       .where('w.organization_id', '=', orgId)
       .orderBy('w.id', 'desc')
       .limit(limit);
-    if (query.institute_id) wq = wq.where('w.institute_id', '=', query.institute_id);
+    if (instituteIds) wq = wq.where('w.institute_id', 'in', instituteIds);
     if (query.status) {
       if ((waiverStatuses as string[]).includes(query.status)) {
         wq = wq.where('w.status', '=', query.status as 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED');
@@ -510,7 +510,7 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
       .where('r.organization_id', '=', orgId)
       .orderBy('r.id', 'desc')
       .limit(limit);
-    if (query.institute_id) rq = rq.where('r.institute_id', '=', query.institute_id);
+    if (instituteIds) rq = rq.where('r.institute_id', 'in', instituteIds);
     if (query.status) {
       if ((refundStatuses as string[]).includes(query.status)) {
         rq = rq.where('r.status', '=', query.status as 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID' | 'CANCELLED');

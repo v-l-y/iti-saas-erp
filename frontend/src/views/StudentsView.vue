@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vReveal } from '../reveal';
 import { t } from '../i18n';
 import { computed, onMounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
@@ -24,7 +25,7 @@ import { formatDate } from '../format';
 
 const auth = useAuthStore();
 
-const PAGE_SIZE = 200;
+const PAGE_SIZE = 25;
 const students = ref<Student[]>([]);
 const total = ref(0);
 const offset = ref(0);
@@ -465,7 +466,7 @@ watch(
       <Message v-if="success" severity="success" :closable="false" role="status">{{ success }}</Message>
       <FormAlert :error="error" />
 
-      <Card v-if="showForm && canManage">
+      <Card v-if="showForm && canManage" v-reveal>
         <template #title>{{ editingId === null ? t('Add student') : t('Edit student') }}</template>
         <template #content>
           <div class="flex flex-column gap-3">
@@ -601,7 +602,7 @@ watch(
         </template>
       </Card>
 
-      <Card v-if="selected">
+      <Card v-if="selected" v-reveal="selected.id">
         <template #title>
           <div class="flex flex-wrap align-items-center justify-content-between gap-2">
             <span>{{ detail?.full_name ?? selected.full_name }} ({{ detail?.student_code ?? selected.student_code }})</span>

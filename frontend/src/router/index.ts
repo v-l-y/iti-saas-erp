@@ -9,6 +9,7 @@ import AcceptInvitationView from '../views/AcceptInvitationView.vue';
 import AdmissionsView from '../views/AdmissionsView.vue';
 import AssessmentView from '../views/AssessmentView.vue';
 import AttendanceView from '../views/AttendanceView.vue';
+import AuditLogView from '../views/AuditLogView.vue';
 import BatchesView from '../views/BatchesView.vue';
 import ComplianceView from '../views/ComplianceView.vue';
 import DashboardView from '../views/DashboardView.vue';
@@ -17,6 +18,7 @@ import ExamsView from '../views/ExamsView.vue';
 import FeeAccountsView from '../views/FeeAccountsView.vue';
 import FeeApprovalsView from '../views/FeeApprovalsView.vue';
 import FeeCollectionView from '../views/FeeCollectionView.vue';
+import FeeReceiptView from '../views/FeeReceiptView.vue';
 import FeeReportsView from '../views/FeeReportsView.vue';
 import ForgotPasswordView from '../views/ForgotPasswordView.vue';
 import ResetPasswordView from '../views/ResetPasswordView.vue';
@@ -224,6 +226,12 @@ export const router = createRouter({
           meta: { title: 'Fee collection', permission: 'fees.view' },
         },
         {
+          path: 'fee-collection/:paymentId/receipt',
+          name: 'fee-receipt',
+          component: FeeReceiptView,
+          meta: { title: 'Fee receipt', permission: 'fees.view' },
+        },
+        {
           path: 'fee-approvals',
           name: 'fee-approvals',
           component: FeeApprovalsView,
@@ -233,7 +241,13 @@ export const router = createRouter({
           path: 'fee-reports',
           name: 'fee-reports',
           component: FeeReportsView,
-          meta: { title: 'Fee reports', permission: 'fees.view' },
+          meta: { title: 'Fee reports', permission: 'reports.view' },
+        },
+        {
+          path: 'audit-log',
+          name: 'audit-log',
+          component: AuditLogView,
+          meta: { title: 'Audit log', permission: 'audit.view' },
         },
         {
           path: 'organization/invoices/:invoiceId',

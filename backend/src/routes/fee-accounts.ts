@@ -487,6 +487,31 @@ export function registerFeeAccountRoutes(app: FastifyInstance): void {
     return { ok: true, next_due_date: body.next_due_date };
   });
 
+  /** One due date for everyone in a batch who still owes something. */
+  app.post('/orgs/:orgId/institutes/:instId/batches/:batchId/fee-due-date', async (request) => {
+    const { orgId, instId, batchId } = z.object({ orgId: id, instId: id, batchId: id }).parse(request.params);
+    const { user } = await authorize(request, orgId, instId, 'fees.manage');
+    const body = dueDateBody.parse(request.body);
+    const updated = await inTransaction(app.db, async (tx) => {
+      const batch = await tx.selectFrom('batches').select('id').where('organization_id', '=', orgId).where('institute_id', '=', instId).where('id', '=', batchId).executeTakeFirst();
+      if (!batch) throw notFound('Batch');
+      const accounts = await tx.selectFrom('student_fee_accounts as a')
+        .select(['a.id', 'a.next_due_date'])
+        .where('a.institute_id', '=', instId).where('a.batch_id', '=', batchId).where('a.account_status', '=', 'OPEN')
+        .where((eb) => eb.exists(eb.selectFrom('v_fee_account_balances as v').select('v.balance').whereRef('v.institute_id', '=', 'a.institute_id').whereRef('v.student_fee_account_id', '=', 'a.id').where('v.balance', '>', '0')))
+        .forUpdate('a').execute();
+      const changed = accounts.filter((a) => a.next_due_date !== body.next_due_date);
+      if (changed.length === 0) return 0;
+      await tx.updateTable('student_fee_accounts').set({ next_due_date: body.next_due_date }).where('institute_id', '=', instId).where('id', 'in', changed.map((a) => a.id)).execute();
+      for (const a of changed) {
+        await addDueUpdate(tx, { orgId, instId, accountId: Number(a.id), previousDueDate: a.next_due_date, nextDueDate: body.next_due_date, changeSource: 'MANUAL', reason: body.reason, updatedBy: user.id });
+      }
+      await audit(tx, request, { organizationId: orgId, instituteId: instId, action: 'FEE_DUE_DATE_UPDATED', entityType: 'batch', entityId: batchId, newData: { ...body, accounts: changed.length } });
+      return changed.length;
+    });
+    return { updated };
+  });
+
   app.post('/orgs/:orgId/institutes/:instId/batches/:batchId/course-years/:courseYear/confirm', async (request, reply) => {
     const { orgId, instId, batchId, courseYear } = batchCourseYearParams.parse(request.params);
     const { user } = await authorize(request, orgId, instId, 'fees.manage');

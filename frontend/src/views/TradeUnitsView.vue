@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vReveal } from '../reveal';
 import { t } from '../i18n';
 import { computed, onMounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
@@ -339,7 +340,7 @@ watch(
       <Message v-if="success" severity="success" :closable="false" role="status">{{ success }}</Message>
       <FormAlert :error="error" />
 
-      <Card v-if="showForm && canManage">
+      <Card v-if="showForm && canManage" v-reveal>
         <template #title>
           <div class="flex flex-wrap align-items-center justify-content-between gap-2">
             <span>{{ editingId === null ? t('Add trade unit (ITSU)') : t('Edit trade unit (ITSU)') }}</span>
@@ -522,7 +523,7 @@ watch(
           <div class="flex flex-column gap-3">
             <p v-if="loading && tradeUnits.length === 0" class="m-0">{{ t('Loading trade units…') }}</p>
             <p v-else-if="tradeUnits.length === 0" class="m-0">{{ t('No trade units added yet.') }}</p>
-            <DataTable v-else :value="tradeUnits">
+            <DataTable v-else :value="tradeUnits" paginator :rows="25" :always-show-paginator="false">
               <Column :header="t('Trade')">
                 <template #body="{ data }">
                   <span class="font-semibold">{{ data.trade_name }}</span>

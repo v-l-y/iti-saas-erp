@@ -10,6 +10,9 @@ DGT sessions and intakes are global masters (`academic_sessions`, `academic_inta
 links a trade unit to an intake as a **batch**; `batch_course_years` holds Year 1 and Year 2 (Year 2
 links to the next session's REGULAR intake).
 
+The platform team enters further dates of DGT or a State under Masters > Calendar, each with its order. They appear on the
+dashboard of every ITI; a HOLIDAY is taken out when an instructor fills the working days of a month.
+
 ## Attendance
 
 - Working days per batch course year in `batch_working_days` (holidays excluded; the State SSDEC
@@ -72,6 +75,8 @@ How the API applies this:
 - Eligibility is always computed from the records as they are, and shows every reason that is missing.
 - Steps: **finalise** (saves the snapshot, with the Principal's declaration for makeup cases), enter the same
   figures on SIDH, **mark as uploaded** (locks the marks), then enter the hall ticket number.
+- A trainee who has passed the course year in another exam is `NOT_ELIGIBLE` with the reason `PASSED` and is not
+  offered in the fee form, so a supplementary exam lists only those who still have a paper open.
 - If marks, fees or the result change after finalising, the trainee must be finalised again before upload.
 - Attendance that is below the minimum counts only with completed makeup of the same exam cycle, inside
   its range, and the declaration. `attendance_pct` in the snapshot includes the makeup.

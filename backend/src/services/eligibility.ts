@@ -4,7 +4,7 @@ import { attendancePct, attendanceTotals } from './attendance.js';
 import { courseYearTrainees, type CourseYear } from './course-years.js';
 import { formativeMarks, formativeScheme, type FormativeProblem } from './formative.js';
 
-export const ELIGIBILITY_REASONS = ['ATTENDANCE', 'DECLARATION', 'FA', 'FA_INCOMPLETE', 'CBT_FEE', 'PRACTICAL_FEE', 'LEARNING_HOURS', 'OJT_HOURS', 'PRN'] as const;
+export const ELIGIBILITY_REASONS = ['ATTENDANCE', 'DECLARATION', 'FA', 'FA_INCOMPLETE', 'CBT_FEE', 'PRACTICAL_FEE', 'LEARNING_HOURS', 'OJT_HOURS', 'PRN', 'PASSED'] as const;
 export type EligibilityReason = (typeof ELIGIBILITY_REASONS)[number];
 export type EligibilityStatus = 'ELIGIBLE' | 'ELIGIBLE_WITH_MAKEUP' | 'NOT_ELIGIBLE';
 
@@ -33,10 +33,13 @@ export interface EligibilityFacts {
   ojtHours: number | null;
   hasPrn: boolean;
   declared: boolean;
+  /** The course year is passed in another exam, so there is nothing left to sit. */
+  passedBefore?: boolean;
 }
 
 /** Every limit comes from the exam cycle, because DGT changes or relaxes them per circular. */
 export function decideEligibility(rules: ExamCycleRules, facts: EligibilityFacts): { status: EligibilityStatus; reasons: EligibilityReason[] } {
+  if (facts.passedBefore) return { status: 'NOT_ELIGIBLE', reasons: ['PASSED'] };
   const reasons: EligibilityReason[] = [];
   const withMakeup = facts.attendancePct < rules.minAttendancePct;
   if (withMakeup) {
@@ -104,6 +107,9 @@ export async function computeEligibility(db: Database | Tx, instId: number, year
   const makeups = new Map((await db.selectFrom('attendance_makeups').select(['enrollment_id', 'makeup_days']).where('institute_id', '=', instId).where('batch_course_year_id', '=', year.id).where('exam_cycle_id', '=', cycleId).where('status', '=', 'COMPLETED').execute()).map((m) => [Number(m.enrollment_id), Number(m.makeup_days)]));
   const trainees = (await courseYearTrainees(db, instId, year)).filter((t) => SITS_EXAM.has(t.status));
   const paid = await examFeesPaid(db, instId, cycleId, trainees.map((t) => t.enrollment_id));
+  const attempts = trainees.length === 0 ? [] : await db.selectFrom('exam_attempts').select(['enrollment_id', 'exam_cycle_id', 'result']).where('institute_id', '=', instId).where('course_year', '=', year.courseYear).where('enrollment_id', 'in', trainees.map((t) => t.enrollment_id)).execute();
+  const sat = new Set(attempts.filter((a) => Number(a.exam_cycle_id) === cycleId).map((a) => Number(a.enrollment_id)));
+  const passed = new Set(attempts.filter((a) => a.result === 'PASS').map((a) => Number(a.enrollment_id)));
 
   const rows = trainees.map((t) => {
     const { learningHours, ojtHours, declared } = input(t.enrollment_id);
@@ -117,6 +123,7 @@ export async function computeEligibility(db: Database | Tx, instId: number, year
       attendancePct: pct, attendancePctWithMakeup: pctWithMakeup, makeupDays, faPct: fa.pct ?? 0, faProblem: fa.problem,
       cbtFeePaid: cbtPaid !== null && cbtPaid >= Math.round((rules.cbtFee ?? 0) * 100), practicalFeePaid: paid(t.enrollment_id, 'PRACTICAL') !== null,
       learningHours, ojtHours, hasPrn: t.prn !== null && t.status !== 'PROVISIONAL', declared,
+      passedBefore: passed.has(t.enrollment_id) && !sat.has(t.enrollment_id),
     };
     const { status, reasons } = decideEligibility(rules, facts);
     return {

@@ -28,6 +28,7 @@ import { seatMatrixBody, shiftBody, unitBody, unitUpdate } from '../src/routes/s
 import { attemptRemoveBody, correctionBody, resultsBody } from '../src/routes/results.js';
 import { certificateBody, certificateCancelBody, certificateHandOverBody, certificateReceiveBody } from '../src/routes/certificates.js';
 import { affiliationEventBody, affiliationEventStatusBody, assignmentBody, assignmentUpdate, complianceRecordBody, complianceRemoveBody, gradingBody, mouBody, mouFileBody, mouStatusBody, mouUpdate, nimsBody, relieveBody, staffMemberBody, staffMemberUpdate } from '../src/routes/compliance.js';
+import { calendarEventBody } from '../src/routes/calendar.js';
 import { billingReasonBody, invoiceBody, invoicePaymentBody, orgStatusBody } from '../src/routes/billing.js';
 import { notificationRuleBody } from '../src/routes/notifications.js';
 import { eraseBody } from '../src/routes/privacy.js';
@@ -304,6 +305,13 @@ for (const [path, key, params] of masters) {
 const routes: [string, string, string, string, z.ZodType?][] = [
   ['get', '/orgs/:orgId/institutes/:instId/seat-reservation', 'Setup', 'Seats of each trade by reservation category, against the admissions that hold a seat'],
   ['get', '/orgs/:orgId/dashboard', 'Dashboard', 'Figures of every active institute the person can see, and their totals; a figure is null without the permission for it'],
+  ['get', '/orgs/:orgId/audit-logs', 'Audit', 'Audit trail, newest first; ?institute_id=, date_from, date_to, entity_type, entity_id, outcome, q (person or action), limit, offset'],
+  ['get', '/orgs/:orgId/institutes/:instId/sidh-trainees', 'Enrollments', 'Trainees in the format of the SIDH admission upload, each with the fields SIDH would refuse; ?batch_id=, without_prn=false'],
+  ['get', '/masters/calendar', 'Masters', 'Dates of intakes, exam cycles and calendar events; ?from=&to='],
+  ['get', '/platform/calendar-events', 'Platform', 'Events of the intakes'],
+  ['post', '/platform/calendar-events', 'Platform', 'Add an event', calendarEventBody],
+  ['put', '/platform/calendar-events/:eventId', 'Platform', 'Replace the event', calendarEventBody],
+  ['delete', '/platform/calendar-events/:eventId', 'Platform', 'Remove the event'],
   ['get', '/orgs/:orgId/institutes/:instId/notifications', 'Notifications', 'Rules, channels set up on the server, and the last 100 messages with masked recipients'],
   ['put', '/orgs/:orgId/institutes/:instId/notifications/rules/:ruleCode', 'Notifications', 'Switch FEE_DUE or COMPLIANCE_DIGEST on or off, with channel, language and the days between two messages', notificationRuleBody],
   ['post', '/orgs/:orgId/institutes/:instId/notifications/messages/:messageId/retry', 'Notifications', 'Send a FAILED message again'],
@@ -426,6 +434,7 @@ const routes: [string, string, string, string, z.ZodType?][] = [
   ['post', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/charges', 'Fees', "Add a miscellaneous charge or late fine", feeChargeBody],
   ['post', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/year2-charges', 'Fees', "Post Year 2 charges for one account"],
   ['patch', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/due-date', 'Fees', "Change the next due date", dueDateBody],
+  ['post', '/orgs/:orgId/institutes/:instId/batches/:batchId/fee-due-date', 'Fees', "The same due date for every open account of the batch that still has dues", dueDateBody],
   ['get', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement', 'Fees', "What the refund rule gives back when training has ended"],
   ['post', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement', 'Fees', "Settle the account: credit the refundable charges and approve the refund", settlementBody],
   ['post', '/orgs/:orgId/institutes/:instId/batches/:batchId/course-years/:courseYear/confirm', 'Fees', "Confirm a course year and post its charges for the batch", courseYearConfirmBody],

@@ -201,7 +201,7 @@ export function registerFeeCollectionRoutes(app: FastifyInstance): void {
       .orderBy('id')
       .execute();
     const expected = centsToMoney(await drawerExpectedCents(app.db, session));
-    return { drawer: { ...session, expected_closing_balance: expected }, movements };
+    return { drawer: { ...session, expected_closing_balance: expected, movements } };
   });
 
   app.post('/orgs/:orgId/institutes/:instId/cash-drawers', async (request, reply) => {
@@ -631,7 +631,17 @@ export function registerFeeCollectionRoutes(app: FastifyInstance): void {
     await authorize(request, orgId, instId, 'fees.view');
     const detail = await loadPaymentDetail(app.db, instId, paymentId);
     if (!detail.receipt) throw notFound('Receipt');
-    return { receipt: detail.receipt, payment: detail.payment, allocations: detail.allocations };
+    // The head of the printed receipt.
+    const institute = await app.db
+      .selectFrom('institutes as i')
+      .innerJoin('organizations as o', 'o.id', 'i.organization_id')
+      .innerJoin('districts as d', 'd.id', 'i.district_id')
+      .innerJoin('states as st', 'st.id', 'i.state_id')
+      .select(['i.official_name', 'i.mis_code', 'i.address_line', 'i.village_city', 'i.pin_code', 'i.contact_number', 'i.email', 'd.name as district_name', 'st.name as state_name', 'o.legal_name as organization_name'])
+      .where('i.organization_id', '=', orgId)
+      .where('i.id', '=', instId)
+      .executeTakeFirstOrThrow();
+    return { receipt: detail.receipt, payment: detail.payment, allocations: detail.allocations, institute };
   });
 
   app.post('/orgs/:orgId/institutes/:instId/fee-payments/:paymentId/receipt/print', async (request) => {

@@ -643,6 +643,9 @@ Amounts are rupees with two decimals. With `PLATFORM_GSTIN` set, GST is split in
 | Method | Path | Permission | What it does |
 |---|---|---|---|
 | GET | `/orgs/:orgId/dashboard` | any member | Figures of every active institute the person can see, and their totals; a figure is `null` without the permission for it |
+| GET | `/orgs/:orgId/audit-logs` | `audit.view` | Audit trail, newest first, 50 at a time; `?institute_id=`, `date_from`, `date_to`, `entity_type`, `entity_id`, `outcome`, `q` (person or action), `limit`, `offset`. Without `institute_id`: every ITI where the person holds the permission |
+| GET | `/orgs/:orgId/institutes/:instId/sidh-trainees` | `admission.manage` | Trainees in the format of the SIDH admission upload, each with the fields SIDH would refuse; `?batch_id=`, `without_prn=false` for all. `UIDNumber` is always empty |
+| GET | `/masters/calendar` | any signed-in user | Dates of intakes, exam cycles and calendar events; `?from=&to=` (default: the next 120 days) |
 | GET | `/orgs/:orgId/institutes/:instId/notifications` | `setup.view` | Rules, channels set up on the server, and the last 100 messages with masked recipients |
 | PUT | `/orgs/:orgId/institutes/:instId/notifications/rules/:ruleCode` | `setup.manage` | Switch `FEE_DUE` or `COMPLIANCE_DIGEST` on or off, with channel, language and the days between two messages |
 | POST | `/orgs/:orgId/institutes/:instId/notifications/messages/:messageId/retry` | `setup.manage` | Send a `FAILED` message again |
@@ -674,11 +677,12 @@ Automatic messages are off until an institute switches them on. Rules: `docs/mod
 | POST | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/charges` | `fees.manage` | Add a miscellaneous charge or late fine |
 | POST | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/year2-charges` | `fees.manage` | Post Year 2 charges for one account |
 | PATCH | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/due-date` | `fees.manage` | Change the next due date |
+| POST | `/orgs/:orgId/institutes/:instId/batches/:batchId/fee-due-date` | `fees.manage` | The same due date for every open account of the batch that still has dues |
 | GET | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement` | `fees.view` | What the refund rule gives back when training has ended |
 | POST | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement` | `fees.approve` | Settle the account: credit the refundable charges and approve the refund |
 | POST | `/orgs/:orgId/institutes/:instId/batches/:batchId/course-years/:courseYear/confirm` | `fees.manage` | Confirm a course year and post its charges for the batch; Year 2 also moves its trainees into Year 2 |
 | GET | `/orgs/:orgId/institutes/:instId/cash-drawers` | `fees.view` | List cash drawers |
-| GET | `/orgs/:orgId/institutes/:instId/cash-drawers/current` | `fees.collect` | The caller's open drawer |
+| GET | `/orgs/:orgId/institutes/:instId/cash-drawers/current` | `fees.collect` | The caller's open drawer with its movements, or `null` |
 | POST | `/orgs/:orgId/institutes/:instId/cash-drawers` | `fees.collect` | Open a cash drawer |
 | GET | `/orgs/:orgId/institutes/:instId/cash-drawers/:drawerId` | `fees.view` | One cash drawer with details |
 | POST | `/orgs/:orgId/institutes/:instId/cash-drawers/:drawerId/movements` | `fees.collect` | Record a cash adjustment or bank deposit |
@@ -715,12 +719,12 @@ Automatic messages are off until an institute switches them on. Rules: `docs/mod
 | POST | `/orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId/reject` | `fees.approve` | Reject with a reason |
 | POST | `/orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId/cancel` | `fees.manage` | Cancel before completion |
 | POST | `/orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId/execute` | `fees.manage` | Execute an approved reversal; voids the receipt |
-| GET | `/orgs/:orgId/institutes/:instId/fee-reports/day-book` | `fees.view` | Day book: collection by mode |
-| GET | `/orgs/:orgId/fee-reports/head-wise-collection` | `fees.view` | Collection by fee head |
-| GET | `/orgs/:orgId/institutes/:instId/fee-reports/outstanding` | `fees.view` | Outstanding by session and batch |
-| GET | `/orgs/:orgId/institutes/:instId/fee-reports/defaulters` | `fees.view` | Accounts past their due date |
-| GET | `/orgs/:orgId/institutes/:instId/fee-reports/drawer-reconciliation` | `fees.view` | Drawer reconciliation |
-| GET | `/orgs/:orgId/fee-reports/waiver-refund-register` | `fees.view` | Register of waivers and refunds |
+| GET | `/orgs/:orgId/institutes/:instId/fee-reports/day-book` | `reports.view` | Day book: collection by mode |
+| GET | `/orgs/:orgId/fee-reports/head-wise-collection` | `reports.view` | Collection by fee head |
+| GET | `/orgs/:orgId/institutes/:instId/fee-reports/outstanding` | `reports.view` | Outstanding by session and batch |
+| GET | `/orgs/:orgId/institutes/:instId/fee-reports/defaulters` | `reports.view` | Accounts past their due date |
+| GET | `/orgs/:orgId/institutes/:instId/fee-reports/drawer-reconciliation` | `reports.view` | Drawer reconciliation |
+| GET | `/orgs/:orgId/fee-reports/waiver-refund-register` | `reports.view` | Register of waivers and refunds |
 
 Send `idempotency_key` (or an `Idempotency-Key` header) with every payment: repeating the same request
 returns the first payment with `200`, and a changed request gets `409 IDEMPOTENCY_CONFLICT`. Rules are in
@@ -736,6 +740,10 @@ returns the first payment with `200`, and a changed request gets `409 IDEMPOTENC
 | POST | `/platform/intakes` | platform admin | Create: intakes |
 | GET | `/platform/intakes/:intakeId/history` | platform admin | Date changes of an intake with their source orders |
 | PATCH | `/platform/intakes/:intakeId` | platform admin | Change the intake |
+| GET | `/platform/calendar-events` | platform admin | Events of the intakes: exam form, exams, result, holidays |
+| POST | `/platform/calendar-events` | platform admin | Add an event; a `HOLIDAY` is used when an ITI fills its working days |
+| PUT | `/platform/calendar-events/:eventId` | platform admin | Replace the event |
+| DELETE | `/platform/calendar-events/:eventId` | platform admin | Remove the event |
 | GET | `/platform/normative-fees` | platform admin | List normative fees |
 | POST | `/platform/normative-fees` | platform admin | Create: normative fees |
 | PATCH | `/platform/normative-fees/:capId` | platform admin | Change the normative fee |

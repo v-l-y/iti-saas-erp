@@ -14,6 +14,11 @@ import type {
   WorkingDay,
   AttemptResult,
   AffiliationEvent,
+  AuditLogEntry,
+  CalendarDate,
+  CalendarEvent,
+  CalendarEventBody,
+  SidhTrainee,
   CertificateTrainee,
   ComplianceOverview,
   ComplianceRecord,
@@ -108,6 +113,7 @@ import type {
   FeePayment,
   FeePaymentReversal,
   FeeReceipt,
+  ReceiptDetail,
   FeeRefund,
   FeeReportDayBook,
   FeeReportDefaulters,
@@ -208,6 +214,15 @@ export const api = {
   removeTradeException: (stateId: number, tradeId: number) => request<void>(`/platform/states/${stateId}/trade-exceptions/${tradeId}`, { method: 'DELETE' }),
   seatReservation: (orgId: number, instId: number, sessionId: number) => request<SeatReservation>(`/orgs/${orgId}/institutes/${instId}/seat-reservation?session_id=${sessionId}`),
   dashboard: (orgId: number) => request<Dashboard>(`/orgs/${orgId}/dashboard`),
+  calendar: () => request<{ from: string; to: string; dates: CalendarDate[] }>('/masters/calendar'),
+  listCalendarEvents: () => request<{ events: CalendarEvent[] }>('/platform/calendar-events'),
+  createCalendarEvent: (body: CalendarEventBody) => request<{ eventId: number }>('/platform/calendar-events', { method: 'POST', body }),
+  updateCalendarEvent: (eventId: number, body: CalendarEventBody) => request<{ ok: true }>(`/platform/calendar-events/${eventId}`, { method: 'PUT', body }),
+  deleteCalendarEvent: (eventId: number) => request<{ ok: true }>(`/platform/calendar-events/${eventId}`, { method: 'DELETE' }),
+  listAuditLogs: (orgId: number, query: Record<string, string | number | null | undefined>) =>
+    request<{ entries: AuditLogEntry[]; total: number }>(`/orgs/${orgId}/audit-logs${queryString(query)}`),
+  listSidhTrainees: (orgId: number, instId: number, all: boolean) =>
+    request<{ trainees: SidhTrainee[] }>(`/orgs/${orgId}/institutes/${instId}/sidh-trainees${queryString({ without_prn: !all })}`),
   notifications: (orgId: number, instId: number) => request<NotificationOverview>(`/orgs/${orgId}/institutes/${instId}/notifications`),
   saveNotificationRule: (orgId: number, instId: number, ruleCode: string, body: { is_enabled: boolean; channel: string; language: string; every_days: number }) =>
     request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/notifications/rules/${ruleCode}`, { method: 'PUT', body }),
@@ -534,6 +549,8 @@ export const api = {
     request<{ chargeId: number }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}/charges`, { method: 'POST', body }),
   postYear2Charges: (orgId: number, instId: number, accountId: number) =>
     request<{ posted: number; chargedAmount: string }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}/year2-charges`, { method: 'POST' }),
+  updateBatchFeeDueDate: (orgId: number, instId: number, batchId: number, body: { next_due_date: string | null; reason: string }) =>
+    request<{ updated: number }>(`/orgs/${orgId}/institutes/${instId}/batches/${batchId}/fee-due-date`, { method: 'POST', body }),
   updateFeeDueDate: (orgId: number, instId: number, accountId: number, body: { next_due_date: string | null; reason: string }) =>
     request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}/due-date`, { method: 'PATCH', body }),
   confirmBatchCourseYear: (orgId: number, instId: number, batchId: number, courseYear: number, body: { training_start_date?: string; expected_end_date?: string }) =>
@@ -562,7 +579,7 @@ export const api = {
   getFeePayment: (orgId: number, instId: number, paymentId: number) =>
     request<{ payment: FeePayment; receipt: FeeReceipt | null; allocations: PaymentResult['allocations']; reversals: FeePaymentReversal[] }>(`/orgs/${orgId}/institutes/${instId}/fee-payments/${paymentId}`),
   getPaymentReceipt: (orgId: number, instId: number, paymentId: number) =>
-    request<{ receipt: FeeReceipt; payment: FeePayment; allocations: PaymentResult['allocations'] }>(`/orgs/${orgId}/institutes/${instId}/fee-payments/${paymentId}/receipt`),
+    request<ReceiptDetail>(`/orgs/${orgId}/institutes/${instId}/fee-payments/${paymentId}/receipt`),
   printPaymentReceipt: (orgId: number, instId: number, paymentId: number) =>
     request<{ receipt: FeeReceipt }>(`/orgs/${orgId}/institutes/${instId}/fee-payments/${paymentId}/receipt/print`, { method: 'POST' }),
   listFeeReceipts: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>

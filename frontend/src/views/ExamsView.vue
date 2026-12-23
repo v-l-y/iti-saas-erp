@@ -65,13 +65,14 @@ const reasonLabels = computed<Record<EligibilityReason, string>>(() => ({
   LEARNING_HOURS: t('Learning hours are short'),
   OJT_HOURS: t('OJT or project hours are short'),
   PRN: t('No PRN yet'),
+  PASSED: t('This year is passed already'),
 }));
 const reasonText = (reasons: EligibilityReason[]) => reasons.map((r) => reasonLabels.value[r]).join(', ');
 const feeTypeOptions = computed(() => [{ value: 'CBT', label: t('CBT fee') }, { value: 'PRACTICAL', label: t('Practical exam fee') }]);
 const channelOptions = computed(() => [{ value: 'SIDH_ONLINE', label: t('Online on SIDH') }, { value: 'NIMI_BULK_DEPOSIT', label: t('Deposit in the NIMI account (Government ITI)') }]);
 const payerOptions = computed(() => [{ value: 'ITI', label: t('ITI') }, { value: 'TRAINEE', label: t('Trainee') }]);
 const optionLabel = (options: { value: string; label: string }[], value: string) => options.find((o) => o.value === value)?.label ?? value;
-const unpaid = computed(() => rows.value.filter((r) => !(fee.value.type === 'CBT' ? r.cbt_fee_paid : r.practical_fee_paid)).map((r) => ({ value: r.enrollment_id, label: `${r.student_name} (${r.student_code})` })));
+const unpaid = computed(() => rows.value.filter((r) => !r.reasons.includes('PASSED') && !(fee.value.type === 'CBT' ? r.cbt_fee_paid : r.practical_fee_paid)).map((r) => ({ value: r.enrollment_id, label: `${r.student_name} (${r.student_code})` })));
 const feeTotal = computed(() => (Number(fee.value.amount) || 0) * fee.value.who.length);
 
 const toFinalise = computed(() => selected.value.filter((r) => !r.saved?.sidh_uploaded_at));

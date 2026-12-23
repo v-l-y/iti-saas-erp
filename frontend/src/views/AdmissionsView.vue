@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { vReveal } from '../reveal';
 import { t } from '../i18n';
+import { matches } from '../search';
 import { computed, onMounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
 import Card from 'primevue/card';
@@ -31,6 +33,8 @@ const loading = ref(false);
 const error = ref<unknown>(null);
 const success = ref('');
 const statusFilter = ref('');
+const search = ref('');
+const shown = computed(() => admissions.value.filter((a) => matches(search.value, a.student_name, a.student_code, a.mobile, a.application_number, a.state_reg_number, a.batch_code, a.trade_name)));
 
 const instituteId = computed(() => auth.activeInstituteId);
 const canView = computed(() => instituteId.value !== null && auth.canInInstitute('admission.view', instituteId.value));
@@ -352,6 +356,7 @@ watch(
     selected.value = null;
     detail.value = null;
     statusFilter.value = '';
+    search.value = '';
     void load();
   },
 );
@@ -383,7 +388,7 @@ watch(
       <Message v-if="success" severity="success" :closable="false" role="status">{{ success }}</Message>
       <FormAlert :error="error" />
 
-      <Card v-if="showForm && canManage">
+      <Card v-if="showForm && canManage" v-reveal>
         <template #title>{{ editingId === null ? t('Add admission') : t('Edit admission') }}</template>
         <template #content>
           <div class="flex flex-column gap-3">
@@ -464,16 +469,22 @@ watch(
         <template #title>{{ t('Institute admissions') }}</template>
         <template #content>
           <div class="flex flex-column gap-3">
-            <div class="field m-0">
-              <label for="adm-filter-status" class="text-sm">{{ t('Status') }}</label>
-              <Select :model-value="statusFilter" input-id="adm-filter-status" :options="statusOptions" :placeholder="statusOptions[0]?.label" option-label="label" option-value="value" @update:model-value="(v) => { statusFilter = v; void load(); }" />
+            <div class="flex flex-wrap gap-3">
+              <div class="field m-0">
+                <label for="adm-search" class="text-sm">{{ t('Search') }}</label>
+                <InputText id="adm-search" v-model="search" :placeholder="t('Name, code, mobile, batch or trade')" class="w-20rem max-w-full" />
+              </div>
+              <div class="field m-0">
+                <label for="adm-filter-status" class="text-sm">{{ t('Status') }}</label>
+                <Select :model-value="statusFilter" input-id="adm-filter-status" :options="statusOptions" :placeholder="statusOptions[0]?.label" option-label="label" option-value="value" @update:model-value="(v) => { statusFilter = v; void load(); }" />
+              </div>
             </div>
             <p v-if="loading && admissions.length === 0" class="m-0">{{ t('Loading…') }}</p>
             <p v-else-if="admissions.length === 0" class="m-0">{{ t('No admissions found.') }}</p>
-            <DataTable v-else :value="admissions" selectionMode="single" :metaKeySelection="false" @row-select="(e) => openAdmission(e.data)">
+            <DataTable v-else :value="shown" paginator :rows="15" :always-show-paginator="false" selectionMode="single" :metaKeySelection="false" @row-select="(e) => openAdmission(e.data)">
               <Column :header="t('Application number')"><template #body="{ data }"><code>{{ data.application_number }}</code></template></Column>
               <Column :header="t('Student')"><template #body="{ data }">{{ data.student_name }} ({{ data.student_code }})</template></Column>
-              <Column :header="t('Batch')"><template #body="{ data }">{{ data.batch_code }}</template></Column>
+              <Column :header="t('Batch')"><template #body="{ data }">{{ data.batch_code }}<br /><small>{{ data.trade_name }}</small></template></Column>
               <Column :header="t('Mode')"><template #body="{ data }">{{ t(data.admission_mode.replaceAll('_', ' ')) }}</template></Column>
               <Column :header="t('Status')"><template #body="{ data }"><Tag :value="t(data.status.replaceAll('_', ' '))" :severity="statusSeverity(data.status)" /></template></Column>
               <Column :header="t('Enrollment')"><template #body="{ data }">{{ data.enrollment_status ? t(data.enrollment_status) : '—' }}</template></Column>
@@ -482,7 +493,7 @@ watch(
         </template>
       </Card>
 
-      <Card v-if="selected">
+      <Card v-if="selected" v-reveal="selected.id">
         <template #title>
           <div class="flex flex-wrap align-items-center justify-content-between gap-2">
             <span>{{ t('Admission') }} {{ detail?.application_number ?? selected.application_number }}</span>

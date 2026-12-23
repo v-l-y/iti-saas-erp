@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-24 (ready for a pilot)
+
+Existing databases: `npm run backup`, then `npm run db:migrate` (migration `0020`) in `backend/`.
+
+### Added
+- Audit log page, with filters and the values before and after.
+- SIDH list of the trainees of a batch (Annexure-IV fields), with what is still wrong, as CSV or JSON.
+- Calendar of DGT and State dates: entered by the platform team, shown on the dashboard; holidays leave the working days.
+- Fee receipt to print, with the amount in words; a second print is marked as a duplicate.
+- One due date for a whole batch, so the list of defaulters and the fee reminder have something to work with.
+- Search in admissions, enrollments and payments, pages in long lists, and CSV of every fee report.
+
+### Changed
+- Fee reports need `reports.view`: the office clerk no longer sees them, as the role matrix always said.
+- A supplementary exam no longer offers trainees who have passed the year already.
+- The status of a batch follows its trainees and training dates.
+
+### Fixed
+- The fee collection page broke while a cash drawer was open, so the drawer could not be closed.
+- An opening balance typed before the page had finished loading was replaced by 0.
+- Fee reports: an organization administrator was refused with an institute chosen, and an institute role could see the
+  totals of all institutes of the organization.
+
 ## 2026-12-23 (all India)
 
 Existing databases: `npm run backup`, then `npm run db:migrate` (migration `0012`) and `npm run db:masters` in `backend/`.

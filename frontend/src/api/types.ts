@@ -566,6 +566,8 @@ export interface AdmissionDocument {
 
 export interface Admission {
   id: number;
+  /** Only in lists. */
+  trade_name?: string;
   institute_id: number;
   student_id: number;
   batch_id: number;
@@ -624,6 +626,9 @@ export interface AdmissionStatusHistory {
 
 export interface Enrollment {
   id: number;
+  /** Only in lists. */
+  trade_name?: string;
+  mobile?: string;
   institute_id: number;
   admission_id: number;
   student_id: number;
@@ -974,6 +979,25 @@ export interface PaymentResult {
   allocations: { id: number; student_fee_charge_id: number; allocated_amount: string; head_code: string; head_name: string; description: string }[];
 }
 
+/** All that stands on a printed receipt. */
+export interface ReceiptDetail {
+  receipt: FeeReceipt;
+  payment: FeePayment;
+  allocations: PaymentResult['allocations'];
+  institute: {
+    official_name: string;
+    mis_code: string;
+    organization_name: string;
+    address_line: string;
+    village_city: string;
+    district_name: string;
+    state_name: string;
+    pin_code: string;
+    contact_number: string | null;
+    email: string | null;
+  };
+}
+
 export interface FeeWaiver {
   id: number;
   waiver_number: string;
@@ -1201,7 +1225,7 @@ export interface FormativeSheet {
 // Exam fee and eligibility
 export type ExamFeeType = 'CBT' | 'PRACTICAL';
 export type EligibilityStatus = 'ELIGIBLE' | 'ELIGIBLE_WITH_MAKEUP' | 'NOT_ELIGIBLE';
-export type EligibilityReason = 'ATTENDANCE' | 'DECLARATION' | 'FA' | 'FA_INCOMPLETE' | 'CBT_FEE' | 'PRACTICAL_FEE' | 'LEARNING_HOURS' | 'OJT_HOURS' | 'PRN';
+export type EligibilityReason = 'ATTENDANCE' | 'DECLARATION' | 'FA' | 'FA_INCOMPLETE' | 'CBT_FEE' | 'PRACTICAL_FEE' | 'LEARNING_HOURS' | 'OJT_HOURS' | 'PASSED' | 'PRN';
 
 export interface ExamFeePayment {
   id: number;
@@ -1583,4 +1607,58 @@ export interface SeatReservation {
   rules_known: boolean;
   sources: string[];
   trades: { trade_id: number; trade_name: string; seats: number; taken: number; categories: CategorySeats[]; quotas: CategorySeats[] }[];
+}
+
+export interface AuditLogEntry {
+  id: number;
+  created_at: string;
+  action: string;
+  entity_type: string | null;
+  entity_id: number | null;
+  outcome: 'SUCCESS' | 'DENIED' | 'FAILED';
+  old_data: Record<string, unknown> | null;
+  new_data: Record<string, unknown> | null;
+  ip_address: string | null;
+  institute_id: number | null;
+  institute_name: string | null;
+  user_name: string | null;
+}
+
+export interface SidhTrainee {
+  enrollment_id: number;
+  student_code: string;
+  batch_code: string;
+  prn: string | null;
+  problems: { field: string; problem: string }[];
+  /** Field names of the SIDH upload, in its order. */
+  record: Record<string, string>;
+}
+
+export type CalendarEventType = 'EXAM_FORM' | 'CBT_EXAM' | 'PRACTICAL_EXAM' | 'RESULT' | 'HOLIDAY' | 'OTHER';
+
+export interface CalendarEventBody {
+  academic_intake_id: number;
+  course_year: number | null;
+  event_type: CalendarEventType;
+  title: string;
+  start_date: string;
+  end_date: string | null;
+  source_order_reference: string;
+}
+
+export interface CalendarEvent extends Omit<CalendarEventBody, 'source_order_reference'> {
+  id: number;
+  source_order_reference: string | null;
+  session_label: string;
+  training_pattern: string;
+}
+
+export interface CalendarDate {
+  kind: string;
+  title: string;
+  training_pattern: string;
+  course_year: number | null;
+  start_date: string;
+  end_date: string | null;
+  source_order_reference: string | null;
 }

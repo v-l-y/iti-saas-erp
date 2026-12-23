@@ -2307,4 +2307,5 @@ INSERT INTO schema_migrations (name, applied_at) VALUES
   ('0009_two_step_sign_in', UTC_TIMESTAMP()),
   ('0010_fee_limit_and_practical_fee', UTC_TIMESTAMP()),
   ('0011_nsqf_half_levels', UTC_TIMESTAMP()),
-  ('0012_all_india', UTC_TIMESTAMP());
+  ('0012_all_india', UTC_TIMESTAMP()),
+  ('0020_reports_permission', UTC_TIMESTAMP());

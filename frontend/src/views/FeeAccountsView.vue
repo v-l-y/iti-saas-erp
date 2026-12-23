@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vReveal } from '../reveal';
 import { t } from '../i18n';
 import { computed, onMounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
@@ -26,7 +27,7 @@ const canManage = computed(() => instituteId.value !== null && auth.canInInstitu
 
 const canApprove = computed(() => instituteId.value !== null && auth.canInInstitute('fees.approve', instituteId.value));
 
-const PAGE_SIZE = 200;
+const PAGE_SIZE = 25;
 const accounts = ref<FeeAccount[]>([]);
 const total = ref(0);
 const offset = ref(0);
@@ -58,6 +59,9 @@ const chargeDescription = ref('');
 const chargeYear = ref('1');
 const dueDate = ref('');
 const dueReason = ref('');
+const showBatchDue = ref(false);
+const batchDue = ref({ batchId: '', date: '', reason: '' });
+const batchDueError = ref<unknown>(null);
 
 const settlement = ref<FeeSettlement | null>(null);
 const settlementError = ref<unknown>(null);
@@ -328,6 +332,35 @@ async function confirmYear(): Promise<void> {
   }
 }
 
+async function openBatchDueForm(): Promise<void> {
+  showBatchDue.value = !showBatchDue.value;
+  batchDueError.value = null;
+  if (!showBatchDue.value) return;
+  batchDue.value = { batchId: '', date: '', reason: '' };
+  await loadOptions();
+}
+
+async function saveBatchDue(): Promise<void> {
+  if (!auth.activeOrgId || instituteId.value === null) return;
+  batchDueError.value = null;
+  const { batchId, date, reason } = batchDue.value;
+  if (!batchId || !date || !reason.trim()) {
+    batchDueError.value = new Error(t('Choose a batch, a due date and a reason.'));
+    return;
+  }
+  working.value = true;
+  try {
+    const { updated } = await api.updateBatchFeeDueDate(auth.activeOrgId, instituteId.value, Number(batchId), { next_due_date: date, reason: reason.trim() });
+    success.value = t('Due date set for {count} trainees with dues.', { count: updated });
+    showBatchDue.value = false;
+    await load();
+  } catch (err) {
+    batchDueError.value = err;
+  } finally {
+    working.value = false;
+  }
+}
+
 onMounted(() => {
   void load();
 });
@@ -340,6 +373,7 @@ watch(
     detail.value = null;
     showOpen.value = false;
     showConfirm.value = false;
+    showBatchDue.value = false;
     void load(0);
   },
 );
@@ -355,6 +389,7 @@ watch(
       <div v-if="canManage && instituteId !== null" class="flex flex-wrap gap-2">
         <Button :label="showOpen ? t('Close form') : t('Open fee account')" @click="openAccountForm" />
         <Button severity="secondary" :label="showConfirm ? t('Close form') : t('Confirm course year')" @click="openConfirmForm" />
+        <Button severity="secondary" :label="showBatchDue ? t('Close form') : t('Due date of a batch')" @click="openBatchDueForm" />
       </div>
     </div>
 
@@ -392,6 +427,34 @@ watch(
               <div class="col-12 flex flex-wrap gap-2">
                 <Button type="submit" :label="working ? t('Saving…') : t('Open fee account')" :disabled="working" />
                 <Button type="button" severity="secondary" :label="t('Cancel')" @click="showOpen = false" />
+              </div>
+            </form>
+          </div>
+        </template>
+      </Card>
+
+      <Card v-if="showBatchDue && canManage">
+        <template #title>{{ t('Due date of a batch') }}</template>
+        <template #content>
+          <div class="flex flex-column gap-3">
+            <p class="m-0 text-sm">{{ t('For every trainee of the batch who still has dues. After this day they appear under defaulters, and the reminder goes out if it is switched on.') }}</p>
+            <FormAlert :error="batchDueError" />
+            <form class="grid formgrid" novalidate @submit.prevent="saveBatchDue">
+              <div class="field col-12 md:col-4">
+                <label for="bd-batch">{{ t('Batch *') }}</label>
+                <Select v-model="batchDue.batchId" input-id="bd-batch" filter :options="batchOptions" option-label="label" option-value="value" :placeholder="t('Select batch')" />
+              </div>
+              <div class="field col-12 md:col-3">
+                <label for="bd-date">{{ t('Next due date') }} *</label>
+                <InputText id="bd-date" v-model="batchDue.date" type="date" fluid />
+              </div>
+              <div class="field col-12 md:col-5">
+                <label for="bd-reason">{{ t('Reason *') }}</label>
+                <InputText id="bd-reason" v-model="batchDue.reason" maxlength="500" fluid />
+              </div>
+              <div class="col-12 flex flex-wrap gap-2">
+                <Button type="submit" :label="working ? t('Saving…') : t('Save')" :disabled="working" />
+                <Button type="button" severity="secondary" :label="t('Cancel')" @click="showBatchDue = false" />
               </div>
             </form>
           </div>
@@ -466,7 +529,7 @@ watch(
         </template>
       </Card>
 
-      <Card v-if="selected">
+      <Card v-if="selected" v-reveal="selected.id">
         <template #title>
           <div class="flex flex-wrap align-items-center justify-content-between gap-2">
             <span>{{ t('Fee account') }} #{{ detail?.account.id ?? selected.id }}</span>

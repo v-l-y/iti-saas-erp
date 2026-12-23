@@ -14,7 +14,7 @@ INSERT INTO permissions (code, module, description) VALUES
   ('admission.view',    'admission',    'View admissions and trainees'),
   ('admission.manage',  'admission',    'Create and edit admissions and trainees'),
   ('admission.approve', 'admission',    'Approve or reject admissions'),
-  ('fees.view',         'fees',         'View fee accounts and reports'),
+  ('fees.view',         'fees',         'View fee accounts, receipts and requests'),
   ('fees.collect',      'fees',         'Collect payments, issue receipts, run a cash drawer'),
   ('fees.manage',       'fees',         'Manage fee heads and structures; request waivers, refunds, reversals'),
   ('fees.approve',      'fees',         'Approve waivers, refunds, reversals, adjustments'),
@@ -24,7 +24,7 @@ INSERT INTO permissions (code, module, description) VALUES
   ('exam.manage',       'exam',         'Manage eligibility, results, certificates'),
   ('compliance.view',   'compliance',   'View instructors, DST, affiliation and compliance records'),
   ('compliance.manage', 'compliance',   'Manage instructors, DST, affiliation and compliance records'),
-  ('reports.view',      'reports',      'View reports and dashboards'),
+  ('reports.view',      'reports',      'View fee reports'),
   ('audit.view',        'audit',        'View the audit trail')
 ON DUPLICATE KEY UPDATE module = VALUES(module), description = VALUES(description);
 

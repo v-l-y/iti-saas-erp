@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { loadAccess, requireUser, hasLiveSubscription } from '../auth/context.js';
+import { authorize, loadAccess, requireUser, type AuthUser } from '../auth/context.js';
 import type { Database, Tx } from '../db/index.js';
-import { AppError, forbidden, notFound } from '../errors.js';
+import { AppError, notFound } from '../errors.js';
 import { centsToMoney, moneyToCents, type Money } from '../services/fees.js';
 import { id, isoDate } from './params.js';
 
@@ -185,67 +185,33 @@ export async function insertDrawerMovement(
 }
 
 /**
- * Authorize a permission in an explicit institute, or in any membership scope when no institute
- * is supplied. Used for organization-level fee resources (heads, templates, reports) that
- * institute-scoped accountants also need to read or operate on.
+ * Authorize a permission in one institute, or, when none is given, anywhere in the organization: fee heads, templates
+ * and reports are also read by people who belong to a single ITI. `instituteIds` lists the ITIs where they hold the
+ * permission, null for all of them; a query over several ITIs must be limited to it.
  */
 export async function authorizeFlexible(
   request: FastifyRequest,
   orgId: number,
   permission: string,
-  preferredInstId: number | null = null,
-): Promise<{ user: ReturnType<typeof requireUser>; instituteId: number | null }> {
-  const db = request.server.db;
+  instituteId: number | null = null,
+): Promise<{ user: AuthUser; instituteIds: number[] | null }> {
+  if (instituteId !== null) {
+    const { user } = await authorize(request, orgId, instituteId, permission);
+    return { user, instituteIds: [instituteId] };
+  }
   const user = requireUser(request);
-  const org = await db.selectFrom('organizations').select('id').where('id', '=', orgId).executeTakeFirst();
-  if (!org) throw notFound('Organization');
-
-  const memberships = await db
-    .selectFrom('memberships')
-    .select(['institute_id'])
-    .where('user_id', '=', user.id)
-    .where('organization_id', '=', orgId)
-    .where('status', '=', 'ACTIVE')
-    .execute();
-  if (memberships.length === 0) throw forbidden('You are not a member of this organization');
-
-  const scopes: (number | null)[] = [];
-  if (preferredInstId !== null) {
-    scopes.push(preferredInstId);
-  } else {
-    if (memberships.some((m) => m.institute_id === null)) scopes.push(null);
-    for (const m of memberships) {
-      if (m.institute_id !== null && !scopes.includes(Number(m.institute_id))) scopes.push(Number(m.institute_id));
-    }
+  const access = await loadAccess(request.server.db, user.id, orgId, null);
+  if (access.permissions.has(permission)) return { user, instituteIds: null };
+  const own = await request.server.db.selectFrom('memberships').select('institute_id').distinct()
+    .where('user_id', '=', user.id).where('organization_id', '=', orgId).where('status', '=', 'ACTIVE').where('institute_id', 'is not', null).execute();
+  const instituteIds: number[] = [];
+  for (const m of own) {
+    const inst = Number(m.institute_id);
+    if ((await loadAccess(request.server.db, user.id, orgId, inst)).permissions.has(permission)) instituteIds.push(inst);
   }
-
-  for (const scope of scopes) {
-    if (scope !== null && !memberships.some((m) => Number(m.institute_id) === scope)) continue;
-    const access = await loadAccess(db, user.id, orgId, scope);
-    if (!access.permissions.has(permission)) continue;
-    if (access.readOnly && !permission.endsWith('.view')) {
-      throw new AppError(403, 'ORGANIZATION_READ_ONLY', 'This organization is suspended; changes are not allowed');
-    }
-    if (!permission.endsWith('.view') && !(await hasLiveSubscription(db, orgId, request.server.subscriptionGraceDays))) {
-      throw new AppError(403, 'NO_SUBSCRIPTION', 'This organization has no active subscription');
-    }
-    return { user, instituteId: scope };
-  }
-
-  await db
-    .insertInto('audit_logs')
-    .values({
-      organization_id: orgId,
-      institute_id: preferredInstId,
-      user_id: user.id,
-      action: 'PERMISSION_DENIED',
-      outcome: 'DENIED',
-      new_data: JSON.stringify({ permission, method: request.method, url: request.url.slice(0, 200) }),
-      ip_address: request.ip?.slice(0, 45) ?? null,
-      request_id: String(request.id).slice(0, 36),
-    })
-    .execute();
-  throw forbidden();
+  // Refuses, and keeps the evidence of it.
+  if (instituteIds.length === 0) await authorize(request, orgId, null, permission);
+  return { user, instituteIds };
 }
 
 export const dateRangeQuery = z.object({
