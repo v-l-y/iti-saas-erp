@@ -6,7 +6,7 @@ import { hashPassword } from '../src/auth/crypto.js';
 import { loadConfig, type Config } from '../src/config.js';
 
 const base = process.env.TEST_DATABASE_URL ?? 'mysql://erp:erp@127.0.0.1:3306';
-export const TEST_DB = process.env.TEST_DB_NAME ?? 'iti_erp_test';
+const TEST_DB = process.env.TEST_DB_NAME ?? 'iti_erp_test';
 
 export function testConfig(): Config {
   return loadConfig({

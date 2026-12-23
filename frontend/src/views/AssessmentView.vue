@@ -29,7 +29,7 @@ const error = ref<unknown>(null);
 const success = ref('');
 
 /** The component being entered; `known` when it already has marks. */
-const editing = ref<{ known: boolean; name: string; party: AssessmentParty; max: string; date: string; marks: Record<number, string> } | null>(null);
+const editing = ref<{ known: boolean; name: string; party: AssessmentParty; max: string; date: string; assessor: number | null; marks: Record<number, string> } | null>(null);
 
 const partyOptions = computed(() => [
   { value: 'ITI', label: t('ITI') },
@@ -41,6 +41,7 @@ const problemLabels = computed<Record<FormativeProblem, string>>(() => ({
   PARTY_MISSING: t('Marks of both ITI and industry partner are needed'),
   SCHEME_MISMATCH: t('Maximum marks do not add up to {max}', { max: sheet.value?.scheme_max_marks ?? '' }),
 }));
+const assessorOptions = computed(() => (sheet.value?.assessors ?? []).map((a) => ({ value: a.id, label: `${a.name} (${a.designation})` })));
 const componentTitle = (c: FormativeComponent) => (sheet.value?.is_dst ? `${c.assessment_component} (${c.assessed_by_party === 'ITI' ? t('ITI') : t('Industry partner')})` : c.assessment_component);
 
 let latest = 0;
@@ -77,7 +78,7 @@ function edit(index: number | null): void {
   error.value = null;
   const c = index === null ? null : sheet.value!.components[index]!;
   editing.value = {
-    known: c !== null, name: c?.assessment_component ?? '', party: c?.assessed_by_party ?? 'ITI', max: c ? String(c.max_marks) : '', date: c ? c.assessed_on ?? '' : indianToday(),
+    known: c !== null, name: c?.assessment_component ?? '', party: c?.assessed_by_party ?? 'ITI', max: c ? String(c.max_marks) : '', date: c ? c.assessed_on ?? '' : indianToday(), assessor: c?.assessed_by_staff_id ?? null,
     marks: Object.fromEntries(sheet.value!.trainees.map((r) => [r.enrollment_id, index === null || r.marks[index] == null ? '' : String(r.marks[index])])),
   };
 }
@@ -105,7 +106,7 @@ async function save(): Promise<void> {
   }
   working.value = true;
   try {
-    await api.saveFormativeMarks(auth.activeOrgId, instituteId.value, courseYearId.value, { assessment_component: form.name.trim(), assessed_by_party: form.party, max_marks: Number(form.max), assessed_on: form.date || null, marks });
+    await api.saveFormativeMarks(auth.activeOrgId, instituteId.value, courseYearId.value, { assessment_component: form.name.trim(), assessed_by_party: form.party, max_marks: Number(form.max), assessed_on: form.date || null, assessed_by_staff_id: form.assessor, marks });
     await loadSheet();
     success.value = t('Marks saved.');
   } catch (err) {
@@ -166,6 +167,7 @@ watch(courseYearId, () => {
           <div v-if="sheet.is_dst" class="field col-12 md:col-3"><label for="fa-party">{{ t('Assessed by') }}</label><Select v-model="editing.party" input-id="fa-party" :options="partyOptions" option-label="label" option-value="value" :disabled="editing.known" fluid /></div>
           <div class="field col-12 md:col-2"><label for="fa-max">{{ t('Maximum marks') }} *</label><InputText id="fa-max" v-model="editing.max" type="number" min="0.01" step="0.01" fluid /></div>
           <div class="field col-12 md:col-3"><label for="fa-date">{{ t('Assessment date') }}</label><InputText id="fa-date" v-model="editing.date" type="date" :max="indianToday()" fluid /></div>
+          <div v-if="assessorOptions.length > 0" class="field col-12 md:col-4"><label for="fa-assessor">{{ t('Instructor who assessed') }}</label><Select v-model="editing.assessor" input-id="fa-assessor" :options="assessorOptions" option-label="label" option-value="value" show-clear :placeholder="t('Not chosen')" fluid /></div>
           <div class="col-12 flex flex-wrap gap-2">
             <Button type="submit" :label="working ? t('Saving…') : t('Save marks')" :disabled="working" />
             <Button type="button" severity="secondary" :label="t('Cancel')" :disabled="working" @click="editing = null" />

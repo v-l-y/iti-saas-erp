@@ -11,12 +11,13 @@
 1. [x] Auth, organizations, institutes, roles and permissions, invitations, audit log (API)
    - [x] Platform admin screens: customer list and onboarding (organization, subscription, first administrator invitation)
 2. [x] Masters read API; shifts and trade units (ITSU); seat matrix (SIDH seats and approved instructors per trade unit and session)
-   - [x] Platform masters screens (read-only): plans, trades and subjects, sessions and intakes, exam cycles
+   - [x] Platform masters screens: plans, trades and subjects, sessions and intakes, exam cycles
    - [x] Platform masters editing (create and change trades, subjects, sessions, exam cycles)
    - [x] Change intakes (keeps a source-order date history) and plans
    - [x] Message worker for `notification_outbox` (email/SMS), so invitations reach people in production
    - [x] Phase 1B: Vue frontend for login, organization/institute setup, staff, shifts, trade units
 3. [x] Admission and enrollment, document upload, SIDH trainee verification and PRN
+   - [x] Earlier examinations of a trainee, with a check against the marksheet; photo and signature shown
    - [x] Seats by reservation category, limits on transfers, no second admission in a trade with an NTC
 4. [x] Fee: heads, structures (category-wise, normative cap), accounts, payments, receipts,
    cash drawer, waivers, refunds, reversals, ledger reports
@@ -48,4 +49,5 @@
 - [x] Automated end-to-end cases: admission → NTC, transfer between ITIs, Year 2 fee, waiver,
   cheque bounce, makeup eligibility, PRN cut-off ([list](testing/E2E_TEST_SUITE.md#automated-journeys))
 - [x] Whole flow tried by hand in a browser with the demo ITI, role by role, against the DGT and SIDH rules (24.12.2026)
+- [x] Second review of all code, tables and screens for unfinished, broken, repeated and unused parts (24.12.2026)
 - [ ] Pilot at one ITI for 1–2 months, then roll out to the remaining ITIs

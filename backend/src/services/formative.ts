@@ -67,16 +67,16 @@ export const componentKey = (party: string, name: string) => `${party}|${name}`;
 export async function formativeMarks(db: Database | Tx, instId: number, courseYearId: number) {
   const rows = await db
     .selectFrom('formative_assessment_marks')
-    .select(['id', 'enrollment_id', 'assessment_component', 'assessed_by_party', 'max_marks', 'marks_obtained', 'assessed_on', 'locked_at'])
+    .select(['id', 'enrollment_id', 'assessment_component', 'assessed_by_party', 'max_marks', 'marks_obtained', 'assessed_on', 'assessed_by_staff_id', 'locked_at'])
     .where('institute_id', '=', instId)
     .where('batch_course_year_id', '=', courseYearId)
     .orderBy('id')
     .execute();
-  const components = new Map<string, { assessment_component: string; assessed_by_party: Party; max_marks: number; assessed_on: string | null }>();
+  const components = new Map<string, { assessment_component: string; assessed_by_party: Party; max_marks: number; assessed_on: string | null; assessed_by_staff_id: number | null }>();
   const byTrainee = new Map<number, { marks: Map<string, number>; locked: boolean }>();
   for (const r of rows) {
     const key = componentKey(r.assessed_by_party, r.assessment_component);
-    if (!components.has(key)) components.set(key, { assessment_component: r.assessment_component, assessed_by_party: r.assessed_by_party, max_marks: Number(r.max_marks), assessed_on: r.assessed_on });
+    if (!components.has(key)) components.set(key, { assessment_component: r.assessment_component, assessed_by_party: r.assessed_by_party, max_marks: Number(r.max_marks), assessed_on: r.assessed_on, assessed_by_staff_id: r.assessed_by_staff_id === null ? null : Number(r.assessed_by_staff_id) });
     const own = byTrainee.get(Number(r.enrollment_id)) ?? { marks: new Map<string, number>(), locked: false };
     own.marks.set(key, Number(r.marks_obtained));
     own.locked ||= r.locked_at !== null;

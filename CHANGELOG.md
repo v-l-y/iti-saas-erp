@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-24 (second review)
+
+No migration. Update the packages (`npm ci`) in `backend/` and `frontend/`.
+
+### Added
+- Earlier examinations of a trainee (class 8, 10, 12, ITI, diploma …), checked against the marksheet.
+- Photo of the trainee on the student page; APAAR ID, name in Hindi and guardian in the form.
+- Logo of the institute, printed on the fee receipt.
+- CBT and practical exam centre with the results, and the instructor who assessed each formative mark.
+
+### Changed
+- An inactive institute takes no new batches or admissions, and neither does a trade unit that is not active.
+- A correct sign-in starts the count of wrong passwords from that address again.
+- The API no longer accepts file ids for the photo and signature; they come from the uploaded documents.
+
+### Fixed
+- Editing a student showed an empty State, district and reservation category, so they had to be chosen again.
+- The document to be linked could not be chosen in admissions and enrollments: the list had no file id.
+- Editing an admission showed no student when the student was not among the first in the list.
+- The student page kept the old values after an edit, and parts of the form were not in Hindi.
+
+### Removed
+- Functions, exports and translations nothing used, and repeated copies of the same query and blank form.
+
 ## 2026-12-24 (ready for a pilot)
 
 Existing databases: `npm run backup`, then `npm run db:migrate` (migration `0020`) in `backend/`.

@@ -42,6 +42,8 @@ const rows = ref<Row[]>([]);
 const selected = ref<Row[]>([]);
 const declaredOn = ref('');
 const reference = ref('');
+const cbtCentre = ref('');
+const practicalCentre = ref('');
 const loading = ref(false);
 const working = ref(false);
 const error = ref<unknown>(null);
@@ -95,6 +97,9 @@ async function loadResults(): Promise<void> {
       const marks = Object.fromEntries(r.open_subject_ids.map((id) => [id, current ? markText(current, id) : r.formative_marks[id] !== undefined ? String(r.formative_marks[id]) : '']));
       return { ...r, current, marks, roll: current?.exam_roll_number ?? '', withheld: current?.result === 'WITHHELD', why: '' };
     });
+    // One centre for the class: the first trainee who has it.
+    cbtCentre.value = rows.value.find((r) => r.current?.cbt_centre_name)?.current?.cbt_centre_name ?? '';
+    practicalCentre.value = rows.value.find((r) => r.current?.practical_centre_name)?.current?.practical_centre_name ?? '';
   } catch (err) {
     if (ticket === latest) error.value = err;
   } finally {
@@ -144,6 +149,7 @@ const save = (declare: boolean) => act(async (at) => {
   if (declare && (!declaredOn.value || reference.value.trim().length < 2)) throw new Error(t('Enter the result date and where the result was published.'));
   const { results } = await api.saveExamResults(at.org, at.inst, {
     exam_cycle_id: at.cycle, course_year_id: at.year, ...(declare ? { result_declared_on: declaredOn.value, source_reference: reference.value.trim() } : {}),
+    cbt_centre_name: cbtCentre.value.trim() || null, practical_centre_name: practicalCentre.value.trim() || null,
     trainees: selected.value.map((r) => ({
       enrollment_id: r.enrollment_id, exam_roll_number: r.roll.trim() || null, ...(declare ? { withheld: r.withheld } : {}), ...(r.why.trim() ? { without_eligibility_reason: r.why.trim() } : {}),
       marks: list.value!.subjects.filter((s) => canType(r, s)).map((s) => ({ trade_subject_id: s.id, ...parseMark(r.marks[s.id] ?? '', `${r.student_name}, ${s.name}`) })),
@@ -171,8 +177,8 @@ const answer = () => act(async (at) => {
 
 function download(): void {
   const subjects = list.value!.subjects;
-  const header = [t('PRN'), t('Student code'), t('Name'), t('Father name'), t('Roll number'), t('Attempt'), ...subjects.map((s) => `${s.name} (${s.max_marks})`), t('Total'), t('Maximum marks'), '%', t('OJT or project grade'), t('Result')];
-  const body = rows.value.map((r) => [r.prn, r.student_code, r.student_name, r.father_name, r.current?.exam_roll_number, r.current ? attemptLabel(r.current.attempt_no) : '', ...subjects.map((s) => (r.current ? markText(r.current, s.id) : '')),
+  const header = [t('PRN'), t('Student code'), t('Name'), t('Father name'), t('Roll number'), t('CBT centre'), t('Practical centre'), t('Attempt'), ...subjects.map((s) => `${s.name} (${s.max_marks})`), t('Total'), t('Maximum marks'), '%', t('OJT or project grade'), t('Result')];
+  const body = rows.value.map((r) => [r.prn, r.student_code, r.student_name, r.father_name, r.current?.exam_roll_number, r.current?.cbt_centre_name, r.current?.practical_centre_name, r.current ? attemptLabel(r.current.attempt_no) : '', ...subjects.map((s) => (r.current ? markText(r.current, s.id) : '')),
     r.current?.total_marks, r.current?.max_marks, r.current?.percentage, r.current?.ojt_grade, r.current ? labelOf(r.current) : '']);
   downloadCsv(`results-${courseYears.value.find((y) => y.id === courseYearId.value)?.batch_code ?? ''}.csv`, [header, ...body]);
 }
@@ -272,6 +278,8 @@ watch([courseYearId, cycleId], () => {
                 </Column>
               </DataTable>
               <form v-if="canManage && rows.length > 0" class="grid formgrid" novalidate @submit.prevent="save(true)">
+                <div class="field col-12 md:col-6"><label for="rs-cbt">{{ t('CBT centre') }}</label><InputText id="rs-cbt" v-model="cbtCentre" maxlength="200" fluid /></div>
+                <div class="field col-12 md:col-6"><label for="rs-practical">{{ t('Practical centre') }}</label><InputText id="rs-practical" v-model="practicalCentre" maxlength="200" fluid /></div>
                 <div class="field col-12 md:col-3"><label for="rs-date">{{ t('Result date') }}</label><InputText id="rs-date" v-model="declaredOn" type="date" :max="indianToday()" fluid /></div>
                 <div class="field col-12 md:col-9"><label for="rs-ref">{{ t('Where the result was published (order or SIDH page)') }}</label><InputText id="rs-ref" v-model="reference" maxlength="255" fluid /></div>
                 <div class="col-12 flex flex-wrap gap-2">

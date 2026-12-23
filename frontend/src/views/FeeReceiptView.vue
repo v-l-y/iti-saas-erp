@@ -5,6 +5,7 @@ import Message from 'primevue/message';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { api } from '../api';
+import { API_BASE_URL } from '../api/client';
 import type { ReceiptDetail } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
 import { amountInWords, formatDate } from '../format';
@@ -69,6 +70,7 @@ onMounted(() => void load());
       <template #content>
         <div class="flex flex-column gap-3">
           <div class="text-center">
+            <img v-if="detail.institute.logo_url" :src="`${API_BASE_URL}${detail.institute.logo_url}`" alt="" class="receipt-logo" />
             <h1 class="m-0 text-2xl">{{ detail.institute.official_name }}</h1>
             <div>{{ detail.institute.organization_name }}</div>
             <div class="text-sm">
@@ -109,6 +111,10 @@ onMounted(() => void load());
 </template>
 
 <style scoped>
+.receipt-logo {
+  max-width: 12rem;
+  max-height: 5rem;
+}
 .receipt-table {
   border-collapse: collapse;
 }

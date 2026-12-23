@@ -15,10 +15,11 @@ import Select from 'primevue/select';
 import Tag from 'primevue/tag';
 import { api } from '../api';
 import { API_BASE_URL } from '../api/client';
-import type { District, DocType, Gender, PwdCategory, Qualification, ReservationCategory, State, Student, StudentBody, StudentDocument, TenthSubjects } from '../api/types';
+import type { District, DocType, Gender, PwdCategory, Qualification, ReservationCategory, State, Student, StudentBody, StudentDocument, StudentQualification, TenthSubjects } from '../api/types';
 import { readAsBase64 } from '../api/upload';
 import FormAlert from '../components/FormAlert.vue';
 import ListPager from '../components/ListPager.vue';
+import QualificationsPanel from '../components/QualificationsPanel.vue';
 import { useAuthStore } from '../stores/auth';
 import { downloadText } from '../csv';
 import { formatDate } from '../format';
@@ -52,57 +53,73 @@ const showForm = ref(false);
 const editingId = ref<number | null>(null);
 const formError = ref<unknown>(null);
 const saving = ref(false);
-const form = ref({
-  student_code: '',
-  full_name: '',
-  father_name: '',
-  mother_name: '',
-  date_of_birth: '',
-  gender: 'MALE' as Gender,
-  sidh_highest_qualification: '10TH' as Qualification,
-  tenth_subjects: '' as TenthSubjects | '',
-  domicile_state_id: '',
-  mobile: '',
-  email: '',
-  reservation_category_id: '',
-  state_id: '',
-  district_id: '',
-  village_city: '',
-  address_line: '',
-  pin_code: '',
-  aadhaar_last4: '',
-  is_ews: false,
-  is_pwd: false,
-  pwd_category: '' as PwdCategory | '',
-});
+function emptyForm() {
+  return {
+    student_code: '',
+    full_name: '',
+    father_name: '',
+    mother_name: '',
+    date_of_birth: '',
+    gender: 'MALE' as Gender,
+    sidh_highest_qualification: '10TH' as Qualification,
+    tenth_subjects: '' as TenthSubjects | '',
+    domicile_state_id: '',
+    mobile: '',
+    email: '',
+    reservation_category_id: '',
+    state_id: '',
+    district_id: '',
+    village_city: '',
+    address_line: '',
+    pin_code: '',
+    aadhaar_last4: '',
+    apaar_id: '',
+    apaar_consent_on: '',
+    full_name_hi: '',
+    guardian_name: '',
+    guardian_relation: '',
+    is_ews: false,
+    is_pwd: false,
+    pwd_category: '' as PwdCategory | '',
+  };
+}
+const form = ref(emptyForm());
 
 const genderOptions = [
-  { value: 'MALE', label: 'Male' },
-  { value: 'FEMALE', label: 'Female' },
-  { value: 'OTHERS', label: 'Others' },
+  { value: 'MALE', label: t('MALE') },
+  { value: 'FEMALE', label: t('FEMALE') },
+  { value: 'OTHERS', label: t('OTHERS') },
 ];
-const qualificationOptions = ['8TH', '10TH', '12TH', 'DIPLOMA', 'GRADUATE_AND_ABOVE'].map((value) => ({ value, label: value }));
+const qualificationOptions = [
+  { value: '8TH', label: t('Class 8') },
+  { value: '10TH', label: t('Class 10') },
+  { value: '12TH', label: t('Class 12') },
+  { value: 'DIPLOMA', label: t('Diploma') },
+  { value: 'GRADUATE_AND_ABOVE', label: t('Graduate and above') },
+];
 const tenthOptions: { value: TenthSubjects; label: string }[] = [
   { value: 'SCIENCE_MATHS', label: t('Science and Mathematics') },
   { value: 'VOCATIONAL', label: t('Vocational subject') },
   { value: 'OTHER', label: t('Other subjects') },
 ];
 const pwdOptions = ['BLIND', 'DEAF', 'MOTOR_DISABILITY', 'MENTAL_DISABILITY'].map((value) => ({ value, label: t(value.replaceAll('_', ' ')) }));
-const stateOptions = computed(() => states.value.map((s) => ({ value: s.id, label: s.name })));
-const domicileOptions = computed(() => states.value.map((s) => ({ value: String(s.id), label: s.name })));
-const districtOptions = computed(() => districts.value.map((d) => ({ value: d.id, label: d.name })));
-const categoryOptions = computed(() => categories.value.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` })));
+// The form holds ids as text, so the options do too: a select shows nothing when the types differ.
+const stateOptions = computed(() => states.value.map((s) => ({ value: String(s.id), label: s.name })));
+const districtOptions = computed(() => districts.value.map((d) => ({ value: String(d.id), label: d.name })));
+const categoryOptions = computed(() => categories.value.map((c) => ({ value: String(c.id), label: `${c.code} — ${c.name}` })));
 
 const selected = ref<Student | null>(null);
 const detail = ref<Student | null>(null);
 const documents = ref<StudentDocument[]>([]);
+const qualifications = ref<StudentQualification[]>([]);
+const photoUrl = ref<string | null>(null);
 const detailError = ref<unknown>(null);
 const detailLoading = ref(false);
 const docType = ref<DocType>('AADHAAR');
 const docFile = ref<File | null>(null);
 const docUploading = ref(false);
 const docTypes: DocType[] = ['PHOTO', 'SIGNATURE', 'AADHAAR', 'CASTE', 'INCOME', 'RESIDENCE', 'EWS', 'PWD', 'MARKSHEET', 'TC', 'MIGRATION', 'OTHER'];
-const docTypeOptions = docTypes.map((value) => ({ value, label: value }));
+const docTypeOptions = docTypes.map((value) => ({ value, label: t(value) }));
 
 async function load(from = offset.value): Promise<void> {
   error.value = null;
@@ -160,32 +177,6 @@ async function onStateChange(): Promise<void> {
   await Promise.all([loadDistricts(form.value.state_id), loadCategories(form.value.state_id)]);
 }
 
-function emptyForm() {
-  return {
-    student_code: '',
-    full_name: '',
-    father_name: '',
-    mother_name: '',
-    date_of_birth: '',
-    gender: 'MALE' as Gender,
-    sidh_highest_qualification: '10TH' as Qualification,
-    tenth_subjects: '' as TenthSubjects | '',
-    domicile_state_id: '',
-    mobile: '',
-    email: '',
-    reservation_category_id: '',
-    state_id: '',
-    district_id: '',
-    village_city: '',
-    address_line: '',
-    pin_code: '',
-    aadhaar_last4: '',
-    is_ews: false,
-    is_pwd: false,
-    pwd_category: '' as PwdCategory | '',
-  };
-}
-
 async function toggleCreateForm(): Promise<void> {
   if (showForm.value) {
     showForm.value = false;
@@ -238,6 +229,11 @@ async function openEdit(): Promise<void> {
       address_line: s.address_line ?? '',
       pin_code: s.pin_code ?? '',
       aadhaar_last4: s.aadhaar_last4 ?? '',
+      apaar_id: s.apaar_id ?? '',
+      apaar_consent_on: s.apaar_consent_at?.slice(0, 10) ?? '',
+      full_name_hi: s.full_name_hi ?? '',
+      guardian_name: s.guardian_name ?? '',
+      guardian_relation: s.guardian_relation ?? '',
       is_ews: Boolean(s.is_ews),
       is_pwd: Boolean(s.is_pwd),
       pwd_category: (s.pwd_category ?? '') as PwdCategory | '',
@@ -287,6 +283,11 @@ async function save(): Promise<void> {
       state_id: Number(f.state_id),
       pin_code: f.pin_code.trim(),
       aadhaar_last4: f.aadhaar_last4.trim() || null,
+      apaar_id: f.apaar_id.trim() || null,
+      apaar_consent_at: f.apaar_consent_on || null,
+      full_name_hi: f.full_name_hi.trim() || null,
+      guardian_name: f.guardian_name.trim() || null,
+      guardian_relation: f.guardian_relation.trim() || null,
     };
     if (f.student_code.trim()) body.student_code = f.student_code.trim();
     if (editingId.value !== null) {
@@ -300,6 +301,7 @@ async function save(): Promise<void> {
     }
     showForm.value = false;
     await load();
+    if (editingId.value !== null && selected.value) await openStudent(selected.value);
   } catch (err) {
     formError.value = err;
   } finally {
@@ -307,17 +309,24 @@ async function save(): Promise<void> {
   }
 }
 
+async function qualificationsChanged(message: string): Promise<void> {
+  success.value = message;
+  if (selected.value) await openStudent(selected.value);
+}
+
 async function openStudent(student: Student): Promise<void> {
   if (!auth.activeOrgId) return;
   selected.value = student;
-  detail.value = null;
-  documents.value = [];
+  // Reading the same student again keeps the card on the screen.
+  if (detail.value?.id !== student.id) detail.value = null;
   detailError.value = null;
   detailLoading.value = true;
   try {
     const result = await api.getStudent(auth.activeOrgId, student.id);
     detail.value = result.student;
     documents.value = result.documents;
+    qualifications.value = result.qualifications;
+    photoUrl.value = result.photo_url && `${API_BASE_URL}${result.photo_url}`;
   } catch (err) {
     detailError.value = err;
   } finally {
@@ -517,7 +526,7 @@ watch(
               </div>
               <div class="field col-12 md:col-4">
                 <label for="stu-domicile">{{ t('Domicile state') }}</label>
-                <Select v-model="form.domicile_state_id" input-id="stu-domicile" :options="domicileOptions" option-label="label" option-value="value" show-clear :placeholder="t('Not entered')" />
+                <Select v-model="form.domicile_state_id" input-id="stu-domicile" :options="stateOptions" option-label="label" option-value="value" show-clear :placeholder="t('Not entered')" />
                 <small>{{ t('Needed where the state reserves seats for its residents.') }}</small>
               </div>
               <div class="field col-12 md:col-4">
@@ -547,6 +556,27 @@ watch(
               <div class="field col-12 md:col-4">
                 <label for="stu-aadhaar">{{ t('Aadhaar last 4 digits') }}</label>
                 <InputText id="stu-aadhaar" v-model="form.aadhaar_last4" maxlength="4" inputmode="numeric" fluid />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-apaar">{{ t('APAAR ID') }}</label>
+                <InputText id="stu-apaar" v-model="form.apaar_id" maxlength="20" fluid />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-apaar-consent">{{ t('APAAR consent given on') }}</label>
+                <InputText id="stu-apaar-consent" v-model="form.apaar_consent_on" type="date" fluid />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-name-hi">{{ t('Name in Hindi') }}</label>
+                <InputText id="stu-name-hi" v-model="form.full_name_hi" maxlength="150" lang="hi" fluid />
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-guardian">{{ t('Guardian name') }}</label>
+                <InputText id="stu-guardian" v-model="form.guardian_name" maxlength="150" fluid />
+                <small>{{ t('If someone other than the parents is responsible.') }}</small>
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-relation">{{ t('Relation with the guardian') }}</label>
+                <InputText id="stu-relation" v-model="form.guardian_relation" maxlength="40" fluid />
               </div>
               <div class="field col-12 md:col-4 flex align-items-center gap-4">
                 <div class="flex align-items-center gap-2">
@@ -617,20 +647,26 @@ watch(
         <template #content>
           <div class="flex flex-column gap-3">
             <FormAlert :error="detailError" />
-            <p v-if="detailLoading" class="m-0">{{ t('Loading…') }}</p>
+            <p v-if="detailLoading && !detail" class="m-0">{{ t('Loading…') }}</p>
             <template v-else-if="detail">
+              <img v-if="photoUrl" :src="photoUrl" :alt="t('Photo of {name}', { name: detail.full_name })" class="border-round student-photo" />
               <div class="grid">
+                <div v-if="detail.full_name_hi" class="col-12 md:col-4"><span class="text-sm">{{ t('Name in Hindi') }}:</span> {{ detail.full_name_hi }}</div>
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Father name') }}:</span> {{ detail.father_name }}</div>
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Mother name') }}:</span> {{ detail.mother_name }}</div>
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Mobile') }}:</span> {{ detail.mobile }}</div>
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Email') }}:</span> {{ detail.email ?? '—' }}</div>
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Gender') }}:</span> {{ t(detail.gender) }}</div>
-                <div class="col-12 md:col-4"><span class="text-sm">{{ t('Highest qualification') }}:</span> {{ detail.sidh_highest_qualification }}</div>
+                <div class="col-12 md:col-4"><span class="text-sm">{{ t('Highest qualification') }}:</span> {{ qualificationOptions.find((o) => o.value === detail!.sidh_highest_qualification)?.label }}</div>
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Class 10 subjects') }}:</span> {{ tenthOptions.find((o) => o.value === detail!.tenth_subjects)?.label ?? '—' }}</div>
-                <div class="col-12 md:col-4"><span class="text-sm">{{ t('Domicile state') }}:</span> {{ domicileOptions.find((o) => o.value === String(detail!.domicile_state_id))?.label ?? '—' }}</div>
+                <div class="col-12 md:col-4"><span class="text-sm">{{ t('Domicile state') }}:</span> {{ stateOptions.find((o) => o.value === String(detail!.domicile_state_id))?.label ?? '—' }}</div>
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Aadhaar last 4 digits') }}:</span> {{ detail.aadhaar_last4 ?? '—' }}</div>
+                <div class="col-12 md:col-4"><span class="text-sm">{{ t('APAAR ID') }}:</span> {{ detail.apaar_id ?? '—' }}</div>
+                <div v-if="detail.guardian_name" class="col-12 md:col-4"><span class="text-sm">{{ t('Guardian') }}:</span> {{ detail.guardian_name }}<template v-if="detail.guardian_relation"> ({{ detail.guardian_relation }})</template></div>
                 <div class="col-12 md:col-8"><span class="text-sm">{{ t('Address') }}:</span> {{ detail.address_line }}, {{ detail.village_city }} ({{ detail.pin_code }})</div>
               </div>
+
+              <QualificationsPanel :org-id="detail.organization_id" :student-id="detail.id" :qualifications="qualifications" :documents="documents" :can-manage="canManage" @changed="qualificationsChanged" />
 
               <h3 class="m-0">{{ t('Documents') }}</h3>
               <div v-if="canManage" class="flex flex-wrap align-items-end gap-2">
@@ -643,7 +679,7 @@ watch(
               </div>
               <p v-if="documents.length === 0" class="m-0">{{ t('No documents uploaded.') }}</p>
               <DataTable v-else :value="documents">
-                <Column :header="t('Type')"><template #body="{ data }">{{ data.doc_type }}</template></Column>
+                <Column :header="t('Type')"><template #body="{ data }">{{ t(data.doc_type) }}</template></Column>
                 <Column :header="t('File')"><template #body="{ data }">{{ data.original_name }}</template></Column>
                 <Column :header="t('Status')">
                   <template #body="{ data }">
@@ -685,3 +721,11 @@ watch(
     </template>
   </section>
 </template>
+
+<style scoped>
+.student-photo {
+  width: 7rem;
+  height: 9rem;
+  object-fit: cover;
+}
+</style>

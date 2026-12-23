@@ -67,7 +67,7 @@ const showForm = ref(false);
 const editingId = ref<number | null>(null);
 const formError = ref<unknown>(null);
 const saving = ref(false);
-const form = ref({
+const emptyForm = () => ({
   student_id: '',
   batch_id: '',
   trainee_type: 'REGULAR' as 'REGULAR' | 'PRIVATE',
@@ -83,6 +83,7 @@ const form = ref({
   medical_fit_on: '',
   state_reg_number: '',
 });
+const form = ref(emptyForm());
 const traineeTypeOptions = [
   { value: 'REGULAR', label: t('Regular') },
   { value: 'PRIVATE', label: t('Private') },
@@ -179,31 +180,18 @@ async function toggleCreateForm(): Promise<void> {
 async function openCreate(): Promise<void> {
   editingId.value = null;
   formError.value = null;
-  form.value = {
-    student_id: '',
-    batch_id: '',
-    trainee_type: 'REGULAR',
-    application_date: '',
-    admission_mode: 'MERIT',
-    iticat_roll_number: '',
-    merit_rank: '',
-    seat_category_id: '',
-    horizontal_quota_id: '',
-    seat_pool: 'NOT_APPLICABLE',
-    counselling_round: 'NOT_APPLICABLE',
-    seat_district_id: '',
-    medical_fit_on: '',
-    state_reg_number: '',
-  };
+  form.value = emptyForm();
   await loadOptions();
   showForm.value = true;
 }
 
 async function openEdit(): Promise<void> {
-  if (!detail.value) return;
+  if (!detail.value || auth.activeOrgId === null) return;
   editingId.value = detail.value.id;
   formError.value = null;
   await loadOptions();
+  // The list holds the first students only; the one of this admission may not be among them.
+  students.value = mergeById(students.value, [(await api.getStudent(auth.activeOrgId, detail.value.student_id)).student]);
   form.value = {
     student_id: String(detail.value.student_id),
     batch_id: String(detail.value.batch_id),

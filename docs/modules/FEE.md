@@ -41,7 +41,7 @@ flowchart TD
 | Same idempotency key cannot post twice | DB `uq_payment_idempotency` |
 | Allocations ≤ payment and ≤ charge outstanding | API (transaction, row locks) |
 | Gap-free payment/receipt/waiver/refund numbers per institute and period | API + `document_sequences` |
-| A receipt prints with the head of the ITI, the fee heads and the amount in words; every print is counted, and from the second one it says Duplicate. A void receipt cannot be printed | API + web app |
+| A receipt prints with the logo and head of the ITI, the fee heads and the amount in words; every print is counted, and from the second one it says Duplicate. A void receipt cannot be printed | API + web app |
 | Due date: per account, or one for everyone in a batch who still has dues. Defaulters are accounts with dues past this date; without a date nobody is listed | API |
 | Receipt void records who and why; original snapshot kept | DB `chk_rcpt_void` |
 | Waiver/adjustment/refund/reversal need Principal approval; rejection needs a reason | DB + API |

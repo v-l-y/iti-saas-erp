@@ -29,7 +29,10 @@ flowchart TD
    organization's ITIs keeps one record. SIDH value sets enforced by the database: gender
    (Male/Female/Others), SIDH highest qualification, PwD category, mobile format and uniqueness,
    names under 100 characters. Aadhaar only as vault reference + last 4 digits.
-2. **Eligibility (API)** — age on `academic_intakes.age_cutoff_date` (2026: 17-08-2026) above the
+   Earlier examinations (`student_qualifications`) are entered as on the marksheet; from marks the percentage is worked
+   out, and a change after the check needs a new check. The photo and the signature are the last uploaded picture of
+   that document type which is not rejected.
+2. **Eligibility (API)** — institute not closed (`INACTIVE`) and trade unit `ACTIVE`, checked again at submission and approval; age on `academic_intakes.age_cutoff_date` (2026: 17-08-2026) above the
    trade minimum, or the state override in `state_trade_eligibility` (Bihar: 17 for MMV and Mechanic
    Tractor); minimum qualification; class 10 subjects where the trade needs them
    (`cts_trades.tenth_subject_rule`, `students.tenth_subjects`); admission date within the intake window; seat
@@ -73,5 +76,5 @@ flowchart TD
 
 ## API
 
-`/orgs/:orgId/students`, `/orgs/:orgId/institutes/:instId/admissions` (+ `/submit`, `/approve`,
+`/orgs/:orgId/students` (+ `/documents`, `/qualifications`), `/orgs/:orgId/institutes/:instId/admissions` (+ `/submit`, `/approve`,
 `/reject`, `/return`, `/cancel`), `/enrollments` (+ `/verification`, `/withdraw`, `/transfer`).

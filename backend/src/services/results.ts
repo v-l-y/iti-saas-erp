@@ -6,10 +6,10 @@ export type AttemptResult = 'PENDING' | 'PASS' | 'FAIL' | 'ABSENT' | 'WITHHELD';
 export type MarksSource = 'CBT' | 'PRACTICAL_EXAMINER' | 'ITI_OJT_PROJECT' | 'ITI_FORMATIVE';
 
 /** DGT allows the main exam and three supplementary ones. */
-export const MAX_ATTEMPTS = 4;
+const MAX_ATTEMPTS = 4;
 
 /** Who gives the marks. DGT names practical and drawing marks together: the examiners upload both. */
-export function marksSource(assessmentType: string): MarksSource {
+function marksSource(assessmentType: string): MarksSource {
   if (assessmentType === 'TRADE_PRACTICAL' || assessmentType === 'ENGINEERING_DRAWING') return 'PRACTICAL_EXAMINER';
   if (assessmentType === 'OJT_PROJECT') return 'ITI_OJT_PROJECT';
   return assessmentType === 'FORMATIVE' ? 'ITI_FORMATIVE' : 'CBT';
@@ -113,7 +113,7 @@ export interface SavedAttempt {
   cycleId: number;
   cycleName: string;
   cycleType: 'MAINS' | 'SUPPLEMENTARY' | 'LEFTOVER';
-  rollNumber: string | null;
+  rollNumber: string | null; cbtCentre: string | null; practicalCentre: string | null;
   result: AttemptResult;
   declaredOn: string | null;
   sourceReference: string | null;
@@ -141,7 +141,7 @@ export async function attemptsOf(db: Database | Tx, chains: Map<number, number[]
   const orNull = (v: string | null) => (v === null ? null : Number(v));
   for (const a of attempts) {
     result.get(owner.get(Number(a.enrollment_id))!)!.push({
-      id: Number(a.id), instituteId: Number(a.institute_id), attemptNo: a.attempt_no, cycleId: Number(a.exam_cycle_id), cycleName: a.cycleName, cycleType: a.cycleType, rollNumber: a.exam_roll_number, result: a.result, declaredOn: a.result_declared_on,
+      id: Number(a.id), instituteId: Number(a.institute_id), attemptNo: a.attempt_no, cycleId: Number(a.exam_cycle_id), cycleName: a.cycleName, cycleType: a.cycleType, rollNumber: a.exam_roll_number, cbtCentre: a.cbt_centre_name, practicalCentre: a.practical_centre_name, result: a.result, declaredOn: a.result_declared_on,
       sourceReference: a.source_reference, totalMarks: orNull(a.total_marks), maxMarks: orNull(a.max_marks), percentage: orNull(a.percentage),
       subjects: subjects.filter((s) => Number(s.exam_attempt_id) === Number(a.id)).map((s) => ({
         id: Number(s.id), subjectId: Number(s.trade_subject_id), marks: orNull(s.marks_obtained), maxMarks: Number(s.max_marks), passMarks: Number(s.pass_marks), absent: Boolean(s.is_absent), source: s.marks_source, result: s.result,

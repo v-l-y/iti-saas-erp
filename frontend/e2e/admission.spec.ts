@@ -28,11 +28,47 @@ test('the principal sees which documents are missing and approves with a reason'
   await page.goto('/students');
   await page.getByRole('row').filter({ hasText: 'Rani Kumari' }).click();
   await page.getByTestId('edit-student').click();
+  for (const [field, value] of [['state', 'Bihar'], ['district', 'Patna'], ['category', 'UR']] as const) await expect(page.locator(`#stu-${field}`)).toContainText(value);
   await page.locator('#stu-tenth').click();
   await page.getByRole('option', { name: 'Science and Mathematics' }).click();
   await page.screenshot({ path: 'test-results/student-form.png', fullPage: true });
   await page.getByRole('button', { name: 'Save student' }).click();
   await expect(page.getByText('Student saved.')).toBeVisible();
+
+  // The class 10 result, as on the marksheet.
+  const earlier = page.getByTestId('qualifications');
+  await earlier.getByRole('button', { name: 'Add examination' }).click();
+  await earlier.getByLabel('Board or university').fill('BSEB Patna');
+  await earlier.getByLabel('Passing year').fill('2024');
+  await earlier.getByLabel('Marks obtained').fill('333');
+  await earlier.getByLabel('Maximum marks').fill('500');
+  await earlier.getByRole('button', { name: 'Save' }).click();
+  const tenth = earlier.getByRole('row').filter({ hasText: 'BSEB Patna' });
+  await expect(tenth).toContainText('66.6');
+  await tenth.getByRole('button', { name: 'Verify' }).click();
+  await expect(tenth).toContainText('VERIFIED');
+  await page.screenshot({ path: 'test-results/student-qualification.png', fullPage: true });
+});
+
+test('the logo of the institute is uploaded and removed', async ({ page, request }) => {
+  const { instituteId } = await makeSchool(request, 'logo', 'GR10005556', []);
+  await page.goto('/login');
+  await page.getByLabel('Email or mobile').fill('logo-admin@e2e.test');
+  await page.getByLabel('Password').fill(staffPassword);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).not.toHaveURL(/login/);
+  await page.goto(`/institutes/${instituteId}/edit`);
+  const card = page.getByTestId('institute-logo');
+  await card.locator('input[type=file]').setInputFiles({
+    name: 'logo.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
+  });
+  const logo = card.getByRole('img', { name: 'Logo of the institute' });
+  await expect(logo).toBeVisible();
+  // The picture really loads through its signed link.
+  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  await card.getByRole('button', { name: 'Remove' }).click();
+  await expect(logo).toBeHidden();
 });
 
 test('the seat matrix shows the seats of each reservation category', async ({ page, request }) => {

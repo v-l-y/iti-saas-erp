@@ -133,6 +133,8 @@ import type {
   StudentBody,
   StudentDocument,
   StudentDocumentBody,
+  StudentQualification,
+  QualificationBody,
   TraineeVerification,
   VerificationBody,
 } from './types';
@@ -276,7 +278,10 @@ export const api = {
   // Institutes
   listInstitutes: (orgId: number) => request<{ institutes: InstituteSummary[] }>(`/orgs/${orgId}/institutes`),
   getInstitute: (orgId: number, instId: number) =>
-    request<{ institute: Institute }>(`/orgs/${orgId}/institutes/${instId}`),
+    request<{ institute: Institute; logo_url: string | null }>(`/orgs/${orgId}/institutes/${instId}`),
+  saveInstituteLogo: (orgId: number, instId: number, body: { original_name: string; content_base64: string }) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/logo`, { method: 'PUT', body }),
+  removeInstituteLogo: (orgId: number, instId: number) => request<void>(`/orgs/${orgId}/institutes/${instId}/logo`, { method: 'DELETE' }),
   createInstitute: (orgId: number, body: InstituteCreateBody) =>
     request<{ instituteId: number }>(`/orgs/${orgId}/institutes`, { method: 'POST', body }),
   updateInstitute: (orgId: number, instId: number, body: InstituteUpdateBody) =>
@@ -364,12 +369,20 @@ export const api = {
   createStudent: (orgId: number, body: StudentBody) =>
     request<{ studentId: number; studentCode: string }>(`/orgs/${orgId}/students`, { method: 'POST', body }),
   getStudent: (orgId: number, studentId: number) =>
-    request<{ student: Student; documents: StudentDocument[] }>(`/orgs/${orgId}/students/${studentId}`),
+    request<{ student: Student; documents: StudentDocument[]; qualifications: StudentQualification[]; photo_url: string | null; signature_url: string | null }>(`/orgs/${orgId}/students/${studentId}`),
   exportStudent: (orgId: number, studentId: number) => request<Record<string, unknown>>(`/orgs/${orgId}/students/${studentId}/export`),
   eraseStudent: (orgId: number, studentId: number, reason: string) =>
     request<{ ok: true }>(`/orgs/${orgId}/students/${studentId}/erase`, { method: 'POST', body: { reason } }),
   updateStudent: (orgId: number, studentId: number, body: Partial<StudentBody>) =>
     request<{ ok: true }>(`/orgs/${orgId}/students/${studentId}`, { method: 'PATCH', body }),
+  addQualification: (orgId: number, studentId: number, body: QualificationBody) =>
+    request<{ qualificationId: number }>(`/orgs/${orgId}/students/${studentId}/qualifications`, { method: 'POST', body }),
+  updateQualification: (orgId: number, studentId: number, qualificationId: number, body: QualificationBody) =>
+    request<{ ok: true }>(`/orgs/${orgId}/students/${studentId}/qualifications/${qualificationId}`, { method: 'PUT', body }),
+  verifyQualification: (orgId: number, studentId: number, qualificationId: number) =>
+    request<{ ok: true }>(`/orgs/${orgId}/students/${studentId}/qualifications/${qualificationId}/verify`, { method: 'POST' }),
+  removeQualification: (orgId: number, studentId: number, qualificationId: number) =>
+    request<void>(`/orgs/${orgId}/students/${studentId}/qualifications/${qualificationId}`, { method: 'DELETE' }),
   uploadStudentDocument: (orgId: number, studentId: number, body: StudentDocumentBody) =>
     request<{ documentId: number }>(`/orgs/${orgId}/students/${studentId}/documents`, { method: 'POST', body }),
   updateStudentDocument: (orgId: number, studentId: number, docId: number, body: { status: 'UPLOADED' | 'VERIFIED' | 'REJECTED'; remarks?: string | null }) =>
@@ -480,7 +493,7 @@ export const api = {
   // Formative assessment, exam fee and eligibility
   getFormativeMarks: (orgId: number, instId: number, courseYearId: number) =>
     request<FormativeSheet>(`/orgs/${orgId}/institutes/${instId}/assessment/course-years/${courseYearId}/marks`),
-  saveFormativeMarks: (orgId: number, instId: number, courseYearId: number, body: { assessment_component: string; assessed_by_party: AssessmentParty; max_marks: number; assessed_on: string | null; marks: { enrollment_id: number; marks_obtained: number | null }[] }) =>
+  saveFormativeMarks: (orgId: number, instId: number, courseYearId: number, body: { assessment_component: string; assessed_by_party: AssessmentParty; max_marks: number; assessed_on: string | null; assessed_by_staff_id: number | null; marks: { enrollment_id: number; marks_obtained: number | null }[] }) =>
     request<{ ok: true; saved: number; removed: number }>(`/orgs/${orgId}/institutes/${instId}/assessment/course-years/${courseYearId}/marks`, { method: 'PUT', body }),
   listExamFees: (orgId: number, instId: number, examCycleId: number) =>
     request<{ payments: ExamFeePayment[] }>(`/orgs/${orgId}/institutes/${instId}/exams/fees${queryString({ exam_cycle_id: examCycleId })}`),
@@ -584,16 +597,10 @@ export const api = {
     request<{ receipt: FeeReceipt }>(`/orgs/${orgId}/institutes/${instId}/fee-payments/${paymentId}/receipt/print`, { method: 'POST' }),
   listFeeReceipts: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
     request<{ receipts: FeeReceipt[] }>(`/orgs/${orgId}/institutes/${instId}/fee-receipts${queryString(params)}`),
-  getFeeReceipt: (orgId: number, instId: number, receiptId: number) =>
-    request<{ receipt: FeeReceipt; payment: FeePayment }>(`/orgs/${orgId}/institutes/${instId}/fee-receipts/${receiptId}`),
 
   // Fee waivers, adjustments, refunds and payment reversals
   listFeeWaivers: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
     request<{ feeWaivers: FeeWaiver[] }>(`/orgs/${orgId}/institutes/${instId}/fee-waivers${queryString(params)}`),
-  getFeeWaiver: (orgId: number, instId: number, waiverId: number) =>
-    request<{ feeWaiver: FeeWaiver & { allocations: { id: number; allocated_amount: string; course_year: number; description: string; head_code: string; head_name: string }[] } }>(
-      `/orgs/${orgId}/institutes/${instId}/fee-waivers/${waiverId}`,
-    ),
   createFeeWaiver: (orgId: number, instId: number, body: { student_fee_account_id: number; waiver_type: string; scheme_name?: string | null; amount: number; reason: string }) =>
     request<{ feeWaiverId: number }>(`/orgs/${orgId}/institutes/${instId}/fee-waivers`, { method: 'POST', body }),
   approveFeeWaiver: (orgId: number, instId: number, waiverId: number, body: { decision_reason?: string } = {}) =>
@@ -604,8 +611,6 @@ export const api = {
     request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-waivers/${waiverId}/cancel`, { method: 'POST', body }),
   listFeeAdjustments: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
     request<{ feeAdjustments: FeeAdjustment[] }>(`/orgs/${orgId}/institutes/${instId}/fee-adjustments${queryString(params)}`),
-  getFeeAdjustment: (orgId: number, instId: number, adjustmentId: number) =>
-    request<{ feeAdjustment: FeeAdjustment }>(`/orgs/${orgId}/institutes/${instId}/fee-adjustments/${adjustmentId}`),
   createFeeAdjustment: (orgId: number, instId: number, body: { student_fee_charge_id: number; adjustment_type: 'DEBIT' | 'CREDIT'; amount: number; reason: string }) =>
     request<{ feeAdjustmentId: number }>(`/orgs/${orgId}/institutes/${instId}/fee-adjustments`, { method: 'POST', body }),
   approveFeeAdjustment: (orgId: number, instId: number, adjustmentId: number, body: { decision_reason?: string } = {}) =>
@@ -614,10 +619,6 @@ export const api = {
     request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-adjustments/${adjustmentId}/reject`, { method: 'POST', body }),
   listFeeRefunds: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
     request<{ feeRefunds: FeeRefund[] }>(`/orgs/${orgId}/institutes/${instId}/fee-refunds${queryString(params)}`),
-  getFeeRefund: (orgId: number, instId: number, refundId: number) =>
-    request<{ feeRefund: FeeRefund & { allocations: { id: number; allocated_amount: string; course_year: number; description: string; head_code: string; head_name: string }[] } }>(
-      `/orgs/${orgId}/institutes/${instId}/fee-refunds/${refundId}`,
-    ),
   createFeeRefund: (orgId: number, instId: number, body: { student_fee_account_id: number; amount: number; refund_method: string; reference_number?: string | null; reason: string }) =>
     request<{ feeRefundId: number }>(`/orgs/${orgId}/institutes/${instId}/fee-refunds`, { method: 'POST', body }),
   approveFeeRefund: (orgId: number, instId: number, refundId: number, body: { decision_reason?: string } = {}) =>
@@ -630,8 +631,6 @@ export const api = {
     request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/fee-refunds/${refundId}/pay`, { method: 'POST', body }),
   listFeeReversals: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>
     request<{ feePaymentReversals: FeePaymentReversal[] }>(`/orgs/${orgId}/institutes/${instId}/fee-payment-reversals${queryString(params)}`),
-  getFeeReversal: (orgId: number, instId: number, reversalId: number) =>
-    request<{ feePaymentReversal: FeePaymentReversal; receipt: FeeReceipt | null }>(`/orgs/${orgId}/institutes/${instId}/fee-payment-reversals/${reversalId}`),
   createFeeReversal: (orgId: number, instId: number, body: { original_payment_id: number; reason: string }) =>
     request<{ feePaymentReversalId: number }>(`/orgs/${orgId}/institutes/${instId}/fee-payment-reversals`, { method: 'POST', body }),
   approveFeeReversal: (orgId: number, instId: number, reversalId: number, body: { decision_reason?: string } = {}) =>

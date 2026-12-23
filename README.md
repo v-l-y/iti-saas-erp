@@ -26,7 +26,7 @@ Everything is indexed in [docs/README.md](docs/README.md). Most used:
 | Path | Contents |
 |---|---|
 | `backend/` | API server: Node.js 22, TypeScript, Fastify, Kysely |
-| `frontend/` | Web app: Vue 3 + Vite + TypeScript, Vue Router, Pinia (login, setup, staff, shifts, trade units) |
+| `frontend/` | Web app: Vue 3 + Vite + TypeScript, Vue Router, Pinia, in English and Hindi |
 | `database/schema.sql` | Full MySQL 8 schema: 95 tables, one balance view, verified reference data |
 | `database/seeds/` | Roles and permissions, states and Bihar districts, Bihar 2026 reservation, a TRIAL plan, DGT normative fee |
 | `database/masters/` | Official DGT masters: 165 CTS trades and exam subjects, sessions, intakes, exam cycles |
@@ -92,8 +92,7 @@ To see every screen with content, fill a trial database with a made-up ITI: `npm
 
 ## Status
 
-Phase 0 (foundation), Phase 1A (auth, organizations, institutes, built-in and custom roles,
-permission overrides, invitations, masters, shifts, trade units, seat matrix and platform master
-editing API) and Phase 1B (Vue frontend for login, organization/institute setup, staff, shifts,
-trade units, seat matrix, platform administration and masters) are done, and so are admission,
-enrollment and fees. Training and examination modules come next. See `docs/ROADMAP.md`.
+Every coding item of the roadmap is done, from sign-up of a society to the NTC of a trainee: admission, fees,
+attendance, formative marks, exam eligibility, results and certificates, compliance records, messages, billing and
+the rules of each State. What is left needs a server, a pilot ITI or an official answer; see `docs/ROADMAP.md`
+and `docs/OPEN_QUESTIONS.md`.

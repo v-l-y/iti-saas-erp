@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import { z } from 'zod';
 import { audit } from '../audit.js';
 import { authorize } from '../auth/context.js';
+import type { Config } from '../config.js';
 import { inTransaction, insertedId, type Database, type Tx } from '../db/index.js';
 import { indianDate, indianDateOf } from '../dates.js';
 import { AppError, notFound } from '../errors.js';
@@ -12,6 +13,7 @@ import {
   moneyToCents,
   postLedger,
 } from '../services/fees.js';
+import { signedFileUrl } from '../services/files.js';
 import { docPrefix, nextDocumentNumber } from '../services/sequences.js';
 import {
   amountNumber,
@@ -154,7 +156,7 @@ function paymentInputFingerprint(body: z.infer<typeof paymentBody>, idempotencyK
   });
 }
 
-export function registerFeeCollectionRoutes(app: FastifyInstance): void {
+export function registerFeeCollectionRoutes(app: FastifyInstance, config: Config): void {
   // ================= Cash drawers =================
   app.get('/orgs/:orgId/institutes/:instId/cash-drawers', async (request) => {
     const { orgId, instId } = instParams.parse(request.params);
@@ -637,11 +639,12 @@ export function registerFeeCollectionRoutes(app: FastifyInstance): void {
       .innerJoin('organizations as o', 'o.id', 'i.organization_id')
       .innerJoin('districts as d', 'd.id', 'i.district_id')
       .innerJoin('states as st', 'st.id', 'i.state_id')
-      .select(['i.official_name', 'i.mis_code', 'i.address_line', 'i.village_city', 'i.pin_code', 'i.contact_number', 'i.email', 'd.name as district_name', 'st.name as state_name', 'o.legal_name as organization_name'])
+      .select(['i.official_name', 'i.logo_file_id', 'i.mis_code', 'i.address_line', 'i.village_city', 'i.pin_code', 'i.contact_number', 'i.email', 'd.name as district_name', 'st.name as state_name', 'o.legal_name as organization_name'])
       .where('i.organization_id', '=', orgId)
       .where('i.id', '=', instId)
       .executeTakeFirstOrThrow();
-    return { receipt: detail.receipt, payment: detail.payment, allocations: detail.allocations, institute };
+    const { logo_file_id, ...head } = institute;
+    return { receipt: detail.receipt, payment: detail.payment, allocations: detail.allocations, institute: { ...head, logo_url: logo_file_id === null ? null : signedFileUrl(Number(logo_file_id), config).url } };
   });
 
   app.post('/orgs/:orgId/institutes/:instId/fee-payments/:paymentId/receipt/print', async (request) => {

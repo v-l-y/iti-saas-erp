@@ -840,3 +840,178 @@ describe('DGT and Bihar admission rules', () => {
     await ok('POST', `${s.base}/admissions/${plain}/approve`, s.principal.token, { admission_date: ADMISSION_DATE });
   });
 });
+
+describe('student record', () => {
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]).toString('base64');
+
+  it('keeps earlier examinations with a worked-out percentage, and asks for a new check after a change', async () => {
+    const s = await makeSchool();
+    const studentId = await addStudent(s);
+    const student = `/orgs/${s.orgId}/students/${studentId}`;
+    const url = `${student}/qualifications`;
+    const tenth = { level: '10TH', board_university: 'BSEB Patna', passing_year: 2024, roll_number: '12345', result_type: 'MARKS', marks_obtained: 333, max_marks: 500 };
+    const refused = async (change: object) => (await w.inject('POST', url, s.clerk.token, { ...tenth, ...change })).json().error.code;
+    expect(await refused({ marks_obtained: 501 })).toBe('MARKS_ABOVE_MAX');
+    expect(await refused({ max_marks: null })).toBe('QUALIFICATION_RESULT_REQUIRED');
+    expect(await refused({ result_type: 'CGPA' })).toBe('QUALIFICATION_RESULT_REQUIRED');
+    expect(await refused({ passing_year: 2008 })).toBe('PASSING_YEAR_INVALID');
+    expect(await refused({ passing_year: 2099 })).toBe('PASSING_YEAR_INVALID');
+    expect(await refused({ certificate_file_id: 999999 })).toBe('UNKNOWN_DOCUMENT');
+    expect((await w.inject('POST', url, s.accountant.token, tenth)).statusCode).toBe(403);
+
+    const { qualificationId } = await ok('POST', url, s.clerk.token, tenth);
+    expect(await refused({})).toBe('DUPLICATE');
+    const row = `${url}/${qualificationId}`;
+    await ok('POST', `${row}/verify`, s.clerk.token);
+    const read = async () => (await ok('GET', student, s.clerk.token)).qualifications;
+    expect(await read()).toMatchObject([{ level: '10TH', percentage: '66.60', verified_at: expect.any(String) }]);
+    await ok('PUT', row, s.clerk.token, { ...tenth, result_type: 'CGPA', cgpa: 7.4, percentage: 70.3 });
+    expect(await read()).toMatchObject([{ result_type: 'CGPA', cgpa: '7.40', marks_obtained: null, max_marks: null, percentage: '70.30', verified_at: null }]);
+    const other = await addStudent(s);
+    expect((await w.inject('DELETE', `/orgs/${s.orgId}/students/${other}/qualifications/${qualificationId}`, s.clerk.token)).statusCode).toBe(404);
+    expect((await w.inject('DELETE', row, s.clerk.token)).statusCode).toBe(204);
+    expect(await read()).toEqual([]);
+  });
+
+  it('shows the uploaded photo until it is rejected', async () => {
+    const s = await makeSchool();
+    const student = `/orgs/${s.orgId}/students/${await addStudent(s)}`;
+    const { documentId } = await ok('POST', `${student}/documents`, s.clerk.token, { doc_type: 'PHOTO', original_name: 'p.png', mime_type: 'image/png', content_base64: PNG });
+    const { photo_url, signature_url, documents } = await ok('GET', student, s.clerk.token);
+    expect(documents).toMatchObject([{ doc_type: 'PHOTO', file_id: expect.any(Number) }]);
+    expect(signature_url).toBeNull();
+    expect((await app.inject({ method: 'GET', url: photo_url })).headers['content-type']).toBe('image/png');
+    expect((await app.inject({ method: 'GET', url: photo_url.replace(/.$/, (c: string) => (c === '0' ? '1' : '0')) })).json().error.code).toBe('INVALID_SIGNATURE');
+    await ok('PATCH', `${student}/documents/${documentId}`, s.clerk.token, { status: 'REJECTED' });
+    expect((await ok('GET', student, s.clerk.token)).photo_url).toBeNull();
+    // Ids of files are never taken from the caller.
+    expect((await w.inject('PATCH', student, s.clerk.token, { photo_file_id: 1 })).statusCode).toBe(422);
+  });
+
+  it('prints the logo of the institute on its receipts', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    const { paymentId } = (await pay(s, e.accountId, 100)).json();
+    const receipt = async () => (await ok('GET', `${s.base}/fee-payments/${paymentId}/receipt`, s.accountant.token)).institute;
+    expect((await receipt()).logo_url).toBeNull();
+    const logo = (content_base64: string, token = s.admin) => w.inject('PUT', `${s.base}/logo`, token, { original_name: 'logo.png', content_base64 });
+    expect((await logo(PNG, s.clerk.token)).statusCode).toBe(403);
+    expect((await logo(PDF.toString('base64'))).json().error.code).toBe('LOGO_NOT_A_PICTURE');
+    expect((await logo(PNG)).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: (await receipt()).logo_url })).statusCode).toBe(200);
+    expect((await w.inject('DELETE', `${s.base}/logo`, s.admin)).statusCode).toBe(204);
+    expect(await receipt()).toMatchObject({ logo_url: null, official_name: expect.any(String) });
+  });
+});
+
+describe('closed institutes and units', () => {
+  it('take in nobody, while trainees already there go on', async () => {
+    const s = await makeSchool();
+    const inTraining = await enroll(s);
+    const draft = await addDraft(s, await addStudent(s));
+    await ok('PATCH', `/orgs/${s.orgId}/institutes/${s.instId}`, s.admin, { status: 'INACTIVE' });
+    const submit = () => w.inject('POST', `${s.base}/admissions/${draft}/submit`, s.admin);
+    expect((await submit()).json().error.code).toBe('INSTITUTE_INACTIVE');
+    const studentId = await addStudent(s);
+    expect((await w.inject('POST', `${s.base}/admissions`, s.admin, { student_id: studentId, batch_id: s.batchId, admission_mode: 'MERIT', seat_category_id: categoryId })).json().error.code).toBe('INSTITUTE_INACTIVE');
+    expect((await w.inject('POST', `${s.base}/batches`, s.admin, { trade_unit_id: s.unitId, academic_intake_id: intakeId })).json().error.code).toBe('INSTITUTE_INACTIVE');
+    await ok('POST', `${s.base}/enrollments/${inTraining.enrollmentId}/withdraw`, s.admin, { reason: 'Institute closes', release_seat: true });
+
+    await ok('PATCH', `/orgs/${s.orgId}/institutes/${s.instId}`, s.admin, { status: 'ACTIVE' });
+    await ok('PATCH', `${s.base}/trade-units/${s.unitId}`, s.admin, { status: 'SUSPENDED', affiliation_order_ref: 'Order 1' });
+    expect((await submit()).json().error.code).toBe('UNIT_NOT_ACTIVE');
+    await ok('PATCH', `${s.base}/trade-units/${s.unitId}`, s.admin, { status: 'ACTIVE', affiliation_order_ref: 'Order 2' });
+    expect((await submit()).statusCode).toBe(200);
+  });
+});
+
+describe('refusals that protect money and records', () => {
+  const refusal = async (method: string, url: string, token: string, payload?: unknown) => (await w.inject(method, url, token, payload)).json().error?.code;
+
+  it('keeps each drawer with its collector and never below the cash in it', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    const { drawerId } = await ok('POST', `${s.base}/cash-drawers`, s.accountant.token, { opening_balance: 100 });
+    const drawer = `${s.base}/cash-drawers/${drawerId}`;
+    const out = { movement_type: 'BANK_DEPOSIT_OUT', amount: 100.01, reason: 'Bank' };
+    expect(await refusal('POST', `${s.base}/cash-drawers`, s.accountant.token, {})).toBe('DRAWER_ALREADY_OPEN');
+    expect(await refusal('POST', `${drawer}/movements`, s.accountant.token, out)).toBe('INSUFFICIENT_DRAWER_CASH');
+    const second = await w.inviteAndAccept(s.orgId, s.admin, 'ACCOUNTANT', s.instId);
+    expect(await refusal('POST', `${drawer}/movements`, second.token, { ...out, amount: 1 })).toBe('NOT_DRAWER_OWNER');
+    expect(await refusal('POST', `${drawer}/close`, second.token, { actual_closing_balance: 100 })).toBe('NOT_DRAWER_OWNER');
+    // A cash refund cannot take more than the drawer holds.
+    await pay(s, e.accountId, 6500);
+    const { feeRefundId } = await ok('POST', `${s.base}/fee-refunds`, s.accountant.token, { student_fee_account_id: e.accountId, amount: 500, refund_method: 'CASH', reason: 'Paid twice' });
+    await ok('POST', `${s.base}/fee-refunds/${feeRefundId}/approve`, s.principal.token);
+    expect(await refusal('POST', `${s.base}/fee-refunds/${feeRefundId}/pay`, s.accountant.token)).toBe('INSUFFICIENT_DRAWER_CASH');
+    await ok('POST', `${drawer}/close`, s.accountant.token, { actual_closing_balance: 100 });
+    expect(await refusal('POST', `${drawer}/movements`, s.accountant.token, { ...out, amount: 1 })).toBe('DRAWER_CLOSED');
+  });
+
+  it('allocates a payment only within the charges and the amount', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    const [charge] = (await account(s, e.accountId)).charges as { id: number; amount: string }[];
+    const allocate = async (amount: number, allocations: object[]) => (await pay(s, e.accountId, amount, { allocations })).json().error?.code;
+    expect(await allocate(500, [{ charge_id: charge!.id, amount: 501 }])).toBe('OVER_ALLOCATION');
+    expect(await allocate(9000, [{ charge_id: charge!.id, amount: Number(charge!.amount) + 1 }])).toBe('OVER_ALLOCATION');
+    expect(await allocate(500, [{ charge_id: charge!.id, amount: 100 }, { charge_id: charge!.id, amount: 100 }])).toBe('DUPLICATE_CHARGE_ALLOCATION');
+    const elsewhere = await enroll(s);
+    const foreign = (await account(s, elsewhere.accountId)).charges[0].id as number;
+    expect(await allocate(500, [{ charge_id: foreign, amount: 100 }])).toBe('UNKNOWN_CHARGE');
+    expect((await pay(s, e.accountId, 500, { reference_number: null })).json().error.code).toBe('PAYMENT_REFERENCE_REQUIRED');
+    expect((await pay(s, e.accountId, 500, { idempotency_key: undefined })).json().error.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
+    const { feeAdjustmentId } = await ok('POST', `${s.base}/fee-adjustments`, s.accountant.token, { student_fee_charge_id: charge!.id, adjustment_type: 'CREDIT', amount: Number(charge!.amount) + 1, reason: 'Wrong amount' });
+    expect(await refusal('POST', `${s.base}/fee-adjustments/${feeAdjustmentId}/approve`, s.principal.token)).toBe('OVER_ADJUSTMENT');
+    expect((await account(s, e.accountId)).balance.balance).toBe('6000.00');
+  });
+
+  it('reverses a payment on one request, and never prints its receipt again', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    const { paymentId } = (await pay(s, e.accountId, 6000)).json();
+    const ask = { original_payment_id: paymentId, reason: 'Transfer failed' };
+    const { feePaymentReversalId } = await ok('POST', `${s.base}/fee-payment-reversals`, s.accountant.token, ask);
+    expect(await refusal('POST', `${s.base}/fee-payment-reversals`, s.accountant.token, ask)).toBe('OPEN_REVERSAL_EXISTS');
+    await ok('POST', `${s.base}/fee-payment-reversals/${feePaymentReversalId}/approve`, s.principal.token);
+    await ok('POST', `${s.base}/fee-payment-reversals/${feePaymentReversalId}/execute`, s.accountant.token);
+    expect(await refusal('POST', `${s.base}/fee-payments/${paymentId}/receipt/print`, s.accountant.token)).toBe('RECEIPT_VOID');
+    expect(await refusal('POST', `${s.base}/fee-payment-reversals`, s.accountant.token, ask)).toBe('PAYMENT_NOT_POSTED');
+  });
+
+  it('changes a fee structure only while it is a draft, and opens an account only once', async () => {
+    const s = await makeSchool();
+    const none = await enroll(s);
+    expect(await refusal('POST', `${s.base}/fee-accounts`, s.accountant.token, { enrollment_id: none.enrollmentId })).toBe('NO_FEE_STRUCTURE');
+    const { tuition } = await addStructure(s);
+    const e = await enroll(s);
+    expect(await refusal('POST', `${s.base}/fee-accounts`, s.accountant.token, { enrollment_id: e.enrollmentId })).toBe('ALREADY_OPEN');
+    const { feeStructures } = await ok('GET', `${s.base}/fee-structures`, s.admin);
+    expect(await refusal('PATCH', `${s.base}/fee-structures/${feeStructures[0].id}`, s.admin, { structure_name: 'Changed' })).toBe('STRUCTURE_NOT_DRAFT');
+    const draft = { cts_trade_id: w.m.trade2y, structure_code: 'E2', structure_name: 'Second', effective_from: '2026-04-01', items: [{ fee_head_id: tuition, course_year: 1, amount: 1 }] };
+    expect(await refusal('POST', `${s.base}/fee-structures`, s.admin, { ...draft, effective_to: '2026-03-31' })).toBe('INVALID_EFFECTIVE_DATES');
+    expect(await refusal('POST', `${s.base}/fee-structures`, s.admin, { ...draft, items: [...draft.items, ...draft.items] })).toBe('DUPLICATE_STRUCTURE_ITEM');
+    await ok('PATCH', `/orgs/${s.orgId}/fee-heads/${tuition}`, s.admin, { status: 'INACTIVE' });
+    expect(await refusal('POST', `${s.base}/fee-structures`, s.admin, draft)).toBe('FEE_HEAD_INACTIVE');
+  });
+
+  it('checks who a transfer is for, and what SIDH needs for each kind of verification', async () => {
+    const s = await makeSchool();
+    const [a, b] = [await enroll(s), await enroll(s)];
+    const own = `${s.base}/enrollments/${a.enrollmentId}`;
+    expect(await refusal('POST', `${own}/transfer`, s.admin, { to_admission_id: b.admissionId })).toBe('STUDENT_MISMATCH');
+    expect(await refusal('POST', `${own}/transfer`, s.admin, { to_admission_id: a.admissionId })).toBe('SAME_INSTITUTE');
+    expect(await refusal('POST', `${own}/transfer`, s.admin, { to_admission_id: 99999999 })).toBe('UNKNOWN_ADMISSION');
+    expect(await refusal('POST', `${own}/verification`, s.clerk.token, { method: 'NON_AADHAAR', prn_issued: 'P1' })).toBe('NODAL_ITI_REQUIRED');
+    const verified = () => ({ method: 'NON_AADHAAR', nodal_iti_mis_code: 'GR10000001', non_aadhaar_reason: 'No Aadhaar', prn_issued: `PRN${uniq()}` });
+    await ok('POST', `${own}/verification`, s.clerk.token, verified());
+    expect(await refusal('POST', `${own}/verification`, s.clerk.token, verified())).toBe('ALREADY_ACTIVE');
+    const student = `/orgs/${s.orgId}/students/${a.studentId}`;
+    expect(await refusal('POST', `${student}/documents`, s.clerk.token, { doc_type: 'AADHAAR', document_number: '123412341234', original_name: 'a.pdf', mime_type: 'application/pdf', content_base64: PDF.toString('base64') })).toBe('AADHAAR_NUMBER_NOT_STORED');
+    expect(await refusal('PATCH', student, s.clerk.token, { is_pwd: true })).toBe('PWD_CATEGORY_REQUIRED');
+  });
+});

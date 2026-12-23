@@ -4,7 +4,7 @@ import { attendancePct, attendanceTotals } from './attendance.js';
 import { courseYearTrainees, type CourseYear } from './course-years.js';
 import { formativeMarks, formativeScheme, type FormativeProblem } from './formative.js';
 
-export const ELIGIBILITY_REASONS = ['ATTENDANCE', 'DECLARATION', 'FA', 'FA_INCOMPLETE', 'CBT_FEE', 'PRACTICAL_FEE', 'LEARNING_HOURS', 'OJT_HOURS', 'PRN', 'PASSED'] as const;
+const ELIGIBILITY_REASONS = ['ATTENDANCE', 'DECLARATION', 'FA', 'FA_INCOMPLETE', 'CBT_FEE', 'PRACTICAL_FEE', 'LEARNING_HOURS', 'OJT_HOURS', 'PRN', 'PASSED'] as const;
 export type EligibilityReason = (typeof ELIGIBILITY_REASONS)[number];
 export type EligibilityStatus = 'ELIGIBLE' | 'ELIGIBLE_WITH_MAKEUP' | 'NOT_ELIGIBLE';
 

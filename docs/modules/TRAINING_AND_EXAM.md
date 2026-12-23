@@ -39,7 +39,7 @@ How the API applies this:
 
 ## Formative assessment
 
-`formative_assessment_marks` per component (and subject); locked after upload to SIDH. In DST the
+`formative_assessment_marks` per component (and subject), with the instructor who assessed it; locked after upload to SIDH. In DST the
 ITI and the industry partner assess with equal weightage (`assessed_by_party`).
 
 How the API applies this:
@@ -111,6 +111,7 @@ How the API applies this:
 - When a result is declared, an empty theory, practical or drawing mark means absent. An empty OJT or project mark
   keeps the result awaited; it can be filled in later.
 - Formative marks come from the uploaded eligibility, on the scale of the subject.
+- The CBT centre and the practical centre are kept with each attempt.
 - Attempts are numbered by the API, also across a transfer between ITIs of the organization in the same trade.
   No new attempt after a pass, before the last result is declared, or after 1 + 3 attempts.
 - **Registration limit**: `AITT_REGISTRATION_MONTHS` (default 0 = off) refuses exams held later than that many months

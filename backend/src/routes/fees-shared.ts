@@ -1,12 +1,10 @@
 import { createHash } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
-import { sql } from 'kysely';
 import { z } from 'zod';
 import { authorize, loadAccess, requireUser, type AuthUser } from '../auth/context.js';
 import type { Database, Tx } from '../db/index.js';
 import { AppError, notFound } from '../errors.js';
 import { centsToMoney, moneyToCents, type Money } from '../services/fees.js';
-import { id, isoDate } from './params.js';
 
 export const amountNumber = z
   .number()
@@ -15,12 +13,6 @@ export const amountNumber = z
   .max(99_999_999.99)
   .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, 'At most 2 decimal places');
 export const positiveAmount = amountNumber.refine((v) => v > 0, 'Must be positive');
-export const nullableAmount = z.union([amountNumber, z.null()]);
-
-export const dateTimeInput = z
-  .string()
-  .trim()
-  .refine((v) => !Number.isNaN(Date.parse(v)), 'Use an ISO date or date-time');
 
 export const isoDateTime = z
   .string()
@@ -115,8 +107,8 @@ export async function addDueUpdate(
     .execute();
 }
 
-export const DRAWER_IN_TYPES = new Set(['PAYMENT_IN', 'ADJUSTMENT_IN']);
-export const DRAWER_OUT_TYPES = new Set(['REFUND_OUT', 'REVERSAL_OUT', 'ADJUSTMENT_OUT', 'BANK_DEPOSIT_OUT']);
+const DRAWER_IN_TYPES = new Set(['PAYMENT_IN', 'ADJUSTMENT_IN']);
+const DRAWER_OUT_TYPES = new Set(['REFUND_OUT', 'REVERSAL_OUT', 'ADJUSTMENT_OUT', 'BANK_DEPOSIT_OUT']);
 
 export function movementSign(type: string): number {
   if (DRAWER_IN_TYPES.has(type)) return 1;
@@ -214,22 +206,8 @@ export async function authorizeFlexible(
   return { user, instituteIds };
 }
 
-export const dateRangeQuery = z.object({
-  date_from: isoDate.optional(),
-  date_to: isoDate.optional(),
-  institute_id: id.optional(),
-});
-
 export function assertDateRange(from?: string, to?: string): void {
   if (from && to && from > to) {
     throw new AppError(422, 'INVALID_DATE_RANGE', 'date_from must be on or before date_to');
   }
-}
-
-export function asSqlDate(date: string): Date {
-  return new Date(`${date}T00:00:00Z`);
-}
-
-export function utcNowSql() {
-  return sql<Date>`UTC_TIMESTAMP()`;
 }

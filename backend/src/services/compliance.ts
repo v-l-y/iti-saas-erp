@@ -12,7 +12,7 @@ export const DST_LIMITS = {
 } as const;
 
 /** Only a government ITI graded 2.0 or more may admit private candidates. */
-export const PRIVATE_CANDIDATE_MIN_GRADE = 2;
+const PRIVATE_CANDIDATE_MIN_GRADE = 2;
 /** Affiliation Norms 2025, 2.5.5.4 and 3.6: valid six years, renewal is applied for one year before the end. */
 export const AFFILIATION_YEARS = 6;
 const RENEWAL_NOTICE_MONTHS = 12;

@@ -65,7 +65,7 @@ export interface StructureMatch {
 }
 
 /** Structure ACTIVE on the admission date, preferring an institute and category specific version. */
-export async function findApplicableStructure(
+async function findApplicableStructure(
   db: Database | Tx,
   input: { orgId: number; instId: number; tradeId: number; categoryId: number | null; onDate: string },
 ): Promise<StructureMatch | undefined> {
@@ -90,7 +90,7 @@ export async function findApplicableStructure(
   return q.executeTakeFirst();
 }
 
-export async function structureItems(db: Database | Tx, structureId: number) {
+async function structureItems(db: Database | Tx, structureId: number) {
   return db.selectFrom('fee_structure_items').selectAll().where('fee_structure_id', '=', structureId).orderBy('course_year').orderBy('id').execute();
 }
 
