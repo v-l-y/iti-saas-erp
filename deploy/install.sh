@@ -3,6 +3,8 @@
 #   sudo bash install.sh app.yourdomain.in you@yourdomain.in
 # Safe to run again: it keeps the existing .env, database and Nginx site.
 set -euo pipefail
+# MySQL ignores a settings file that everyone may write.
+umask 022
 DOMAIN=${1:-}
 EMAIL=${2:-}
 REPO=${REPO:-https://github.com/v-l-y/iti-saas-erp}
@@ -14,6 +16,8 @@ APP=$HOME_DIR/app
 grep -q 'VERSION_ID="24.04"' /etc/os-release || { echo "This script is for Ubuntu 24.04."; exit 2; }
 step() { printf '\n== %s\n' "$*"; }
 as_erp() { sudo -u erp -H "$@"; }
+# npm sometimes gives up on a slow network; the second try takes from its cache what is already there.
+build() { as_erp npm ci --no-fund --no-audit || as_erp npm ci --no-fund --no-audit; as_erp npm run build; }
 
 step "Packages"
 export DEBIAN_FRONTEND=noninteractive
@@ -55,6 +59,7 @@ SQL
   install -o erp -g erp -m 600 /dev/null $APP/backend/.env.new
   cat > $APP/backend/.env.new <<ENV
 NODE_ENV=production
+HOST=127.0.0.1
 PORT=3000
 DATABASE_URL=mysql://erp:$password@localhost/iti_erp
 DATABASE_SOCKET=/var/run/mysqld/mysqld.sock
@@ -76,8 +81,8 @@ ENV
 fi
 
 step "Build"
-(cd $APP/backend && as_erp npm ci --no-fund --no-audit && as_erp npm run build)
-(cd $APP/frontend && as_erp npm ci --no-fund --no-audit && as_erp npm run build)
+(cd $APP/backend && build)
+(cd $APP/frontend && build)
 tables=$(mysql -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'iti_erp'")
 if [ "$tables" = 0 ]; then (cd $APP/backend && as_erp npm run db:setup); fi
 
@@ -94,7 +99,8 @@ if [ ! -f /etc/nginx/sites-available/iti ]; then sed "s/DOMAIN/$DOMAIN/" $APP/de
 ln -sf /etc/nginx/sites-available/iti /etc/nginx/sites-enabled/iti
 rm -f /etc/nginx/sites-enabled/default
 nginx -t
-systemctl reload nginx
+systemctl enable -q nginx
+systemctl reload-or-restart nginx
 https=ok
 certbot --nginx -d "$DOMAIN" -m "$EMAIL" --agree-tos --no-eff-email --redirect -n || https=failed
 
@@ -115,4 +121,6 @@ Installed. Next:
 2. E-mail for invitations: SMTP_URL in $APP/backend/.env, then: systemctl enable --now iti-worker
 3. A second copy of the backup in another place: BACKUP_REMOTE, see docs/DEPLOYMENT.md section 6
 4. Try the backup now: systemctl start iti-backup iti-backup-check; journalctl -u iti-backup -u iti-backup-check -n 30
+5. Copy $APP/backend/.env to a safe place outside this server. After a restore on another server nobody with
+   two-step sign-in can sign in without its MFA_SECRET_KEY.
 NEXT

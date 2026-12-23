@@ -50,4 +50,6 @@
   cheque bounce, makeup eligibility, PRN cut-off ([list](testing/E2E_TEST_SUITE.md#automated-journeys))
 - [x] Whole flow tried by hand in a browser with the demo ITI, role by role, against the DGT and SIDH rules (24.12.2026)
 - [x] Second review of all code, tables and screens for unfinished, broken, repeated and unused parts (24.12.2026)
+- [x] Every action of every role tested in the browser with dummy data, and all 36 States and UTs up to the PRN (24.12.2026)
+- [x] Installation, update, restart, backup and full restore rehearsed on a fresh Ubuntu 24.04 (24.12.2026; HTTPS needs the real domain)
 - [ ] Pilot at one ITI for 1–2 months, then roll out to the remaining ITIs

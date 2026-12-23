@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-24 (every action tested by role)
+
+No migration. On a server that is already set up, copy the new lines of `deploy/nginx.conf` into `/etc/nginx/sites-available/iti`.
+
+### Added
+- Browser tests of every action of every role, of ITIs in three States, and an API test that takes a student to the PRN in all 36 States and UTs.
+- A test of every route with every built-in role, another organization and no sign-in.
+- A day can be taken out of the attendance calendar while nobody is marked on it.
+- Earlier corrections of a result are shown when marks are corrected by order.
+- Reference number of UPI, bank and cheque payments in the day book and its CSV.
+
+### Changed
+- A payment above the dues has to be confirmed as an advance, so a typing mistake is not taken as money received.
+- Server: the API listens only on the server itself (`HOST`), the web app is sent compressed, and an office with many users is no longer slowed down.
+
+### Fixed
+- A new or renamed institute appeared in the list at the top only after the page was loaded again.
+- The reason of a failed SIDH verification was saved but shown nowhere.
+- The message for a role that cannot be deleted did not say why; a payment error was shown twice.
+- `deploy/install.sh` stopped when Nginx was not running yet, and MySQL ignored the settings file under an open umask.
+- Runbook: the database made for a full restore gets the same collation as the original.
+
 ## 2026-12-24 (second review)
 
 No migration. Update the packages (`npm ci`) in `backend/` and `frontend/`.

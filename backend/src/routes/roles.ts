@@ -158,7 +158,7 @@ export function roleRoutes(app: FastifyInstance) {
     if (!role) throw notFound('Custom role');
     const used = await app.db.selectFrom('memberships').select('id').where('role_id', '=', roleId).limit(1).executeTakeFirst();
     const pending = await app.db.selectFrom('invitations').select('id').where('role_id', '=', roleId).where('accepted_at', 'is', null).limit(1).executeTakeFirst();
-    if (used || pending) throw new AppError(409, 'ROLE_IN_USE', 'This role has been given to staff or has pending invitations');
+    if (used || pending) throw new AppError(409, 'ROLE_IN_USE', 'This role has been given to a person or has a pending invitation, so it stays on record');
     await inTransaction(app.db, async (tx) => {
       await tx.deleteFrom('role_permissions').where('role_id', '=', roleId).execute();
       await tx.deleteFrom('roles').where('id', '=', roleId).execute();

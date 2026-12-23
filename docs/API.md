@@ -31,7 +31,7 @@ Every error has the same shape:
 | 409 | `DUPLICATE` | Unique key clash; `details.key` names it |
 | 409 | `IN_USE` | Record referenced elsewhere |
 | 409 | `LAST_ADMIN` | Revoking this membership would leave the organization without an active ORG_ADMIN |
-| 409 | `ROLE_IN_USE` | A custom role is assigned to staff or has pending invitations, so it cannot be deleted |
+| 409 | `ROLE_IN_USE` | A custom role was given to a person, now or earlier, or has a pending invitation, so it stays on record |
 | 409 | `INVITATION_SUPERSEDED` | The access was revoked after this invitation was sent |
 | 409 | `SUBSCRIPTION_CHANGED` | The subscription was renewed or changed after the page was loaded |
 | 410 | `INVITATION_EXPIRED` | Invitation past its expiry |
@@ -369,7 +369,7 @@ Active plans with billing cycle, price, limits and trial days. The onboarding fo
 | GET | `/orgs/:orgId/roles?institute_id=` | `members.view` | `{ roles: [{ id, code, name, scope, custom, permissions }], permissions: [{ code, module, description }] }` |
 | POST | `/orgs/:orgId/roles` | `members.manage` org-wide | `{ code, name, scope: ORGANIZATION\|INSTITUTE, permissions[], base_role_code? }`; built-in codes reserved |
 | PATCH | `/orgs/:orgId/roles/:roleId` | `members.manage` org-wide | `{ name?, permissions? }`; custom roles only (built-in → 404) |
-| DELETE | `/orgs/:orgId/roles/:roleId` | `members.manage` org-wide | `204`; refused while assigned or invited (`ROLE_IN_USE`) |
+| DELETE | `/orgs/:orgId/roles/:roleId` | `members.manage` org-wide | `204`; refused once given to a person, or while invited (`ROLE_IN_USE`) |
 | GET | `/orgs/:orgId/members/:membershipId/permissions` | `members.view` | `{ overrides: [{ permission_code, effect }] }` |
 | PUT | `/orgs/:orgId/members/:membershipId/permissions` | `members.manage` org-wide | `{ overrides: [{ permission_code, effect: GRANT\|DENY }] }` replaces all; not on yourself or an ORG_ADMIN |
 
@@ -669,10 +669,10 @@ Automatic messages are off until an institute switches them on. Rules: `docs/mod
 | Method | Path | Permission | What it does |
 |---|---|---|---|
 | GET | `/orgs/:orgId/fee-heads` | `fees.view` | List fee heads |
-| POST | `/orgs/:orgId/fee-heads` | `fees.manage` | Create: fee heads |
-| PATCH | `/orgs/:orgId/fee-heads/:headId` | `fees.manage` | Change the fee head |
+| POST | `/orgs/:orgId/fee-heads` | `fees.manage` org-wide | Create: fee heads |
+| PATCH | `/orgs/:orgId/fee-heads/:headId` | `fees.manage` org-wide | Change the fee head |
 | GET | `/orgs/:orgId/fee-structures` | `fees.view` | List fee structures |
-| POST | `/orgs/:orgId/fee-structures` | `fees.manage` | Create: fee structures |
+| POST | `/orgs/:orgId/fee-structures` | `fees.manage` org-wide | Create: fee structures |
 | GET | `/orgs/:orgId/fee-structures/:structureId` | `fees.view` | One fee structure with details |
 | PATCH | `/orgs/:orgId/fee-structures/:structureId` | `fees.manage` | Change the fee structure |
 | POST | `/orgs/:orgId/fee-structures/:structureId/activate` | `fees.manage` | Activate a draft structure |

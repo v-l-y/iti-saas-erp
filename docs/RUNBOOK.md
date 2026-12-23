@@ -139,8 +139,8 @@ sudo -u erp npm run -s backup:check -- /srv/iti/backups/<file>.sql.gz # a chosen
    `backups/uploads` back to `UPLOAD_DIR`, start both services:
 ```bash
 sudo systemctl stop iti-api iti-worker && sudo -u erp npm run -s backup
-erpsql -e "DROP DATABASE iti_erp; CREATE DATABASE iti_erp CHARACTER SET utf8mb4"
-zcat /srv/iti/backups/<file>.sql.gz | mysql --defaults-extra-file=/srv/iti/.my.cnf --default-character-set=utf8mb4 iti_erp
+erpsql -e "DROP DATABASE iti_erp; CREATE DATABASE iti_erp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+sudo zcat /srv/iti/backups/<file>.sql.gz | sudo mysql --defaults-extra-file=/srv/iti/.my.cnf --default-character-set=utf8mb4 iti_erp
 sudo -u erp cp -Rn /srv/iti/backups/uploads/. /srv/iti/uploads/
 sudo systemctl start iti-api iti-worker
 ```

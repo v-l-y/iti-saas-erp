@@ -16,12 +16,12 @@ import TabPanels from 'primevue/tabpanels';
 import Tabs from 'primevue/tabs';
 import Tag from 'primevue/tag';
 import { api } from '../api';
-import type { AttemptResult, ExamAttempt, ExamCycle, ResultList, ResultSubject, ResultTrainee } from '../api/types';
+import type { AttemptResult, ExamAttempt, ExamCycle, ResultCorrection, ResultList, ResultSubject, ResultTrainee } from '../api/types';
 import { useClasses } from '../classes';
 import CertificatesPanel from '../components/CertificatesPanel.vue';
 import FormAlert from '../components/FormAlert.vue';
 import { downloadCsv } from '../csv';
-import { indianToday } from '../format';
+import { formatDateTime, indianToday } from '../format';
 import { useAuthStore } from '../stores/auth';
 
 /** `marks` holds what is typed for each subject: a number, AB for absent, or nothing yet. */
@@ -49,6 +49,7 @@ const working = ref(false);
 const error = ref<unknown>(null);
 const success = ref('');
 const asking = ref<{ kind: 'correct' | 'remove'; row: Row; attempt: ExamAttempt } | null>(null);
+const history = ref<ResultCorrection[]>([]);
 const correction = ref({ subject: null as number | null, marks: '', order: '', reason: '' });
 
 const resultLabels = computed<Record<AttemptResult, string>>(() => ({ PENDING: t('Result awaited'), PASS: t('Pass'), FAIL: t('Fail'), ABSENT: t('Absent'), WITHHELD: t('Withheld') }));
@@ -158,9 +159,19 @@ const save = (declare: boolean) => act(async (at) => {
   return declare ? t('Result declared for {n} trainees.', { n: results.length }) : t('Marks saved for {n} trainees. The result is not declared yet.', { n: results.length });
 });
 
-function ask(kind: 'correct' | 'remove', row: Row): void {
+async function ask(kind: 'correct' | 'remove', row: Row): Promise<void> {
   correction.value = { subject: null, marks: '', order: '', reason: '' };
-  asking.value = { kind, row, attempt: row.current! };
+  history.value = [];
+  const attempt = row.current!;
+  asking.value = { kind, row, attempt };
+  const at = scope();
+  if (kind !== 'correct' || !at) return;
+  try {
+    const { corrections } = await api.listResultCorrections(at.org, at.inst, attempt.id);
+    if (asking.value?.attempt.id === attempt.id) history.value = corrections;
+  } catch (err) {
+    error.value = err;
+  }
 }
 const answer = () => act(async (at) => {
   const { kind, attempt } = asking.value!;
@@ -299,6 +310,14 @@ watch([courseYearId, cycleId], () => {
       <form v-if="asking" class="flex flex-column gap-2" novalidate @submit.prevent="answer">
         <h3 class="m-0">{{ asking.kind === 'correct' ? t('Correct the marks of {name}', { name: asking.row.student_name }) : t('Remove the exam entry of {name}', { name: asking.row.student_name }) }}</h3>
         <template v-if="asking.kind === 'correct'">
+          <DataTable v-if="history.length > 0" :value="history" data-key="id" data-testid="result-corrections">
+            <Column :header="t('Subject')" field="subject_name" />
+            <Column :header="t('Old marks')"><template #body="{ data }">{{ data.old_marks ?? 'AB' }}</template></Column>
+            <Column :header="t('New marks')"><template #body="{ data }">{{ data.new_marks ?? 'AB' }}</template></Column>
+            <Column :header="t('Order number')" field="order_reference" />
+            <Column :header="t('Reason')" field="reason" />
+            <Column :header="t('By')"><template #body="{ data }">{{ data.corrected_by_name }}<br /><small>{{ formatDateTime(data.corrected_at) }}</small></template></Column>
+          </DataTable>
           <label for="rs-subject">{{ t('Subject *') }}</label>
           <Select v-model="correction.subject" input-id="rs-subject" :options="correctable" option-label="label" option-value="value" />
           <label for="rs-marks">{{ t('New marks (AB for absent) *') }}</label>

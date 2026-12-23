@@ -44,6 +44,7 @@ import type {
   ExamFeePayment,
   ExamFeeType,
   FormativeSheet,
+  ResultCorrection,
   ResultList,
   ResultsSave,
   UploadedScan,
@@ -473,6 +474,8 @@ export const api = {
     request<{ training_start_date: string; expected_end_date: string; days: WorkingDay[] }>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/days${queryString({ month })}`),
   saveWorkingDays: (orgId: number, instId: number, courseYearId: number, days: { work_date: string; day_type: AttendanceDayType; remarks: string | null }[]) =>
     request<{ ok: true; saved: number }>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/days`, { method: 'PUT', body: { days } }),
+  deleteWorkingDay: (orgId: number, instId: number, courseYearId: number, date: string) =>
+    request<void>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/days/${date}`, { method: 'DELETE' }),
   fillWorkingDays: (orgId: number, instId: number, courseYearId: number, body: { from_date: string; to_date: string; weekly_off: number[] }) =>
     request<{ added: number }>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/days/fill`, { method: 'POST', body }),
   getDailyAttendance: (orgId: number, instId: number, courseYearId: number, date: string) =>
@@ -521,6 +524,8 @@ export const api = {
     request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/exams/results/${attemptId}/remove`, { method: 'POST', body: { reason } }),
   correctExamResult: (orgId: number, instId: number, attemptId: number, body: { trade_subject_id: number; marks_obtained: number | null; is_absent?: boolean; reason: string; order_reference: string }) =>
     request<{ ok: true; subject_result: string; result: AttemptResult }>(`/orgs/${orgId}/institutes/${instId}/exams/results/${attemptId}/corrections`, { method: 'POST', body }),
+  listResultCorrections: (orgId: number, instId: number, attemptId: number) =>
+    request<{ corrections: ResultCorrection[] }>(`/orgs/${orgId}/institutes/${instId}/exams/results/${attemptId}/corrections`),
   listCertificates: (orgId: number, instId: number, courseYearId: number) =>
     request<{ course_years: number; trainees: CertificateTrainee[] }>(`/orgs/${orgId}/institutes/${instId}/exams/certificates${queryString({ course_year_id: courseYearId })}`),
   addCertificate: (orgId: number, instId: number, body: { enrollment_id: number; certificate_type: CertificateType; course_year?: number; certificate_number?: string | null; issue_date?: string | null; received_at?: string | null; file: UploadedScan }) =>

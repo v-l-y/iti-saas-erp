@@ -215,6 +215,7 @@ async function save(): Promise<void> {
         mis_code: form.value.mis_code.trim(),
       };
       await api.createInstitute(auth.activeOrgId, body);
+      await auth.loadInstitutes();
       await router.push({ name: 'institutes', query: { created: '1' } });
     } else {
       if (instituteId.value === null) throw new Error(t('Invalid institute id'));
@@ -223,6 +224,7 @@ async function save(): Promise<void> {
         status: form.value.status,
       };
       await api.updateInstitute(auth.activeOrgId, instituteId.value, body);
+      await auth.loadInstitutes();
       await router.push({ name: 'institutes', query: { saved: '1' } });
     }
   } catch (err) {
