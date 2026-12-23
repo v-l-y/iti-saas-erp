@@ -52,6 +52,9 @@ flowchart TD
    student across the platform. Opening the fee account happens here (see [FEE.md](FEE.md)).
 6. **SIDH verification** (`trainee_verifications`) — consent required before Aadhaar e-KYC; Non-Aadhaar
    needs the Nodal ITI MIS code and reason; VERIFIED needs the PRN. ACTIVE enrollment needs the PRN.
+   **Check the list** on the Enrollments page gives the trainees of a batch in the fields of SIDH Annexure-IV, with what is
+   still wrong for each, and saves the ready ones as CSV or JSON. The Aadhaar number is always empty and is added on SIDH.
+   SIDH has no public API, so `sidh_sync_log` is reserved and not written yet.
 7. **Cut-off** — after `prn_cutoff_date`, enrollments without PRN become DEACTIVATED. They keep the seat until
    withdrawn, because a late PRN can still activate them.
 8. **End states** — completion, withdrawal, cancellation, transfer (new enrollment with

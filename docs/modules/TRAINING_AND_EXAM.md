@@ -10,6 +10,9 @@ DGT sessions and intakes are global masters (`academic_sessions`, `academic_inta
 links a trade unit to an intake as a **batch**; `batch_course_years` holds Year 1 and Year 2 (Year 2
 links to the next session's REGULAR intake).
 
+The platform team enters further dates of DGT or a State under Masters > Calendar, each with its order. They appear on the
+dashboard of every ITI; a HOLIDAY is taken out when an instructor fills the working days of a month.
+
 ## Attendance
 
 - Working days per batch course year in `batch_working_days` (holidays excluded; the State SSDEC

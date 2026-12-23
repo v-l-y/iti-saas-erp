@@ -34,7 +34,7 @@
 | Students and documents (Aadhaar last-4 only, SIDH fields) | Students | SIDH Revised Trainee Verification Schedule (Annexure-II) | Ready |
 | Batches, admissions, approvals | Batches, Admissions | CTS admission rules, ITICAT, Bihar seat rules | Ready |
 | Enrollments, SIDH verification, PRN, withdrawal, transfer | Enrollments | PRN/cut-off, Non-Aadhaar nodal ITI, consent-before-KYC | Ready |
-| Fee setup, normative caps, accounts, collection, drawers, approvals, reports | Fee setup … Fee reports | Normative fee cap; category-wise structures; refundable caution deposit | Ready (cap check and ledger rules enforced in API/DB) |
+| Fee setup, normative caps, accounts, collection, drawers, approvals, reports | Fee setup … Fee reports, printed receipt | Normative fee cap; category-wise structures; refundable caution deposit | Ready (cap check and ledger rules enforced in API/DB) |
 | Training, attendance, formative assessment, exam eligibility | `/attendance`, `/assessment`, `/exams` | DGT Mains/Supplementary guidelines, CTS 2.0 curricula | Built |
 | AITT results, certificates | Results and certificates | DGT Mains/Supplementary guidelines, CTS 2.0 curricula | Ready |
 | Compliance workflow: affiliation events, DST MoU, NIMS/IPRN, compliance records, grading | Compliance | Affiliation Norms 2025, DST policy, NIMS guidelines | Ready |
@@ -174,6 +174,7 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 | `fees.spec.ts` | Bounced cheque, waiver, Year 2 fee |
 | `admission.spec.ts` | Missing documents at approval; seats by reservation category |
 | `attendance.spec.ts`, `exam.spec.ts`, `results.spec.ts` | Attendance and makeup; marks to hall ticket; result, supplementary, correction, certificate |
+| `oversight.spec.ts` | Cash drawer from opening to closing, printed receipt, due date of a batch and defaulters, audit log, SIDH list |
 | `refund.spec.ts` | Caution money: settled by one person, paid by another |
 | `compliance.spec.ts`, `dashboard.spec.ts` | Instructors, MoU, renewals; dashboard and automatic messages |
 | `platform.spec.ts`, `app.spec.ts` | New customer, invoice, suspension, masters; sign-in, institute, seat matrix, Hindi |
@@ -1057,12 +1058,12 @@ These items need a product/regulatory decision before the related case can be fu
 | # | Gap / risk | Related cases | Action |
 |---|---|---|---|
 | 1 | Training, exam, results, certificates, compliance and billing are built, but not yet tried with real data of an ITI | TC-TRN-*, TC-EXM-*, TC-RES-*, TC-CMP-*, TC-ACC-05 | Run them in the pilot |
-| 2 | `horizontal_quota_id` exists in admission API/DB but no master API/UI lists horizontal quotas | TC-ADM-03 | QA can test via seeded IDs/API; UI gap logged as enhancement |
+| 2 | Closed: quotas are kept under Platform masters > States and chosen in the admission form | TC-ADM-03 | Test in the screen |
 | 3 | Normative fee escalation method is `NOT_SPECIFIED`; yearly amount must be confirmed per state | TC-SAAS-04, TC-FS-04 | Use only confirmed `normative_fee_yearly` data in tests; never assume simple/compound |
 | 4 | Bihar Govt fee amounts and some categories (e.g. RCG, caution deposit) come from undated state pages | TC-FS-05, TC-MST-03 | Confirm current DET notification before UAT; keep amounts in seed data |
-| 5 | SIDH upload/sync is not a direct API call in current build | TC-STU-06, TC-EXM-03 | Treat SIDH file generation/upload as manual step with evidence |
+| 5 | SIDH upload/sync is not a direct API call in current build | TC-STU-06, TC-EXM-03 | Enrollments > Check the list gives the CSV/JSON of Annexure-IV; the upload itself is a manual step with evidence |
 | 6 | The PRN cut-off job runs once a day in the worker | TC-ENR-07 | Start the worker in the test environment before this case |
-| 7 | Supplementary 2026 circular (Dec 2026) is a scanned PDF and not yet read into rules | TC-EXM-04, TC-EXM-05 | Read before finalizing supplementary cases; update expected results |
+| 7 | Closed: the Supplementary 2026 order and its Revision 2.0 are read (`REGULATORY_COMPLIANCE.md`) and loaded as an exam cycle | TC-EXM-04, TC-EXM-05 | Test with the cycle of the DGT masters |
 | 8 | Fee dues versus exam/NTC blocking is a project decision | TC-EXM-01, TC-RES-03 | Confirm policy with product owner; keep as configurable assumption |
 | 9 | Affiliation orders and gradings are entered by hand from the paper or the portal | TC-INS-04, TC-CMP-01/02/07 | Test with real order numbers and scans |
 | 10 | Browsers, SIDH portal availability, and MySQL test DB needed for Playwright | All Ready cases | Provision staging DB (`E2E_DATABASE_URL`); run browser matrix per release |

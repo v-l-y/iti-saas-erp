@@ -24,12 +24,15 @@ invoice, for example after a promise or for a free plan.
 stateDiagram-v2
   [*] --> TRIALING
   [*] --> ACTIVE
-  TRIALING --> ACTIVE: payment
-  TRIALING --> EXPIRED: trial ends unpaid
-  ACTIVE --> PAST_DUE: invoice overdue
-  PAST_DUE --> ACTIVE: paid
-  PAST_DUE --> CANCELLED
-  ACTIVE --> CANCELLED
+  TRIALING --> ACTIVE: renewed or invoice paid
+  TRIALING --> EXPIRED: trial over
+  ACTIVE --> PAST_DUE: paid period over
+  PAST_DUE --> ACTIVE: renewed or invoice paid
+  PAST_DUE --> EXPIRED: grace days over
+  EXPIRED --> ACTIVE: renewed or invoice paid (new row)
+  TRIALING --> CANCELLED: organization closed
+  ACTIVE --> CANCELLED: organization closed
+  PAST_DUE --> CANCELLED: organization closed
 ```
 
 Only one live subscription (TRIALING/ACTIVE/PAST_DUE) per organization (database-enforced). When an
@@ -88,4 +91,11 @@ between 9 and 19 o'clock in India. The screen shows the last 100 messages with m
 
 One page for all institutes a person can see: trainees and sanctioned seats, trainees without PRN, applications to decide,
 attendance of today, fees collected and outstanding, and compliance items. A figure stays empty where the person lacks the
-permission for it, and the totals leave it out as well.
+permission for it, and the totals leave it out as well. Below the figures stand the dates of DGT and the State for the
+next four months: exam cycles, intakes, PRN cut-offs, and what the platform team enters under Masters > Calendar.
+
+## Audit log (implemented)
+
+**Audit log** in the menu (`audit.view`): who changed what and when, with the values before and after, refused attempts
+included. Filters by person, action, date and outcome; one click shows everything about the same record. Someone with an
+institute role sees only that institute. There is no way to change or delete an entry.
