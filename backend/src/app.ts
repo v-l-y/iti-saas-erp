@@ -9,6 +9,7 @@ import { admissionRoutes } from './routes/admissions.js';
 import { registerAssessmentRoutes } from './routes/assessment.js';
 import { registerAttendanceRoutes } from './routes/attendance.js';
 import { registerCertificateRoutes } from './routes/certificates.js';
+import { registerComplianceRoutes } from './routes/compliance.js';
 import { registerExamRoutes } from './routes/exams.js';
 import { registerFeeAccountRoutes } from './routes/fee-accounts.js';
 import { registerFeeApprovalRoutes } from './routes/fee-approvals.js';
@@ -68,6 +69,7 @@ export async function buildApp(config: Config, db: Database = createDatabase(con
   registerExamRoutes(app, config);
   registerResultRoutes(app, config);
   registerCertificateRoutes(app, config);
+  registerComplianceRoutes(app, config);
 
   return app;
 }

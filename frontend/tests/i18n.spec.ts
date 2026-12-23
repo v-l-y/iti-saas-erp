@@ -32,6 +32,13 @@ describe('Hindi translation', () => {
     expect(missingHindi(keys)).toEqual([]);
   });
 
+  it('has a Hindi entry for every fixed message of the API', () => {
+    const messages = files(join(import.meta.dirname, '..', '..', 'backend', 'src')).flatMap((file) =>
+      [...readFileSync(file, 'utf8').matchAll(/AppError\(\d+, '[A-Z_]+',\s*'((?:[^'\\]|\\.)*)'/g)].map((m) => m[1]!.replace(/\\'/g, "'")));
+    expect(messages.length).toBeGreaterThan(200);
+    expect(missingHindi(messages)).toEqual([]);
+  });
+
   it('switches language and fills placeholders', () => {
     setLocale('hi');
     expect(t('Sign in')).not.toBe('Sign in');

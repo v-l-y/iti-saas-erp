@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-23 (institute compliance)
+
+### Added
+- Compliance screen: what is due, instructors with NIMS and IPRN, DST MoUs, affiliation applications and orders, DGT
+  grading, and inspection records with files.
+- Hindi for every message of the server. A test fails when one is missing.
+
+### Changed
+- A DST unit admits only while an approved MoU is running. Private candidates need a government ITI graded 2.0 or more.
+- Suspending or de-affiliating a trade unit needs an order reference.
+
 ## 2026-12-23 (exam results and certificates)
 
 Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` (migration `0005`).

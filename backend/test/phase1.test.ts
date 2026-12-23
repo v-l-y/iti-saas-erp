@@ -587,7 +587,8 @@ describe('review fixes', () => {
     expect(to7.json().error.code).toBe('SHIFT_NOT_ALLOWED');
     const to3 = await app.inject({ method: 'PATCH', url: `${base}/trade-units/${unitId}`, headers: auth(token), payload: { sidh_shift_no: 3 } });
     expect(to3.json().error.code).toBe('THIRD_SHIFT_DST_ONLY');
-    expect((await app.inject({ method: 'PATCH', url: `${base}/trade-units/${unitId}`, headers: auth(token), payload: { status: 'DE_AFFILIATED' } })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'PATCH', url: `${base}/trade-units/${unitId}`, headers: auth(token), payload: { status: 'DE_AFFILIATED' } })).json().error.code).toBe('ORDER_REQUIRED');
+    expect((await app.inject({ method: 'PATCH', url: `${base}/trade-units/${unitId}`, headers: auth(token), payload: { status: 'DE_AFFILIATED', affiliation_order_ref: 'DGT/2026/9' } })).statusCode).toBe(200);
     const revive = await app.inject({ method: 'PATCH', url: `${base}/trade-units/${unitId}`, headers: auth(token), payload: { status: 'ACTIVE' } });
     expect(revive.json().error.code).toBe('UNIT_DE_AFFILIATED');
     // shift 8 (6-month session II third shift) needs DST

@@ -7,6 +7,8 @@ import { audit } from '../audit.js';
 import { authorize } from '../auth/context.js';
 import { inTransaction, insertedId } from '../db/index.js';
 import { AppError, notFound } from '../errors.js';
+import { indianDate } from '../dates.js';
+import { thirdShiftCodes } from '../services/compliance.js';
 import { defined, id, instParams, isoDate } from './params.js';
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM');
@@ -79,8 +81,7 @@ async function validateTradeUnit(db: Database, config: Config, next: UnitState, 
   if ([6, 7, 8].includes(next.sidh_shift_no) && trade.duration_months !== 6) {
     throw new AppError(422, 'SHIFT_NOT_ALLOWED', 'SIDH shifts 6, 7, 8 are only for 6-month trades (session II)');
   }
-  const thirdShifts = config.THIRD_SHIFT_SIDH_CODES.split(',').map((s) => Number(s.trim())).filter(Boolean);
-  if (thirdShifts.includes(next.sidh_shift_no) && next.training_mode !== 'DST') {
+  if (thirdShiftCodes(config).includes(next.sidh_shift_no) && next.training_mode !== 'DST') {
     throw new AppError(422, 'THIRD_SHIFT_DST_ONLY', 'A third-shift unit is allowed only in DST mode');
   }
   if (before?.status === 'DE_AFFILIATED' && next.status !== 'DE_AFFILIATED') {
@@ -121,6 +122,12 @@ export function setupRoutes(app: FastifyInstance, config: Config) {
         'u.affiliation_body', 'u.training_mode', 'u.affiliation_order_ref', 'u.affiliated_from', 'u.affiliated_to',
         'u.sanctioned_seats', 'u.status',
       ])
+      .select((eb) => eb.selectFrom('instructor_assignments as a')
+        .innerJoin('staff_members as m', (j) => j.onRef('m.institute_id', '=', 'a.institute_id').onRef('m.id', '=', 'a.staff_member_id'))
+        .select(({ fn }) => fn.count<number>('a.staff_member_id').distinct().as('n'))
+        .whereRef('a.trade_unit_id', '=', 'u.id').where('a.nims_mapping_status', '=', 'MAPPED').where('m.status', '=', 'ACTIVE')
+        .where((w) => w.or([w('a.assigned_to', 'is', null), w('a.assigned_to', '>=', indianDate())]))
+        .as('nims_mapped_instructors'))
       .where('u.institute_id', '=', instId)
       .orderBy('t.name')
       .orderBy('u.sidh_shift_no')
@@ -233,7 +240,7 @@ export function setupRoutes(app: FastifyInstance, config: Config) {
 
   app.patch('/orgs/:orgId/institutes/:instId/trade-units/:unitId', async (request) => {
     const { orgId, instId, unitId } = unitParams.parse(request.params);
-    await authorize(request, orgId, instId, 'setup.manage');
+    const { user } = await authorize(request, orgId, instId, 'setup.manage');
     const changes = defined(unitUpdate.parse(request.body));
     if (Object.keys(changes).length === 0) throw new AppError(422, 'NOTHING_TO_UPDATE', 'No fields to update');
     await inTransaction(app.db, async (tx) => {
@@ -241,6 +248,11 @@ export function setupRoutes(app: FastifyInstance, config: Config) {
       if (!before) throw notFound('Trade unit');
       const current: UnitState = { cts_trade_id: Number(before.cts_trade_id), sidh_shift_no: before.sidh_shift_no, training_mode: before.training_mode, status: before.status };
       await validateTradeUnit(tx, config, { ...current, ...changes } as UnitState, current);
+      if (changes.status && changes.status !== before.status) {
+        // Suspension and de-affiliation come by an order; the history keeps which one.
+        if (!changes.affiliation_order_ref) throw new AppError(422, 'ORDER_REQUIRED', 'Enter the number and date of the order');
+        await tx.insertInto('trade_unit_affiliation_history').values({ organization_id: orgId, institute_id: instId, trade_unit_id: unitId, previous_status: before.status, new_status: changes.status, affiliation_order_ref: changes.affiliation_order_ref, effective_date: indianDate(), changed_by: user.id }).execute();
+      }
       await tx.updateTable('trade_units').set(changes).where('id', '=', unitId).where('institute_id', '=', instId).execute();
       await audit(tx, request, { organizationId: orgId, instituteId: instId, action: 'TRADE_UNIT_UPDATED', entityType: 'trade_unit', entityId: unitId, oldData: before, newData: changes });
     });

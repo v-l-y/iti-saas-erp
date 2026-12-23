@@ -13,7 +13,12 @@ import type {
   AttendanceSummary,
   WorkingDay,
   AttemptResult,
+  AffiliationEvent,
   CertificateTrainee,
+  ComplianceOverview,
+  ComplianceRecord,
+  DstMou,
+  InstituteStaff,
   CertificateType,
   EligibilityList,
   ExamCycle,
@@ -120,6 +125,8 @@ function queryString(params: Record<string, string | number | boolean | undefine
   const text = query.toString();
   return text ? `?${text}` : '';
 }
+
+const complianceUrl = (orgId: number, instId: number) => `/orgs/${orgId}/institutes/${instId}/compliance`;
 
 export const api = {
   // Auth
@@ -440,6 +447,17 @@ export const api = {
     request<{ url: string; expires_at: string }>(`/orgs/${orgId}/institutes/${instId}/exams/certificates/${certificateId}/file`),
   completeEnrollments: (orgId: number, instId: number, enrollmentIds: number[]) =>
     request<{ ok: true; completed: number }>(`/orgs/${orgId}/institutes/${instId}/enrollments/complete`, { method: 'POST', body: { enrollment_ids: enrollmentIds } }),
+
+  // Institute compliance: instructors and NIMS, DST, affiliation, records
+  getComplianceOverview: (orgId: number, instId: number) => request<ComplianceOverview>(`${complianceUrl(orgId, instId)}/overview`),
+  listInstituteStaff: (orgId: number, instId: number) => request<{ staff: InstituteStaff[] }>(`${complianceUrl(orgId, instId)}/staff`),
+  listDstMous: (orgId: number, instId: number) => request<{ mous: DstMou[] }>(`${complianceUrl(orgId, instId)}/dst-mous`),
+  listAffiliationEvents: (orgId: number, instId: number) => request<{ events: AffiliationEvent[] }>(`${complianceUrl(orgId, instId)}/affiliation-events`),
+  listComplianceRecords: (orgId: number, instId: number) => request<{ records: ComplianceRecord[] }>(`${complianceUrl(orgId, instId)}/records`),
+  /** Every change on the compliance screen: `path` is below `/compliance`. */
+  saveCompliance: (orgId: number, instId: number, method: 'POST' | 'PUT' | 'PATCH', path: string, body: object) =>
+    request<Record<string, unknown>>(`${complianceUrl(orgId, instId)}${path}`, { method, body }),
+  getComplianceFile: (orgId: number, instId: number, path: string) => request<{ url: string; expires_at: string }>(`${complianceUrl(orgId, instId)}${path}`),
 
   // Fee accounts
   listFeeAccounts: (orgId: number, instId: number, params: Record<string, string | number | boolean | undefined> = {}) =>

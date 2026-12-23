@@ -10,7 +10,7 @@ import type { MasterField } from '../views/masterFields';
 
 defineProps<{ title: string; fields: MasterField[]; saving: boolean; error: unknown }>();
 const values = defineModel<Record<string, string>>({ required: true });
-const emit = defineEmits<{ submit: []; cancel: [] }>();
+const emit = defineEmits<{ submit: []; cancel: []; file: [key: string, file: File | null] }>();
 
 function setCheck(key: string, on: boolean): void {
   values.value = { ...values.value, [key]: on ? '1' : '0' };
@@ -45,6 +45,14 @@ function setCheck(key: string, on: boolean): void {
               :model-value="values[field.key] === '1'"
               binary
               @update:model-value="setCheck(field.key, $event === true)"
+            />
+            <input
+              v-else-if="field.type === 'file'"
+              :id="`mf-${field.key}`"
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.webp"
+              class="block"
+              @change="emit('file', field.key, ($event.target as HTMLInputElement).files?.[0] ?? null)"
             />
             <InputText
               v-else

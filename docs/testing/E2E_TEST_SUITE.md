@@ -37,7 +37,7 @@
 | Fee setup, normative caps, accounts, collection, drawers, approvals, reports | Fee setup … Fee reports | Normative fee cap; category-wise structures; refundable caution deposit | Ready (cap check and ledger rules enforced in API/DB) |
 | Training, attendance, formative assessment, exam eligibility | `/attendance`, `/assessment`, `/exams` | DGT Mains/Supplementary guidelines, CTS 2.0 curricula | Built |
 | AITT results, certificates | Results and certificates | DGT Mains/Supplementary guidelines, CTS 2.0 curricula | Ready |
-| Compliance workflow: affiliation events, DST MoU, NIMS/IPRN, compliance records, grading | Partial data screens | Affiliation Norms 2025, DST policy, NIMS guidelines | Planned (Phase 3) |
+| Compliance workflow: affiliation events, DST MoU, NIMS/IPRN, compliance records, grading | Compliance | Affiliation Norms 2025, DST policy, NIMS guidelines | Ready |
 | Subscription billing and invoicing | Plans and organization subscription fields | GST / commercial (not a DGT rule) | Planned (Phase 3) |
 
 ### 2.2 Out of scope
@@ -183,9 +183,9 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 | M. Fee reports | TC-REP-01..05 | 5 | 0 | 0 |
 | N. Training, attendance, exam eligibility | TC-TRN-01..04, TC-EXM-01..05 | 8 | 1 | 0 |
 | O. Results, attempts, certificates | TC-RES-01..05 | 5 | 0 | 0 |
-| P. Compliance, affiliation, NIMS, DST | TC-CMP-01..07 | 0 | 0 | 7 |
+| P. Compliance, affiliation, NIMS, DST | TC-CMP-01..07 | 7 | 0 | 0 |
 | Q. Security, tenancy, UI, i18n, non-functional | TC-SYS-01..06, TC-UI-01..03 | 9 | 0 | 0 |
-| **Total** | **110 cases** | **97** | **2** | **11** |
+| **Total** | **110 cases** | **104** | **2** | **4** |
 
 ### A. Access, onboarding and SaaS platform
 
@@ -306,16 +306,16 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 2. Direct API POST/PATCH setup endpoints as AC1 → 403.
 3. PR1 edits setup for own institute → allowed; for other institute → 403.
 
-#### TC-INS-03 — Institute compliance records data entry (planned screens)
-- **Priority:** P1 | **Role:** PR1 | **Status:** Planned | **Regulation:** R-RECORDS, R-AFFIL
+#### TC-INS-03 — Institute compliance records data entry 
+- **Priority:** P1 | **Role:** PR1 | **Status:** Ready | **Regulation:** R-RECORDS, R-AFFIL
 - **Preconditions:** Compliance UI/API Phase 3.
 1. Add water test record with test date and next due date (3 months) → reminder date computed.
 2. Add fire safety certificate, structural audit, lease deed, electricity bill, salary proof → each stores validity and next due.
 3. Dashboard/list flags records due within configured window and overdue.
 4. Uploading a new record for same type supersedes old due date; history retained.
 
-#### TC-INS-04 — Affiliation events with order reference (planned)
-- **Priority:** P1 | **Role:** OA1/PA | **Status:** Planned | **Regulation:** R-AFFIL, R-DST, R-GRADE
+#### TC-INS-04 — Affiliation events with order reference
+- **Priority:** P1 | **Role:** OA1/PA | **Status:** Ready | **Regulation:** R-AFFIL, R-DST, R-GRADE
 1. Record affiliation process (add trade/unit, shifting, name change, merger, SCVT→NCVET, DST conversion, renewal, de-affiliation, grading, inspection) → draft allowed.
 2. Approve without order reference → rejected.
 3. Approve with DGT/SCVT order reference and date → status APPROVED, history entry, effective date.
@@ -893,16 +893,16 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 2. Direct edit without correction entry → blocked.
 3. Recompute result after correction; update marksheet status; audit contains order reference, authority and user.
 
-### P. Compliance, affiliation, NIMS and DST (planned)
+### P. Compliance, affiliation, NIMS and DST
 
 #### TC-CMP-01 — Affiliation validity and renewal reminder
-- **Priority:** P1 | **Role:** OA1/PA | **Status:** Planned (Phase 3) | **Regulation:** R-AFFIL
+- **Priority:** P1 | **Role:** OA1/PA | **Status:** Ready | **Regulation:** R-AFFIL
 1. Institute with affiliation valid 6 years and expiry within 1 year shows renewal reminder; past expiry flagged and restricts regulated actions as designed.
 2. Renewal application recorded before expiry with DGT/SCVT order → new validity date extended; history retained.
 3. Institute attempting admission/exam upload with expired affiliation blocked or warned per rule.
 
 #### TC-CMP-02 — DST MoU creation and validation
-- **Priority:** P0 | **Role:** PR1/OA1 | **Status:** Planned (Phase 3) | **Regulation:** R-DST, R-AFFIL
+- **Priority:** P0 | **Role:** PR1/OA1 | **Status:** Ready | **Regulation:** R-DST, R-AFFIL
 1. DST MoU for Engineering trade: industry details, employee count ≥40, turnover ≥₹1 crore, MoU start/end with duration ≥3 years, OJT plan file signed by Principal, Trade Instructor, Company Supervisor → draft/submit validation passes.
 2. Non-engineering: duration ≥2 years, ≥6 employees and ≥₹10 lakh turnover → passes; below thresholds rejected.
 3. MoU duration shorter than minimum, missing OJT plan file, missing signatures or missing MoU file → cannot submit (`required to submit`).
@@ -910,35 +910,35 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 5. Third-shift DST units cannot exceed base units; attempt exceeding rejected (or flagged by rule).
 
 #### TC-CMP-03 — Industry partner data checks (DB-level)
-- **Priority:** P1 | **Role:** PA/PR1 | **Status:** Planned (Phase 3) | **Regulation:** R-DST
+- **Priority:** P1 | **Role:** PA/PR1 | **Status:** Ready | **Regulation:** R-DST
 1. Engineering MoU with turnover below threshold or employees below 40 → rejected at submit/finalize.
 2. Non-engineering below ₹10 lakh turnover or <6 employees → rejected.
 3. OJT plan file must be attached; invalid/absent file id rejected.
 4. Audit records approver, order reference and validity dates.
 
 #### TC-CMP-04 — Instructor NIMS registration, Authorized ITI approval and IPRN
-- **Priority:** P0 | **Role:** PR1/OA1 | **Status:** Planned (Phase 3) | **Regulation:** R-NIMS
+- **Priority:** P0 | **Role:** PR1/OA1 | **Status:** Ready | **Regulation:** R-NIMS
 1. ITI adds instructor (staff member) and registers for NIMS → status registered/pending.
 2. Authorized ITI approves with IPRN → status APPROVED with IPRN; approval without IPRN rejected (DB rule).
 3. Instructor list shows NIMS status, IPRN, trade mapping status; alerts for instructors without IPRN.
 4. Instructor without IPRN cannot be mapped for seat matrix generation.
 
 #### TC-CMP-05 — Instructor assignment and seat matrix generation
-- **Priority:** P0 | **Role:** PR1/OA1 | **Status:** Planned (Phase 3) | **Regulation:** R-NIMS, R-SIDH-UNIT
+- **Priority:** P0 | **Role:** PR1/OA1 | **Status:** Ready | **Regulation:** R-NIMS, R-SIDH-UNIT
 1. Map approved instructor (valid IPRN) to trade unit/shift for session → mapping status ITSU/approved.
 2. Generate seat matrix from approved instructor mapping and unit capacity for session → seats per unit created; unit without mapped instructor gets no seats.
 3. Change instructor mapping after matrix generated → regeneration requires approval/audit; earlier admissions unaffected.
 4. Unmapped unit flagged in compliance dashboard.
 
 #### TC-CMP-06 — Compliance records and reminders
-- **Priority:** P1 | **Role:** PR1 | **Status:** Planned (Phase 3) | **Regulation:** R-RECORDS
+- **Priority:** P1 | **Role:** PR1 | **Status:** Ready | **Regulation:** R-RECORDS
 1. Record water test every 3 months, disinfection log, evacuation drill, structural audit, fire and structural safety certificate, lease deed, electricity bill, salary proof with due dates.
 2. Reminder appears before/at due date and overdue shown; uploading new test resets next due and keeps old record.
 3. Compliance dashboard filters by institute/type/status; permission requires `compliance.manage` for edits and `compliance.view` to view.
 4. Export/summary for inspection contains record dates and file links.
 
 #### TC-CMP-07 — Grading and private-candidate restriction
-- **Priority:** P1 | **Role:** PA/PR1 | **Status:** Planned (Phase 3) | **Regulation:** R-GRADE, R-AFFIL
+- **Priority:** P1 | **Role:** PA/PR1 | **Status:** Ready | **Regulation:** R-GRADE, R-AFFIL
 1. Record institute grading per session (score, grade, order reference) → saved; used for adding units/renewal checks.
 2. Govt ITI grade below 2.0 attempts to admit private candidate → blocked with regulatory message.
 3. Grading update with order reference audited; institute dashboard shows current grade.

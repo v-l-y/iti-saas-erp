@@ -1,5 +1,5 @@
 /** Field descriptions for the platform masters forms. Labels go through t(), so they are translated. */
-export type MasterFieldType = 'text' | 'number' | 'date' | 'select' | 'checkbox';
+export type MasterFieldType = 'text' | 'number' | 'date' | 'select' | 'checkbox' | 'file';
 
 export interface MasterField {
   key: string;
@@ -12,6 +12,8 @@ export interface MasterField {
   maxlength?: number;
   hint?: string;
   options?: { value: string; label: string }[];
+  /** The API takes a number, although the form holds text (an id chosen in a list). */
+  numeric?: boolean;
 }
 
 export const TRADE_FIELDS: MasterField[] = [

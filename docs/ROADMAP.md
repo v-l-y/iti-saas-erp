@@ -36,7 +36,7 @@
 7. [x] Exam results, supplementary attempts, corrections by order, marksheets, NTC and other certificates
 
 ## Phase 3 — Compliance and SaaS
-8. Instructors and NIMS mapping, DST MoUs, affiliation events, compliance records, grading
+8. [x] Instructors and NIMS mapping, DST MoUs, affiliation events, compliance records, grading
 9. SaaS billing: plans, subscriptions, GST invoices, usage limits
 10. Notifications (SMS/WhatsApp/email), organization-wide dashboards
 

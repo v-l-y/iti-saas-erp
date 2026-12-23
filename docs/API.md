@@ -153,6 +153,24 @@ Every error has the same shape:
 | 422 | `EXAM_FEE_TOO_LOW` | The amount is less than the fee of this exam cycle |
 | 422 | `EXAM_FEE_ALREADY_PAID` | This fee is already recorded for the trainee in this exam cycle |
 | 422 | `ELIGIBILITY_NOT_FINALISED` | Finalise the eligibility of this trainee first |
+| 422 | `DST_MOU_REQUIRED` | This DST unit has no approved MoU with an industry partner on the admission date |
+| 422 | `PRIVATE_CANDIDATE_GOVT_ONLY` | Only a government ITI can admit private candidates |
+| 422 | `GRADING_TOO_LOW` | Private candidates need a recorded DGT grading of 2.0 or more |
+| 422 | `ORDER_REQUIRED` | Enter the number and date of the order |
+| 422 | `STAFF_RELIEVED` | This staff member has left the institute |
+| 422 | `DATE_IN_FUTURE` | This date cannot be in the future |
+| 422 | `STAFF_NOT_INSTRUCTOR` | Only an instructor is registered on NIMS and mapped to units |
+| 422 | `IPRN_REQUIRED` | Enter the IPRN that NIMS issued on approval |
+| 422 | `DATES_REVERSED` | The end date cannot be before the start date |
+| 422 | `ASSIGNED_BEFORE_JOINING` | The assignment cannot start before the joining date |
+| 409 | `ALREADY_ASSIGNED` | This instructor already has this unit and subject |
+| 422 | `INSTRUCTOR_NOT_APPROVED` | Only an instructor approved on NIMS with an IPRN can be mapped to a unit |
+| 422 | `DST_MOU_TOO_SHORT` | The MoU must run at least 3 years for an engineering trade and 2 years for others |
+| 422 | `DST_INDUSTRY_TOO_SMALL` | The industry needs at least 40 employees and ₹1 crore turnover for an engineering trade, 6 employees and ₹10 lakh for others |
+| 422 | `DST_FILES_MISSING` | Upload the signed MoU and the OJT plan signed by the Principal, the instructor and the company first |
+| 422 | `EVENT_UNIT_REQUIRED` | Choose the trade unit this is about |
+| 422 | `EVENT_MERGER_INSTITUTE` | A merger needs the other institute of the organization it merges into |
+| 422 | `EVENT_NEW_VALUE_REQUIRED` | Enter the new name or the new address |
 | 422 | `ALREADY_PASSED` | This trainee has already passed this course year |
 | 422 | `PREVIOUS_RESULT_PENDING` | The result of the previous attempt is not declared yet |
 | 422 | `ATTEMPTS_EXHAUSTED` | One main and three supplementary attempts are used up |
@@ -523,6 +541,36 @@ Marks of one component:
 `null` removes a mark; trainees left out keep theirs. The maximum and the date belong to the component.
 Eligibility reasons: `ATTENDANCE`, `DECLARATION`, `FA`, `FA_INCOMPLETE`, `CBT_FEE`, `PRACTICAL_FEE`,
 `LEARNING_HOURS`, `OJT_HOURS`, `PRN`. The rules are in [modules/TRAINING_AND_EXAM.md](modules/TRAINING_AND_EXAM.md).
+
+## Institute compliance
+
+| Method | Path | Permission | What it does |
+|---|---|---|---|
+| GET | `/orgs/:orgId/institutes/:instId/compliance/overview` | `compliance.view` | Affiliation, gradings and everything the institute has to act on (reminders) |
+| PUT | `/orgs/:orgId/institutes/:instId/compliance/gradings` | `compliance.manage` | Record the DGT grading of a session |
+| GET | `/orgs/:orgId/institutes/:instId/compliance/staff` | `compliance.view` | Staff with NIMS status, IPRN and units |
+| POST | `/orgs/:orgId/institutes/:instId/compliance/staff` | `compliance.manage` | Add a staff member |
+| PATCH | `/orgs/:orgId/institutes/:instId/compliance/staff/:staffId` | `compliance.manage` | Change a staff member |
+| POST | `/orgs/:orgId/institutes/:instId/compliance/staff/:staffId/nims` | `compliance.manage` | Record the NIMS stage; approval needs the IPRN |
+| POST | `/orgs/:orgId/institutes/:instId/compliance/staff/:staffId/relieve` | `compliance.manage` | The staff member left; ends the assignments |
+| POST | `/orgs/:orgId/institutes/:instId/compliance/staff/:staffId/assignments` | `compliance.manage` | Give an instructor a trade unit and subject |
+| PATCH | `/orgs/:orgId/institutes/:instId/compliance/assignments/:assignmentId` | `compliance.manage` | Record the NIMS mapping, or end the assignment |
+| GET | `/orgs/:orgId/institutes/:instId/compliance/dst-mous` | `compliance.view` | DST MoUs with industry partners |
+| POST | `/orgs/:orgId/institutes/:instId/compliance/dst-mous` | `compliance.manage` | Add a DST MoU (draft) |
+| PATCH | `/orgs/:orgId/institutes/:instId/compliance/dst-mous/:mouId` | `compliance.manage` | Change a draft or rejected MoU |
+| POST | `/orgs/:orgId/institutes/:instId/compliance/dst-mous/:mouId/status` | `compliance.manage` | Submit, approve with the DGT order, reject or terminate |
+| PUT | `/orgs/:orgId/institutes/:instId/compliance/dst-mous/:mouId/files/:kind` | `compliance.manage` | Upload the MoU (`mou`) or the OJT plan (`ojt-plan`) |
+| GET | `/orgs/:orgId/institutes/:instId/compliance/dst-mous/:mouId/files/:kind` | `compliance.view` | Short-lived link to that file |
+| GET | `/orgs/:orgId/institutes/:instId/compliance/affiliation-events` | `compliance.view` | Applications and orders about the affiliation |
+| POST | `/orgs/:orgId/institutes/:instId/compliance/affiliation-events` | `compliance.manage` | Start an application (renewal, new unit, name change and others) |
+| POST | `/orgs/:orgId/institutes/:instId/compliance/affiliation-events/:eventId/status` | `compliance.manage` | Move it forward; approval needs the order and applies the change |
+| GET | `/orgs/:orgId/institutes/:instId/compliance/affiliation-events/:eventId/file` | `compliance.view` | Short-lived link to the order |
+| GET | `/orgs/:orgId/institutes/:instId/compliance/records` | `compliance.view` | Water tests, certificates, drills and other inspection records |
+| POST | `/orgs/:orgId/institutes/:instId/compliance/records` | `compliance.manage` | Add a record with its next due date |
+| GET | `/orgs/:orgId/institutes/:instId/compliance/records/:recordId/file` | `compliance.view` | Short-lived link to its file |
+| POST | `/orgs/:orgId/institutes/:instId/compliance/records/:recordId/remove` | `compliance.manage` | Remove a record entered by mistake |
+
+Uploads are PDF or photo, base64 in `content_base64`. Rules and sources: `docs/modules/COMPLIANCE.md`.
 
 ## Fees
 

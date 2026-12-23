@@ -258,6 +258,8 @@ export interface TradeUnit {
   affiliated_from: string | null;
   affiliated_to: string | null;
   sanctioned_seats: number;
+  /** Instructors mapped on NIMS in the instructor list. */
+  nims_mapped_instructors?: number;
   status: TradeUnitStatus;
 }
 
@@ -1302,3 +1304,101 @@ export interface CertificateTrainee extends AttendanceTrainee {
 }
 
 export type UploadedScan = { original_name: string; content_base64: string } | null;
+
+export type NimsStatus = 'NOT_REGISTERED' | 'REGISTERED' | 'SENT_BACK' | 'APPROVED' | 'REJECTED';
+export type StaffType = 'PRINCIPAL' | 'TRADE_INSTRUCTOR' | 'WORKSHOP_CALC_SCIENCE' | 'ENGINEERING_DRAWING' | 'EMPLOYABILITY_SKILLS' | 'OFFICE' | 'OTHER';
+export type SubjectRole = 'TRADE' | 'WORKSHOP_CALC_SCIENCE' | 'ENGINEERING_DRAWING' | 'EMPLOYABILITY_SKILLS';
+
+export interface InstructorAssignment {
+  id: number;
+  trade_unit_id: number;
+  trade_name: string;
+  unit_no: number;
+  sidh_shift_no: number;
+  subject_role: SubjectRole;
+  assigned_from: string;
+  assigned_to: string | null;
+  nims_mapping_status: 'NOT_MAPPED' | 'MAPPED' | 'UNMAPPED';
+}
+
+export interface InstituteStaff {
+  id: number;
+  employee_code: string;
+  full_name: string;
+  mobile: string;
+  staff_type: StaffType;
+  designation: string;
+  nims_status: NimsStatus;
+  authorized_iti_mis_code: string | null;
+  iprn: string | null;
+  joining_date: string;
+  relieving_date: string | null;
+  status: 'ACTIVE' | 'RELIEVED';
+  assignments: InstructorAssignment[];
+  [field: string]: unknown;
+}
+
+export interface DstMou {
+  id: number;
+  trade_unit_id: number;
+  trade_name: string;
+  unit_no: number;
+  sidh_shift_no: number;
+  industry_name: string;
+  industry_employees: number | null;
+  industry_avg_turnover: number | null;
+  mou_start_date: string;
+  mou_end_date: string;
+  dgt_order_reference: string | null;
+  status: 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'EXPIRED' | 'TERMINATED';
+  has_mou_file: boolean;
+  has_ojt_plan: boolean;
+  [field: string]: unknown;
+}
+
+export type AffiliationEventType = 'NEW_AFFILIATION' | 'ADD_TRADE_UNIT' | 'SHIFTING_LOCATION' | 'NAME_CHANGE' | 'MERGER' | 'SCVT_TO_NCVET_CONVERSION' | 'DST_CONVERSION' | 'RENEWAL' | 'DE_AFFILIATION' | 'GRADING' | 'INSPECTION' | 'OTHER';
+
+export interface AffiliationEvent {
+  id: number;
+  event_type: AffiliationEventType;
+  trade_name: string | null;
+  unit_no: number | null;
+  portal_application_no: string | null;
+  applied_on: string | null;
+  order_number: string | null;
+  order_date: string | null;
+  effective_date: string | null;
+  new_value: { official_name?: string; address_line?: string } | null;
+  status: 'DRAFT' | 'APPLIED' | 'UNDER_INSPECTION' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  remarks: string | null;
+  has_file: boolean;
+}
+
+export type ComplianceRecordType = 'WATER_QUALITY_TEST' | 'WATER_DISINFECTION_LOG' | 'EVACUATION_DRILL' | 'EVACUATION_TEAM_TRAINING' | 'STRUCTURAL_AUDIT' | 'STRUCTURAL_SAFETY_CERTIFICATE' | 'FIRE_SAFETY_CERTIFICATE' | 'LAND_LEASE_DEED' | 'ELECTRICITY_BILL' | 'STAFF_SALARY_PROOF' | 'GEO_TAGGED_PHOTOS' | 'OTHER';
+
+export interface ComplianceRecord {
+  id: number;
+  record_type: ComplianceRecordType;
+  title: string;
+  record_date: string;
+  valid_until: string | null;
+  next_due_date: string | null;
+  issued_by: string | null;
+  has_file: boolean;
+}
+
+export type ReminderCode = 'AFFILIATION_EXPIRED' | 'AFFILIATION_RENEWAL_DUE' | 'AFFILIATION_DATE_MISSING' | 'DST_MOU_MISSING' | 'DST_REAPPLY_DUE' | 'THIRD_SHIFT_EXCESS' | 'RECORD_OVERDUE' | 'RECORD_DUE' | 'INSTRUCTOR_NO_IPRN' | 'UNIT_NO_INSTRUCTOR';
+
+export interface Reminder {
+  code: ReminderCode;
+  urgent: boolean;
+  institute_id: number;
+  due_date: string | null;
+  subject: string | null;
+}
+
+export interface ComplianceOverview {
+  institute: { ownership: 'GOVT' | 'PRIVATE'; affiliation_granted_on: string | null; affiliation_valid_until: string | null };
+  gradings: { academic_session_id: number; session_label: string; grading_score: number; source_reference: string }[];
+  reminders: Reminder[];
+}

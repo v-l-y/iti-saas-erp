@@ -3,6 +3,8 @@ import { uniq, type makeWorld } from './helpers.js';
 
 type World = Awaited<ReturnType<typeof makeWorld>>;
 
+export const PDF = Buffer.from('%PDF-1.4 test').toString('base64');
+
 let mobileSeq = 500000;
 
 /** Helpers for a class whose training year (2025-09-01 to 2026-08-31) does not depend on the day the tests run. */
@@ -31,6 +33,18 @@ export async function makeTraining(w: World) {
     return res.statusCode === 204 ? null : res.json();
   }
 
+  /** An approved MoU for a DST unit, from before the training year. */
+  async function approvedMou(base: string, token: string, unitId: number) {
+    const { mouId } = await ok('POST', `${base}/compliance/dst-mous`, token, {
+      trade_unit_id: unitId, industry_name: 'Bihar Motors', industry_address: 'Industrial Area', industry_state_id: w.m.stateId, industry_employees: 40, industry_avg_turnover: 10_000_000,
+      mou_start_date: '2025-08-01', mou_end_date: '2028-07-31', conversion_type: 'NEW_UNIT',
+    });
+    for (const kind of ['mou', 'ojt-plan']) await ok('PUT', `${base}/compliance/dst-mous/${mouId}/files/${kind}`, token, { original_name: `${kind}.pdf`, content_base64: PDF });
+    await ok('POST', `${base}/compliance/dst-mous/${mouId}/status`, token, { action: 'submit' });
+    await ok('POST', `${base}/compliance/dst-mous/${mouId}/status`, token, { action: 'approve', dgt_order_reference: 'DGT/DST/2025/1' });
+    return mouId as number;
+  }
+
   async function makeClass(size = 2, trainingMode: 'REGULAR' | 'DST' = 'REGULAR', tradeId = w.m.trade2y) {
     const { orgId, token: admin } = await w.onboard('TRIAL');
     const instId = await w.addInstitute(orgId, admin);
@@ -38,6 +52,7 @@ export async function makeTraining(w: World) {
     const { shiftId } = await ok('POST', `${base}/shifts`, admin, { code: 'S1', name: 'First', start_time: '08:00', end_time: '14:00' });
     const unit = await ok('POST', `${base}/trade-units`, admin, { cts_trade_id: tradeId, shift_id: shiftId, sidh_shift_no: 1, unit_no: 1, affiliation_body: 'NCVT', training_mode: trainingMode, sanctioned_seats: 20 });
     await ok('PUT', `${base}/seat-matrix`, admin, { academic_session_id: sessionId, rows: [{ trade_unit_id: unit.tradeUnitId, seats_in_matrix: 20, mapped_instructors: 1 }] });
+    if (trainingMode === 'DST') await approvedMou(base, admin, unit.tradeUnitId);
     const { batchId } = await ok('POST', `${base}/batches`, admin, { trade_unit_id: unit.tradeUnitId, academic_intake_id: intakeId, seat_capacity: 20 });
     const enrollmentIds: number[] = [];
     for (let i = 0; i < size; i++) {
@@ -64,6 +79,6 @@ export async function makeTraining(w: World) {
     const of = async (i: number, cycle = '') => (await summary(cycle)).find((t) => t.enrollment_id === enrollmentIds[i])!;
     return { orgId, admin, instId, base, batchId, year, enrollmentIds, instructor, principal, accountant, mark, of };
   }
-  return { ok, makeClass, cycle };
+  return { ok, makeClass, approvedMou, cycle, intakeId, sessionId, categoryId };
 }
 export const code = (res: { json: () => { error: { code: string } } }) => res.json().error.code;

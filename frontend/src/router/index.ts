@@ -9,6 +9,7 @@ import AdmissionsView from '../views/AdmissionsView.vue';
 import AssessmentView from '../views/AssessmentView.vue';
 import AttendanceView from '../views/AttendanceView.vue';
 import BatchesView from '../views/BatchesView.vue';
+import ComplianceView from '../views/ComplianceView.vue';
 import EnrollmentsView from '../views/EnrollmentsView.vue';
 import ExamsView from '../views/ExamsView.vue';
 import FeeAccountsView from '../views/FeeAccountsView.vue';
@@ -174,6 +175,12 @@ export const router = createRouter({
           name: 'results',
           component: ResultsView,
           meta: { title: 'Results and certificates', permission: 'exam.view' },
+        },
+        {
+          path: 'compliance',
+          name: 'compliance',
+          component: ComplianceView,
+          meta: { title: 'Compliance', permission: 'compliance.view' },
         },
         {
           path: 'fee-setup',

@@ -339,6 +339,7 @@ watch(sessionId, () => {
                       :data-testid="`seat-instructors-${data.id}`"
                       @update:model-value="setDraft(data.id, 'instructors', $event ?? '')"
                     />
+                    <div class="text-sm">{{ t('{n} mapped in the instructor list', { n: data.nims_mapped_instructors ?? 0 }) }}</div>
                   </template>
                 </Column>
               </DataTable>

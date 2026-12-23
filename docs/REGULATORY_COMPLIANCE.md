@@ -63,25 +63,25 @@ rules are **Planned** even where the schema is ready.
 | Rule | Clause | Status | Where |
 |---|---|---|---|
 | Third shift only in DST mode | 2.1(iii); DGT de-affiliated 3rd-shift non-DST units [S9] | DB for shift 3; API for shift 3 and 8 (8 by assumption, see OPEN_QUESTIONS #2) | `chk_tu_third_shift_dst`, `THIRD_SHIFT_SIDH_CODES` |
-| DST: valid industry MoU mandatory | 4.3(i) | Planned | `dst_mous` |
+| DST: valid industry MoU mandatory | 4.3(i) | API (admission refused) | `dst_mous` |
 | DST MoU at least 3 years (engineering) / 2 years (non-engineering) | 4.3(vii) | DB | `chk_dst_dates` |
-| Reapply at least 6 months before MoU end | 4.3(viii) | Planned (reminder) | `dst_mous.mou_end_date` |
-| Third-shift DST units ≤ base units | 4.3(v) | Planned | `trade_units` |
-| Industry: ≥40 employees and ₹1 crore turnover (engineering, 3 years); ≥6 and ₹10 lakh (non-engineering, 2 years) | Table 13 | DB (figures required to submit); thresholds Planned | `chk_dst_turnover` |
+| Reapply at least 6 months before MoU end | 4.3(viii) | API (reminder) | `dst_mous.mou_end_date` |
+| Third-shift DST units ≤ base units | 4.3(v) | API (reminder) | `trade_units` |
+| Industry: ≥40 employees and ₹1 crore turnover (engineering, 3 years); ≥6 and ₹10 lakh (non-engineering, 2 years) | Table 13 | DB (figures required to submit) + API (thresholds) | `chk_dst_turnover` |
 | OJT plan signed by Principal, Trade Instructor, Company Supervisor | 4.3(x) | DB (file required to submit) | `dst_mous.ojt_plan_file_id` |
-| Affiliation valid 6 years; apply for renewal 1 year before expiry | 2.5.5.4(A)(ii), 3.6 | Data + Planned (reminder) | `institutes.affiliation_valid_until` |
+| Affiliation valid 6 years; apply for renewal 1 year before expiry | 2.5.5.4(A)(ii), 3.6 | Data + API (reminder) | `institutes.affiliation_valid_until` |
 | Process types: add trade/unit, shifting, name change, merger, SCVT→NCVET, renewal, de-affiliation | Chapter 3, Chapter 7 | DB (APPROVED needs an order) | `institute_affiliation_events` |
-| De-affiliation grounds include missing instructors and fees above the normative fee | 7.2(iv), 7.2(vi) | Planned | `instructor_assignments`, `normative_fee_caps` |
-| Records: water tests every 3 months, disinfection logs, evacuation drills, structural audits, fire and structural safety certificates, lease deed, electricity bills, salary proof | Chapter 10, Annexure 17 | Data (table) + Planned (reminders) | `institute_compliance_records` |
+| De-affiliation grounds include missing instructors and fees above the normative fee | 7.2(iv), 7.2(vi) | API (reminder for units without an instructor; fee cap) | `instructor_assignments`, `normative_fee_caps` |
+| Records: water tests every 3 months, disinfection logs, evacuation drills, structural audits, fire and structural safety certificates, lease deed, electricity bills, salary proof | Chapter 10, Annexure 17 | Data (table) + API (reminders) | `institute_compliance_records` |
 | Grading used for adding units and renewal | 2.5.5.4(B) | Data (table) | `institute_gradings` |
-| Only Government ITIs graded 2.0 and above may admit private candidates | [S10] | Planned | `institute_gradings` |
+| Only Government ITIs graded 2.0 and above may admit private candidates | [S10] | API | `institute_gradings` |
 
 ## Instructors (NIMS)
 
 | Rule | Source | Status | Where |
 |---|---|---|---|
-| All instructors registered on NIMS (SIDH) by the ITI; the instructor reports with original certificates to the Authorized ITI, which approves; NIMS then issues the IPRN | [S11] | DB (APPROVED needs an IPRN) | `staff_members.nims_status`, `iprn` |
-| Seat matrix generated from the mapping of approved instructors with a valid IPRN | [S12] | Data (table) + Planned (sync) | `trade_unit_seat_matrix`, `instructor_assignments.nims_mapping_status` |
+| All instructors registered on NIMS (SIDH) by the ITI; the instructor reports with original certificates to the Authorized ITI, which approves; NIMS then issues the IPRN | [S11] | DB (APPROVED needs an IPRN) + API | `staff_members.nims_status`, `iprn` |
+| Seat matrix generated from the mapping of approved instructors with a valid IPRN | [S12] | Data (typed from SIDH) + API (mapping needs approval) | `trade_unit_seat_matrix`, `instructor_assignments.nims_mapping_status` |
 
 ## Examination
 

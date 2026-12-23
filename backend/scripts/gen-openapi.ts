@@ -25,6 +25,7 @@ import { overrideBody, roleBody, roleUpdateBody } from '../src/routes/roles.js';
 import { seatMatrixBody, shiftBody, unitBody, unitUpdate } from '../src/routes/setup.js';
 import { attemptRemoveBody, correctionBody, resultsBody } from '../src/routes/results.js';
 import { certificateBody, certificateCancelBody, certificateHandOverBody, certificateReceiveBody } from '../src/routes/certificates.js';
+import { affiliationEventBody, affiliationEventStatusBody, assignmentBody, assignmentUpdate, complianceRecordBody, complianceRemoveBody, gradingBody, mouBody, mouFileBody, mouStatusBody, mouUpdate, nimsBody, relieveBody, staffMemberBody, staffMemberUpdate } from '../src/routes/compliance.js';
 
 type Json = Record<string, unknown>;
 
@@ -267,6 +268,29 @@ for (const [path, key, params] of masters) {
 
 // Admission, fee and platform routes: [method, path, tag, summary, body?]
 const routes: [string, string, string, string, z.ZodType?][] = [
+  ['get', '/orgs/:orgId/institutes/:instId/compliance/overview', 'Compliance', 'Affiliation, gradings and everything the institute has to act on (reminders)'],
+  ['put', '/orgs/:orgId/institutes/:instId/compliance/gradings', 'Compliance', 'Record the DGT grading of a session', gradingBody],
+  ['get', '/orgs/:orgId/institutes/:instId/compliance/staff', 'Compliance', 'Staff with NIMS status, IPRN and units'],
+  ['post', '/orgs/:orgId/institutes/:instId/compliance/staff', 'Compliance', 'Add a staff member', staffMemberBody],
+  ['patch', '/orgs/:orgId/institutes/:instId/compliance/staff/:staffId', 'Compliance', 'Change a staff member', staffMemberUpdate],
+  ['post', '/orgs/:orgId/institutes/:instId/compliance/staff/:staffId/nims', 'Compliance', 'Record the NIMS stage; approval needs the IPRN', nimsBody],
+  ['post', '/orgs/:orgId/institutes/:instId/compliance/staff/:staffId/relieve', 'Compliance', 'The staff member left; ends the assignments', relieveBody],
+  ['post', '/orgs/:orgId/institutes/:instId/compliance/staff/:staffId/assignments', 'Compliance', 'Give an instructor a trade unit and subject', assignmentBody],
+  ['patch', '/orgs/:orgId/institutes/:instId/compliance/assignments/:assignmentId', 'Compliance', 'Record the NIMS mapping, or end the assignment', assignmentUpdate],
+  ['get', '/orgs/:orgId/institutes/:instId/compliance/dst-mous', 'Compliance', 'DST MoUs with industry partners'],
+  ['post', '/orgs/:orgId/institutes/:instId/compliance/dst-mous', 'Compliance', 'Add a DST MoU (draft)', mouBody],
+  ['patch', '/orgs/:orgId/institutes/:instId/compliance/dst-mous/:mouId', 'Compliance', 'Change a draft or rejected MoU', mouUpdate],
+  ['post', '/orgs/:orgId/institutes/:instId/compliance/dst-mous/:mouId/status', 'Compliance', 'Submit, approve with the DGT order, reject or terminate', mouStatusBody],
+  ['put', '/orgs/:orgId/institutes/:instId/compliance/dst-mous/:mouId/files/:kind', 'Compliance', 'Upload the MoU (mou) or the OJT plan (ojt-plan)', mouFileBody],
+  ['get', '/orgs/:orgId/institutes/:instId/compliance/dst-mous/:mouId/files/:kind', 'Compliance', 'Short-lived link to that file'],
+  ['get', '/orgs/:orgId/institutes/:instId/compliance/affiliation-events', 'Compliance', 'Applications and orders about the affiliation'],
+  ['post', '/orgs/:orgId/institutes/:instId/compliance/affiliation-events', 'Compliance', 'Start an application (renewal, new unit, name change and others)', affiliationEventBody],
+  ['post', '/orgs/:orgId/institutes/:instId/compliance/affiliation-events/:eventId/status', 'Compliance', 'Move it forward; approval needs the order and applies the change', affiliationEventStatusBody],
+  ['get', '/orgs/:orgId/institutes/:instId/compliance/affiliation-events/:eventId/file', 'Compliance', 'Short-lived link to the order'],
+  ['get', '/orgs/:orgId/institutes/:instId/compliance/records', 'Compliance', 'Water tests, certificates, drills and other inspection records'],
+  ['post', '/orgs/:orgId/institutes/:instId/compliance/records', 'Compliance', 'Add a record with its next due date', complianceRecordBody],
+  ['get', '/orgs/:orgId/institutes/:instId/compliance/records/:recordId/file', 'Compliance', 'Short-lived link to its file'],
+  ['post', '/orgs/:orgId/institutes/:instId/compliance/records/:recordId/remove', 'Compliance', 'Remove a record entered by mistake', complianceRemoveBody],
   ['get', '/orgs/:orgId/students', 'Admissions', "List students"],
   ['post', '/orgs/:orgId/students', 'Admissions', "Add a trainee; the student code is numbered automatically", studentBody],
   ['get', '/orgs/:orgId/students/:studentId', 'Admissions', "One student with details"],

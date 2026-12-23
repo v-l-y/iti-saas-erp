@@ -8,6 +8,7 @@ import { inTransaction, insertedId, type Database, type Tx } from '../db/index.j
 import { indianDate } from '../dates.js';
 import type { Admissions } from '../db/types.js';
 import { AppError, forbidden, notFound } from '../errors.js';
+import { assertDstMou, assertPrivateCandidate } from '../services/compliance.js';
 import { openFeeAccount, type Money } from '../services/fees.js';
 import { signedFileUrl, storeUpload, uploadBodyLimit } from '../services/files.js';
 import { addMonths, batchTrade, trainingEnd } from '../services/results.js';
@@ -1007,6 +1008,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       await assertEligibility(tx, batch, student, admission.application_date);
       await assertTenthSubjects(tx, batch, student.tenth_subjects);
       assertDomicile(batch, admission.admission_mode, student.domicile_state_id);
+      if (admission.trainee_type === 'PRIVATE') await assertPrivateCandidate(tx, instId, batch.instituteOwnership);
       await assertSeatAvailable(tx, batch, true, true);
       await tx.updateTable('admissions').set({ status: 'SUBMITTED' }).where('id', '=', admissionId).execute();
       await addAdmissionHistory(tx, { orgId, instId, admissionId, from: admission.status, to: 'SUBMITTED', changedBy: user.id });
@@ -1047,6 +1049,8 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       await assertEligibility(tx, batch, student, admissionDate);
       await assertTenthSubjects(tx, batch, student.tenth_subjects);
       assertDomicile(batch, admission.admission_mode, student.domicile_state_id);
+      if (admission.trainee_type === 'PRIVATE') await assertPrivateCandidate(tx, instId, batch.instituteOwnership);
+      await assertDstMou(tx, instId, batch.tradeUnitId, admissionDate);
       // Bihar Govt ITIs admit only after medical fitness.
       if (batch.instituteOwnership === 'GOVT' && batch.stateCode === 'BR' && !medicalFitOn) {
         throw new AppError(422, 'MEDICAL_FITNESS_REQUIRED', 'Bihar government ITIs need a medical fitness date before approval');
