@@ -143,6 +143,20 @@ Every error has the same shape:
 | 422 | `ATTENDANCE_INCOMPLETE` | Mark every working day of this trainee first |
 | 422 | `ATTENDANCE_NOT_IN_MAKEUP_RANGE` | Makeup is only for attendance between the makeup limit and the minimum |
 | 422 | `MAKEUP_NOT_FINISHED` | The makeup classes have not ended yet |
+| 422 | `FA_MARKS_ABOVE_MAX` | Marks cannot be more than the maximum marks |
+| 422 | `FA_LOCKED` | These marks are already uploaded to SIDH and cannot be changed |
+| 422 | `ASSESSMENT_DATE_INVALID` | The assessment date must be after training started and not in the future |
+| 422 | `INDUSTRY_MARKS_DST_ONLY` | Only a DST batch has marks from the industry partner |
+| 422 | `EXAM_CYCLE_NOT_FOR_BATCH` | This exam cycle is for another training pattern |
+| 422 | `NIMI_DEPOSIT_GOVT_ONLY` | Only Government ITIs may deposit the exam fee in the NIMI account |
+| 422 | `PROOF_REQUIRED` | Attach the proof of the NIMI deposit |
+| 422 | `EXAM_FEE_TOO_LOW` | The amount is less than the fee of this exam cycle |
+| 422 | `EXAM_FEE_ALREADY_PAID` | This fee is already recorded for the trainee in this exam cycle |
+| 422 | `ELIGIBILITY_NOT_FINALISED` | Finalise the eligibility of this trainee first |
+| 422 | `ELIGIBILITY_OUTDATED` | The records of this trainee changed after finalising; finalise again |
+| 422 | `ELIGIBILITY_UPLOADED` | The eligibility of a trainee is already uploaded to SIDH; reopen it first |
+| 422 | `HALL_TICKET_NOT_ALLOWED` | A hall ticket is only for an eligible trainee whose eligibility is uploaded to SIDH |
+| 422 | `HALL_TICKET_ISSUED` | Remove the hall ticket number first |
 | 422 | `RECEIPT_VOID` | A void receipt cannot be printed as valid |
 | 422 | `NOTHING_TO_SETTLE` | There is nothing to refund on this fee account |
 | 422 | `OPEN_REFUND_EXISTS` | Pay or cancel the open refund of this fee account first |
@@ -444,6 +458,33 @@ Body fields are in [openapi.json](openapi.json); rules are in [modules/ADMISSION
 | PATCH | `/orgs/:orgId/institutes/:instId/attendance/makeups/:makeupId` | `exam.manage` | Complete or cancel planned makeup classes |
 
 Rules are in [modules/TRAINING_AND_EXAM.md](modules/TRAINING_AND_EXAM.md).
+
+## Assessment and exam
+
+| Method | Path | Permission | What it does |
+|---|---|---|---|
+| GET | `/orgs/:orgId/institutes/:instId/assessment/course-years/:courseYearId/marks` | `training.view` | Formative marks of a batch year: components, marks per trainee, total and percentage |
+| PUT | `/orgs/:orgId/institutes/:instId/assessment/course-years/:courseYearId/marks` | `training.manage` | Enter, change or remove the marks of one component |
+| GET | `/orgs/:orgId/institutes/:instId/exams/fees` | `exam.view` | Exam fee payments of an `exam_cycle_id`, with the trainees of each |
+| POST | `/orgs/:orgId/institutes/:instId/exams/fees` | `exam.manage` | Record a CBT or practical fee paid for one or many trainees, with the proof (base64) if any |
+| GET | `/orgs/:orgId/institutes/:instId/exams/fees/:paymentId/proof` | `exam.view` | Short-lived signed link to the proof |
+| POST | `/orgs/:orgId/institutes/:instId/exams/fees/:paymentId/cancel` | `exam.manage` | Remove a wrong entry, with a reason |
+| GET | `/orgs/:orgId/institutes/:instId/exams/eligibility` | `exam.view` | Hall-ticket eligibility of a class (query: exam cycle id and course year id) as the records are now, next to the finalised result |
+| POST | `/orgs/:orgId/institutes/:instId/exams/eligibility/finalise` | `exam.manage` | Save the result of the listed trainees, with learning hours and the declaration for makeup cases |
+| POST | `/orgs/:orgId/institutes/:instId/exams/eligibility/uploaded` | `exam.manage` | Mark finalised results as uploaded to SIDH; locks the formative marks |
+| PATCH | `/orgs/:orgId/institutes/:instId/exams/eligibility/:eligibilityId` | `exam.manage` | Enter or clear the hall ticket number |
+| POST | `/orgs/:orgId/institutes/:instId/exams/eligibility/:eligibilityId/reopen` | `exam.manage` | Undo the upload, with a reason; unlocks the formative marks |
+
+Marks of one component:
+```json
+{
+  "assessment_component": "Unit Test 1", "assessed_by_party": "ITI", "max_marks": 30, "assessed_on": "2026-01-10",
+  "marks": [{ "enrollment_id": 1, "marks_obtained": 24.5 }, { "enrollment_id": 2, "marks_obtained": null }]
+}
+```
+`null` removes a mark; trainees left out keep theirs. The maximum and the date belong to the component.
+Eligibility reasons: `ATTENDANCE`, `DECLARATION`, `FA`, `FA_INCOMPLETE`, `CBT_FEE`, `PRACTICAL_FEE`,
+`LEARNING_HOURS`, `OJT_HOURS`, `PRN`. The rules are in [modules/TRAINING_AND_EXAM.md](modules/TRAINING_AND_EXAM.md).
 
 ## Fees
 

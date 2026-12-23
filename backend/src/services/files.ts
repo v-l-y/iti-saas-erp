@@ -1,6 +1,8 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
-import { sep } from 'node:path';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { extname, join, resolve, sep } from 'node:path';
 import type { Config } from '../config.js';
+import { AppError } from '../errors.js';
 
 export function fileSignature(fileId: number, expires: number, config: Config): string {
   return createHmac('sha256', config.FILE_SIGNING_SECRET).update(`${fileId}.${expires}`).digest('hex');
@@ -17,6 +19,30 @@ export function detectFileType(content: Buffer): 'application/pdf' | 'image/jpeg
 
 export function isInside(root: string, path: string): boolean {
   return path.startsWith(root + sep);
+}
+
+/** Route body limit for a base64 upload of the largest accepted file. */
+export const uploadBodyLimit = (config: Config) => Math.ceil(config.MAX_UPLOAD_BYTES * 1.4) + 16 * 1024;
+
+/**
+ * Check an upload and write it to the upload folder. Returns the columns of its `files` row.
+ * The stored type comes from the content: the file is later shown in the browser from our own address.
+ */
+export async function storeUpload(config: Config, folder: string, originalName: string, contentBase64: string) {
+  const content = Buffer.from(contentBase64, 'base64');
+  if (content.length === 0) throw new AppError(422, 'EMPTY_FILE', 'The uploaded file is empty');
+  if (content.length > config.MAX_UPLOAD_BYTES) throw new AppError(422, 'FILE_TOO_LARGE', `Files are limited to ${config.MAX_UPLOAD_BYTES} bytes`);
+  const mimeType = detectFileType(content);
+  if (!mimeType) throw new AppError(422, 'UNSUPPORTED_FILE_TYPE', 'Upload a PDF, JPEG, PNG or WEBP file');
+  const sha256 = createHash('sha256').update(content).digest('hex');
+  const safeExt = extname(originalName).replace(/[^.A-Za-z0-9]/g, '').slice(0, 12);
+  const storageKey = `${folder}/${sha256}-${randomUUID()}${safeExt}`;
+  const root = resolve(config.UPLOAD_DIR);
+  const diskPath = resolve(join(root, storageKey));
+  if (!isInside(root, diskPath)) throw new AppError(422, 'INVALID_FILE_NAME', 'Invalid file name');
+  await mkdir(resolve(diskPath, '..'), { recursive: true });
+  await writeFile(diskPath, content);
+  return { storage_key: storageKey, original_name: originalName, mime_type: mimeType, size_bytes: content.length, sha256 };
 }
 
 export function signedFileUrl(fileId: number, config: Config): { url: string; expires_at: string } {

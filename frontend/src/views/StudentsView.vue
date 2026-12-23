@@ -14,6 +14,7 @@ import Tag from 'primevue/tag';
 import { api } from '../api';
 import { API_BASE_URL } from '../api/client';
 import type { District, DocType, Gender, PwdCategory, Qualification, ReservationCategory, State, Student, StudentBody, StudentDocument, TenthSubjects } from '../api/types';
+import { readAsBase64 } from '../api/upload';
 import FormAlert from '../components/FormAlert.vue';
 import ListPager from '../components/ListPager.vue';
 import { useAuthStore } from '../stores/auth';
@@ -335,15 +336,7 @@ async function uploadDocument(): Promise<void> {
   docUploading.value = true;
   try {
     const file = docFile.value;
-    const base64 = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const text = String(reader.result ?? '');
-        resolve(text.slice(text.indexOf(',') + 1));
-      };
-      reader.onerror = () => reject(new Error(t('Could not read the file.')));
-      reader.readAsDataURL(file);
-    });
+    const base64 = await readAsBase64(file);
     await api.uploadStudentDocument(auth.activeOrgId, selected.value.id, {
       doc_type: docType.value,
       original_name: file.name,

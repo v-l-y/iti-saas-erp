@@ -4,6 +4,7 @@ import type {
   AcademicSession,
   CreateOrgBody,
   District,
+  AssessmentParty,
   AttendanceCourseYear,
   AttendanceDailyRow,
   AttendanceDayType,
@@ -11,7 +12,11 @@ import type {
   AttendanceMonthlyRow,
   AttendanceSummary,
   WorkingDay,
+  EligibilityList,
   ExamCycle,
+  ExamFeePayment,
+  ExamFeeType,
+  FormativeSheet,
   Intake,
   Institute,
   InstituteCreateBody,
@@ -383,6 +388,30 @@ export const api = {
     request<{ makeupId: number }>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/makeups`, { method: 'POST', body }),
   updateMakeup: (orgId: number, instId: number, makeupId: number, body: { status: 'COMPLETED' | 'CANCELLED' }) =>
     request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/attendance/makeups/${makeupId}`, { method: 'PATCH', body }),
+
+  // Formative assessment, exam fee and eligibility
+  getFormativeMarks: (orgId: number, instId: number, courseYearId: number) =>
+    request<FormativeSheet>(`/orgs/${orgId}/institutes/${instId}/assessment/course-years/${courseYearId}/marks`),
+  saveFormativeMarks: (orgId: number, instId: number, courseYearId: number, body: { assessment_component: string; assessed_by_party: AssessmentParty; max_marks: number; assessed_on: string | null; marks: { enrollment_id: number; marks_obtained: number | null }[] }) =>
+    request<{ ok: true; saved: number; removed: number }>(`/orgs/${orgId}/institutes/${instId}/assessment/course-years/${courseYearId}/marks`, { method: 'PUT', body }),
+  listExamFees: (orgId: number, instId: number, examCycleId: number) =>
+    request<{ payments: ExamFeePayment[] }>(`/orgs/${orgId}/institutes/${instId}/exams/fees${queryString({ exam_cycle_id: examCycleId })}`),
+  recordExamFee: (orgId: number, instId: number, body: { exam_cycle_id: number; fee_type: ExamFeeType; payer_type: string; payment_channel: string; sidh_transaction_ref: string; paid_on: string; items: { enrollment_id: number; amount: number }[]; proof: { original_name: string; content_base64: string } | null }) =>
+    request<{ paymentId: number }>(`/orgs/${orgId}/institutes/${instId}/exams/fees`, { method: 'POST', body }),
+  getExamFeeProof: (orgId: number, instId: number, paymentId: number) =>
+    request<{ url: string; expires_at: string }>(`/orgs/${orgId}/institutes/${instId}/exams/fees/${paymentId}/proof`),
+  cancelExamFee: (orgId: number, instId: number, paymentId: number, reason: string) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/exams/fees/${paymentId}/cancel`, { method: 'POST', body: { reason } }),
+  getEligibility: (orgId: number, instId: number, courseYearId: number, examCycleId: number) =>
+    request<EligibilityList>(`/orgs/${orgId}/institutes/${instId}/exams/eligibility${queryString({ exam_cycle_id: examCycleId, course_year_id: courseYearId })}`),
+  finaliseEligibility: (orgId: number, instId: number, body: { exam_cycle_id: number; course_year_id: number; trainees: { enrollment_id: number; learning_hours?: number | null; ojt_hours?: number | null; declare_eligible?: boolean }[] }) =>
+    request<{ ok: true; results: { enrollment_id: number; status: string }[] }>(`/orgs/${orgId}/institutes/${instId}/exams/eligibility/finalise`, { method: 'POST', body }),
+  markEligibilityUploaded: (orgId: number, instId: number, body: { exam_cycle_id: number; course_year_id: number; enrollment_ids: number[] }) =>
+    request<{ ok: true; uploaded: number }>(`/orgs/${orgId}/institutes/${instId}/exams/eligibility/uploaded`, { method: 'POST', body }),
+  saveHallTicket: (orgId: number, instId: number, eligibilityId: number, hallTicketNumber: string | null) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/exams/eligibility/${eligibilityId}`, { method: 'PATCH', body: { hall_ticket_number: hallTicketNumber } }),
+  reopenEligibility: (orgId: number, instId: number, eligibilityId: number, reason: string) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/exams/eligibility/${eligibilityId}/reopen`, { method: 'POST', body: { reason } }),
 
   // Fee accounts
   listFeeAccounts: (orgId: number, instId: number, params: Record<string, string | number | boolean | undefined> = {}) =>

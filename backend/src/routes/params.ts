@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const id = z.coerce.number().int().positive();
 export const orgParams = z.object({ orgId: id });
 export const instParams = z.object({ orgId: id, instId: id });
+export const courseYearParams = z.object({ orgId: id, instId: id, courseYearId: id });
 
 export const pin = z.string().regex(/^[0-9]{6}$/, 'PIN code must be 6 digits');
 export const mobile = z.string().regex(/^[1-9][0-9]{9}$/, 'Mobile must be 10 digits without +91 or 0');

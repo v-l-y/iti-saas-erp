@@ -18,5 +18,7 @@ Items no public document answers. None needs a schema change: each is a value or
 | 12 | Is the 25th-week limit on transfers, with dues cleared, still in force? | Bihar DET | Transfer check in the API |
 | 13 | Exact text of the DGT re-admission order of 24.09.2025 (withdrawal, same trade, dropouts; scanned) | Read the order by hand | Re-admission checks in the API |
 | 14 | After a transfer, may the old seat be filled again if the trainee had a PRN? The API frees it | Bihar DET | `transfer` in the admission API |
+| 15 | Does SIDH accept a file for attendance and formative marks, and in what format? Until then the list is downloaded as plain CSV and typed in | SIDH helpdesk | Eligibility download |
+| 16 | Amount of the practical exam fee, and whether it is per trainee or per batch (the Mains 2026 guidelines require it but give no amount). The API accepts any amount per trainee | Bihar DET | Exam fee entry |
 
 Resolved items are moved to `REGULATORY_COMPLIANCE.md` with their source.

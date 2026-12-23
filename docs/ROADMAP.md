@@ -31,7 +31,8 @@
 
 ## Phase 2 — Training and examination
 5. [x] Working days, attendance (daily and monthly), makeup
-6. Formative assessment, exam cycles, exam fee, hall-ticket eligibility, SIDH upload
+6. [x] Formative assessment, exam cycles, exam fee, hall-ticket eligibility (figures are typed into SIDH; no
+   direct upload, because SIDH publishes no import format or API)
 7. Exam results, supplementary attempts, marksheets and NTC tracking
 
 ## Phase 3 — Compliance and SaaS

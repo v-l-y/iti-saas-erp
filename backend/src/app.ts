@@ -6,7 +6,9 @@ import type { Config } from './config.js';
 import { createDatabase, ping, type Database } from './db/index.js';
 import { errorHandler } from './errors.js';
 import { admissionRoutes } from './routes/admissions.js';
+import { registerAssessmentRoutes } from './routes/assessment.js';
 import { registerAttendanceRoutes } from './routes/attendance.js';
+import { registerExamRoutes } from './routes/exams.js';
 import { registerFeeAccountRoutes } from './routes/fee-accounts.js';
 import { registerFeeApprovalRoutes } from './routes/fee-approvals.js';
 import { registerFeeCollectionRoutes } from './routes/fee-collections.js';
@@ -60,6 +62,8 @@ export async function buildApp(config: Config, db: Database = createDatabase(con
   registerFeeSettlementRoutes(app);
   registerFeeReportRoutes(app);
   registerAttendanceRoutes(app);
+  registerAssessmentRoutes(app);
+  registerExamRoutes(app, config);
 
   return app;
 }

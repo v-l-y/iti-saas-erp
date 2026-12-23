@@ -87,10 +87,10 @@ rules are **Planned** even where the schema is ready.
 
 | Rule | Source | Status | Where |
 |---|---|---|---|
-| Hall ticket: attendance ≥80%, formative assessment ≥60%, CBT and practical fees paid | [S13] (Mains 2026), [S14] (Supplementary 2025) | DB (snapshot consistency) + Planned (computation) | `exam_cycles`, `exam_eligibility` |
-| States may relax attendance; 50–80% may sit after makeup if the ITI declares them eligible | [S13]; [S15] | DB (makeup needs declaration) | `attendance_makeups`, `chk_el_makeup` |
-| Working days counted as decided by the State SSDEC | [S13] | Planned | `batch_working_days` |
-| 1,200 learning hours + 150 OJT/project hours per year | [S16]; [S8] ch. 1.3 | Data (per cycle) + Planned | `exam_cycles.min_learning_hours`, `min_ojt_hours` |
+| Hall ticket: attendance ≥80%, formative assessment ≥60%, CBT and practical fees paid | [S13] (Mains 2026), [S14] (Supplementary 2025) | DB (snapshot consistency) + API | `exam_cycles`, `exam_eligibility` |
+| States may relax attendance; 50–80% may sit after makeup if the ITI declares them eligible | [S13]; [S15] | DB (makeup needs declaration) + API | `attendance_makeups`, `chk_el_makeup` |
+| Working days counted as decided by the State SSDEC | [S13] | API | `batch_working_days` |
+| 1,200 learning hours + 150 OJT/project hours per year | [S16]; [S8] ch. 1.3 | Data (per cycle) + API (hours typed in) | `exam_cycles.min_learning_hours`, `min_ojt_hours` |
 | OJT/project marks required before marksheet and certificate | [S13] | Planned | `trade_subjects.assessment_type = 'OJT_PROJECT'` |
 | Practical marks uploaded by examiners; no practical/drawing marks = absent | [S13]; [S14] | DB (source recorded) + Planned | `exam_subject_results.marks_source` |
 | Mains 2026 CBT pattern: 2 hours, 75 questions, 150 marks; pass 33% in Trade Theory and in Employability Skills | [S13] | Data (per subject) + Planned | `trade_subjects.max_marks`, `pass_marks` |
@@ -98,8 +98,8 @@ rules are **Planned** even where the schema is ready.
 | No grace marks under CTS 2.0 curricula | [S2] | — (no grace field) | `cts_trades.curriculum_version` |
 | One main + three supplementary attempts | [S15] | DB | `chk_ea_attempts` |
 | Registration ends after 1+3 attempts or 1.5 years after training, whichever is earlier — **state source only** (Goa DSDE); not found in a DGT order | [S17] | Planned, as a setting to confirm | `enrollments.aitt_registration_expires_on` |
-| CBT fee ₹213 per trainee (Mains 2026), online via SIDH by the ITI or the trainee; Govt ITIs without a gateway may bulk-deposit to NIMI with proof | [S13] | DB (proof required) | `exam_fee_payments`, `chk_efp_proof` |
-| DST: formative assessment by the ITI and the industry partner with equal weightage; practical exam by the ITI | [S18] | DB (party recorded) + Planned (weighting) | `formative_assessment_marks.assessed_by_party` |
+| CBT fee ₹213 per trainee (Mains 2026), online via SIDH by the ITI or the trainee; Govt ITIs without a gateway may bulk-deposit to NIMI with proof | [S13] | DB (proof required) + API (Govt ITIs only) | `exam_fee_payments`, `chk_efp_proof` |
+| DST: formative assessment by the ITI and the industry partner with equal weightage; practical exam by the ITI | [S18] | DB (party recorded) + API (weighting) | `formative_assessment_marks.assessed_by_party` |
 
 Newer circular not yet read: *Detailed Schedule for CTS Leftover/Supplementary Examination 2026*
 (2 Dec 2026) and its Revision 2.0 [S19] — the PDF is a scan without machine-readable text. Read it

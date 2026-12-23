@@ -2,6 +2,19 @@
 
 Target: one Ubuntu 24.04 VPS (2 vCPU, 4 GB RAM, 80 GB SSD is enough to start), running the API,
 workers, MySQL 8 and Nginx. Move MySQL to a managed service or a second server as customers grow.
+Choose a data centre in India: the data is about Indian trainees, and the screens respond faster.
+Keep the office computer for development and trials only.
+
+## 0. The short way
+
+Point the domain (an `A` record) at the server, sign in to the server, and run:
+```bash
+curl -fsSLO https://raw.githubusercontent.com/v-l-y/iti-saas-erp/main/deploy/install.sh
+sudo bash install.sh app.yourdomain.in you@yourdomain.in
+```
+It does sections 1 to 6 below, makes its own passwords, prints what is left to do, and can be run again.
+What it cannot do for you: your platform login, the mail provider, and the second place for backups.
+Later updates: `sudo bash /srv/iti/app/deploy/update.sh` (section 7). The sections below explain each part.
 
 ## 1. Server preparation
 
@@ -65,6 +78,7 @@ FILE_SIGNING_SECRET=<32+ random characters, e.g. from: openssl rand -hex 32>
 PUBLIC_APP_URL=https://app.yourdomain.in
 UPLOAD_DIR=/srv/iti/uploads         # outside the code folder
 BACKUP_DIR=/srv/iti/backups
+BACKUP_REMOTE=offsite:iti           # section 6
 SMTP_URL=smtp://user:password@smtp.example.in:587
 MAIL_FROM=no-reply@yourdomain.in
 TRUST_PROXY=loopback               # Nginx on the same server; set its address if it runs elsewhere
@@ -85,52 +99,19 @@ In production the API never returns an invitation token; the message worker send
 
 ## 4. Service
 
-`/etc/systemd/system/iti-api.service`:
-```ini
-[Unit]
-Description=ITI ERP API
-After=network.target mysql.service
-
-[Service]
-User=erp
-WorkingDirectory=/srv/iti/app/backend
-EnvironmentFile=/srv/iti/app/backend/.env
-ExecStart=/usr/bin/node dist/server.js
-Restart=always
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-```
-`/etc/systemd/system/iti-worker.service` is the same with `Description=ITI ERP worker` and
-`ExecStart=/usr/bin/node dist/cli/worker.js`. It sends messages, updates subscriptions and applies the PRN cut-off.
+`deploy/iti-api.service` runs the API. `deploy/iti-worker.service` sends messages, updates subscriptions and
+applies the PRN cut-off. The app reads `backend/.env` itself.
 ```bash
-sudo systemctl daemon-reload && sudo systemctl enable --now iti-api iti-worker
+sudo cp /srv/iti/app/deploy/iti-*.service /srv/iti/app/deploy/iti-*.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now iti-api
+sudo systemctl enable --now iti-worker    # only after SMTP_URL or SMS_WEBHOOK_URL is set, see Invitations above
 ```
 
 ## 5. Nginx and HTTPS
 
-`/etc/nginx/sites-available/iti`:
-```nginx
-server {
-  server_name app.yourdomain.in;
-  root /srv/iti/app/frontend/dist;          # web app build output
-  add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
-  add_header X-Frame-Options "DENY" always;
-  add_header X-Content-Type-Options "nosniff" always;
-  add_header Referrer-Policy "no-referrer" always;
-  add_header Strict-Transport-Security "max-age=31536000" always;   # after HTTPS works
-  location / { try_files $uri /index.html; }
-  location /api/ {
-    proxy_pass http://127.0.0.1:3000/;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    client_max_body_size 10m;
-  }
-}
-```
+`deploy/nginx.conf` serves the web app and passes `/api/` to the API.
 ```bash
+sudo sed 's/DOMAIN/app.yourdomain.in/' /srv/iti/app/deploy/nginx.conf | sudo tee /etc/nginx/sites-available/iti
 sudo ln -s /etc/nginx/sites-available/iti /etc/nginx/sites-enabled/ && sudo nginx -t && sudo systemctl reload nginx
 sudo apt install -y certbot python3-certbot-nginx && sudo certbot --nginx -d app.yourdomain.in
 ```
@@ -143,11 +124,12 @@ keeps `BACKUP_KEEP_DAYS` (30) days of database files and exits with an error if 
 with the live database, and drops it again. Allow that once:
 `GRANT ALL ON iti_erp_restore_check.* TO 'erp'@'localhost';`
 
-On the server:
+On the server two timers do this: `iti-backup.timer` daily at 02:30 IST, and `iti-backup-check.timer` on
+Sundays at 03:30 IST.
 ```bash
-# /etc/cron.d/iti-backup  (daily 02:30 IST = 21:00 UTC; check on Sundays 03:30 IST)
-0 21 * * * erp cd /srv/iti/app/backend && npm run -s backup >> /srv/iti/backup.log 2>&1
-0 22 * * 6 erp cd /srv/iti/app/backend && npm run -s backup:check >> /srv/iti/backup.log 2>&1
+sudo systemctl enable --now iti-backup.timer iti-backup-check.timer
+sudo systemctl start iti-backup iti-backup-check       # try both now
+systemctl list-timers 'iti-*'; systemctl --failed; journalctl -u iti-backup -u iti-backup-check -n 30
 ```
 
 On a Windows computer with XAMPP, add `MYSQL_BIN_DIR=C:\xampp\mysql\bin` to `.env` and schedule it once:
@@ -155,16 +137,26 @@ On a Windows computer with XAMPP, add `MYSQL_BIN_DIR=C:\xampp\mysql\bin` to `.en
 schtasks /Create /SC DAILY /ST 20:00 /TN "ITI ERP backup" /TR "cmd /c cd /d C:\xampp\htdocs\iti-saas-erp\backend && npm run -s backup >> backups\backup.log 2>&1"
 ```
 
-A backup on the same machine is lost with the machine: copy `BACKUP_DIR` daily to another place (another
-region or provider, or an external disk). It holds personal data, so keep that copy encrypted.
+A backup on the same machine is lost with the machine. `deploy/backup.sh` copies each backup to a second
+place when `BACKUP_REMOTE` is set; until then it prints a warning. Use storage of another provider, and
+encrypt it, because the backup holds personal data:
+```bash
+sudo -u erp -H rclone config    # 1. a remote for the storage; 2. a remote "offsite" of type "crypt" on top of it
+# backend/.env:  BACKUP_REMOTE=offsite:iti
+sudo systemctl start iti-backup && journalctl -u iti-backup -n 5     # "Copied to offsite:iti"
+```
+Keep the two crypt passwords outside the server: without them the copy cannot be read. Files are only added
+there, so set a rule at the storage provider that removes old database files.
 
 ## 7. Updates
 
 ```bash
-cd /srv/iti/app && sudo -u erp git pull
-cd backend && sudo -u erp npm ci && sudo -u erp npm run build && sudo systemctl restart iti-api iti-worker
+sudo bash /srv/iti/app/deploy/update.sh
 ```
-Schema changes ship as migration scripts in `database/migrations/` (see [../CONTRIBUTING.md](../CONTRIBUTING.md)).
+It takes a backup, gets the newest `main`, builds, restarts and checks the API. If the update changes the
+database it stops before touching anything and lists the files; after reading them, add `--with-migrations`.
+
+By hand: schema changes ship as migration scripts in `database/migrations/` (see [../CONTRIBUTING.md](../CONTRIBUTING.md)).
 Take a backup, stop the API, and run `npm run db:migrate` in `backend/`: it applies the missing files in order.
 It stops at a file whose header asks for a check of the existing rows; run those queries, then apply that file by hand:
 `mysql --defaults-extra-file=/srv/iti/.my.cnf iti_erp < database/migrations/NNNN_....sql`.

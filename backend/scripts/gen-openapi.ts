@@ -11,7 +11,9 @@ import { acceptBody, forgotPasswordBody, loginBody, resetPasswordBody } from '..
 import { createInstitute, updateInstitute } from '../src/routes/institutes.js';
 import { admissionBody, admissionUpdate, approveBody, batchBody, documentBody, documentUpdate, enrollBody, rejectBody, returnBody, studentBody, studentUpdate, transferBody, verificationBody, withdrawBody } from '../src/routes/admissions.js';
 import { feeHeadBody, feeHeadUpdate, feeStructureBody, feeStructureCopyBody, feeStructureUpdate } from '../src/routes/fee-setup.js';
+import { formativeMarksBody } from '../src/routes/assessment.js';
 import { calendarFillBody, dailyAttendanceBody, makeupBody, makeupUpdate, monthlyAttendanceBody, workingDaysBody } from '../src/routes/attendance.js';
+import { examFeeBody, examFeeCancelBody, finaliseBody, hallTicketBody, reopenBody, uploadedBody } from '../src/routes/exams.js';
 import { courseYearConfirmBody, dueDateBody, feeAccountOpenBody, feeChargeBody } from '../src/routes/fee-accounts.js';
 import { cashDrawerCloseBody, cashDrawerMovementBody, cashDrawerOpenBody, paymentBody } from '../src/routes/fee-collections.js';
 import { adjustmentRequestBody, cancelBody, decisionOptional, decisionRequired, refundPayBody, refundRequestBody, reversalRequestBody, waiverRequestBody } from '../src/routes/fee-approvals.js';
@@ -302,6 +304,17 @@ const routes: [string, string, string, string, z.ZodType?][] = [
   ['get', '/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/summary', 'Attendance', "Attendance percentage per trainee, against an exam cycle if given, and makeups"],
   ['post', '/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/makeups', 'Attendance', "Approve makeup classes for a trainee short of attendance", makeupBody],
   ['patch', '/orgs/:orgId/institutes/:instId/attendance/makeups/:makeupId', 'Attendance', "Complete or cancel planned makeup classes", makeupUpdate],
+  ['get', '/orgs/:orgId/institutes/:instId/assessment/course-years/:courseYearId/marks', 'Assessment and exam', "Formative marks of a batch year: components, marks per trainee, total and percentage"],
+  ['put', '/orgs/:orgId/institutes/:instId/assessment/course-years/:courseYearId/marks', 'Assessment and exam', "Enter, change or remove the marks of one component", formativeMarksBody],
+  ['get', '/orgs/:orgId/institutes/:instId/exams/fees', 'Assessment and exam', "Exam fee payments of an exam_cycle_id, with the trainees of each"],
+  ['post', '/orgs/:orgId/institutes/:instId/exams/fees', 'Assessment and exam', "Record a CBT or practical fee paid for one or many trainees, with the proof (base64) if any", examFeeBody],
+  ['get', '/orgs/:orgId/institutes/:instId/exams/fees/:paymentId/proof', 'Assessment and exam', "Short-lived signed link to the proof"],
+  ['post', '/orgs/:orgId/institutes/:instId/exams/fees/:paymentId/cancel', 'Assessment and exam', "Remove a wrong entry, with a reason", examFeeCancelBody],
+  ['get', '/orgs/:orgId/institutes/:instId/exams/eligibility', 'Assessment and exam', "Hall-ticket eligibility of a class (exam_cycle_id, course_year_id) as the records are now, next to the finalised result"],
+  ['post', '/orgs/:orgId/institutes/:instId/exams/eligibility/finalise', 'Assessment and exam', "Save the result of the listed trainees, with learning hours and the declaration for makeup cases", finaliseBody],
+  ['post', '/orgs/:orgId/institutes/:instId/exams/eligibility/uploaded', 'Assessment and exam', "Mark finalised results as uploaded to SIDH; locks the formative marks", uploadedBody],
+  ['patch', '/orgs/:orgId/institutes/:instId/exams/eligibility/:eligibilityId', 'Assessment and exam', "Enter or clear the hall ticket number", hallTicketBody],
+  ['post', '/orgs/:orgId/institutes/:instId/exams/eligibility/:eligibilityId/reopen', 'Assessment and exam', "Undo the upload, with a reason; unlocks the formative marks", reopenBody],
   ['get', '/orgs/:orgId/fee-heads', 'Fees', "List fee heads"],
   ['post', '/orgs/:orgId/fee-heads', 'Fees', "Create: fee heads", feeHeadBody],
   ['patch', '/orgs/:orgId/fee-heads/:headId', 'Fees', "Change the fee head", feeHeadUpdate],
@@ -405,7 +418,7 @@ const spec = {
   },
   servers: [{ url: '/api', description: 'Behind Nginx' }, { url: 'http://localhost:3000', description: 'Local development' }],
   security: secured,
-  tags: ['System', 'Auth', 'Platform', 'Organization', 'Institutes', 'Staff', 'Institute setup', 'Masters', 'Admissions', 'Attendance', 'Fees'].map((name) => ({ name })),
+  tags: ['System', 'Auth', 'Platform', 'Organization', 'Institutes', 'Staff', 'Institute setup', 'Masters', 'Admissions', 'Attendance', 'Assessment and exam', 'Fees'].map((name) => ({ name })),
   paths,
   components: {
     securitySchemes: { bearer: { type: 'http', scheme: 'bearer', description: 'Token from POST /auth/login' } },

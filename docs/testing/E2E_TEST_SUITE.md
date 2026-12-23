@@ -35,7 +35,8 @@
 | Batches, admissions, approvals | Batches, Admissions | CTS admission rules, ITICAT, Bihar seat rules | Ready |
 | Enrollments, SIDH verification, PRN, withdrawal, transfer | Enrollments | PRN/cut-off, Non-Aadhaar nodal ITI, consent-before-KYC | Ready |
 | Fee setup, normative caps, accounts, collection, drawers, approvals, reports | Fee setup … Fee reports | Normative fee cap; category-wise structures; refundable caution deposit | Ready (cap check and ledger rules enforced in API/DB) |
-| Training, attendance, formative assessment, exam eligibility, AITT results, certificates | No screens yet | DGT Mains/Supplementary guidelines, CTS 2.0 curricula | Planned (Phase 2) |
+| Training, attendance, formative assessment, exam eligibility | `/attendance`, `/assessment`, `/exams` | DGT Mains/Supplementary guidelines, CTS 2.0 curricula | Built |
+| AITT results, certificates | No screens yet | DGT Mains/Supplementary guidelines, CTS 2.0 curricula | Planned (Phase 2) |
 | Compliance workflow: affiliation events, DST MoU, NIMS/IPRN, compliance records, grading | Partial data screens | Affiliation Norms 2025, DST policy, NIMS guidelines | Planned (Phase 3) |
 | Subscription billing and invoicing | Plans and organization subscription fields | GST / commercial (not a DGT rule) | Planned (Phase 3) |
 
@@ -180,11 +181,11 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 | K. Fee collection, drawer, receipts | TC-COL-01..06 | 6 | 0 | 0 |
 | L. Waivers, adjustments, refunds, reversals | TC-APR-01..07 | 7 | 0 | 0 |
 | M. Fee reports | TC-REP-01..05 | 5 | 0 | 0 |
-| N. Training, attendance, exam eligibility | TC-TRN-01..04, TC-EXM-01..05 | 0 | 0 | 9 |
+| N. Training, attendance, exam eligibility | TC-TRN-01..04, TC-EXM-01..05 | 7 | 1 | 1 |
 | O. Results, attempts, certificates | TC-RES-01..05 | 0 | 0 | 5 |
 | P. Compliance, affiliation, NIMS, DST | TC-CMP-01..07 | 0 | 0 | 7 |
 | Q. Security, tenancy, UI, i18n, non-functional | TC-SYS-01..06, TC-UI-01..03 | 9 | 0 | 0 |
-| **Total** | **110 cases** | **84** | **1** | **25** |
+| **Total** | **110 cases** | **91** | **2** | **17** |
 
 ### A. Access, onboarding and SaaS platform
 
@@ -790,17 +791,17 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 2. Date/status filters work; rejected items excluded from totals but listed if status filter requests.
 3. Register totals tie to ledger entries of waiver/refund types.
 
-### N. Training, attendance and exam eligibility (planned)
+### N. Training, attendance and exam eligibility
 
 #### TC-TRN-01 — Batch calendar and working days
-- **Priority:** P0 | **Role:** PR1/IN1 | **Status:** Planned (Phase 2) | **Regulation:** R-ATT, R-HOURS
+- **Priority:** P0 | **Role:** PR1/IN1 | **Status:** Ready | **Regulation:** R-ATT, R-HOURS
 1. For a batch course year, set working days calendar (holidays excluded as decided by State SSDEC) → working days saved per month.
 2. Daily attendance below is accepted only on recorded working days.
 3. Working-day total and hours support the 1,200 learning hours + 150 OJT check per year.
 4. Invalid date or non-working day attendance rejected.
 
 #### TC-TRN-02 — Daily attendance entry and duplicate guard
-- **Priority:** P0 | **Role:** IN1 (training.manage) | **Status:** Planned (Phase 2) | **Regulation:** R-ATT
+- **Priority:** P0 | **Role:** IN1 (training.manage) | **Status:** Ready | **Regulation:** R-ATT
 1. Mark attendance present/absent for trainees of a batch on a working day once per day → saved per trainee.
 2. Second entry on same day for same trainee updates/rejected per rule (no duplicates).
 3. Monthly register entry mode (for paper-register ITIs) accepts monthly totals and feeds attendance %.
@@ -808,21 +809,21 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 5. Instructor can mark only own batch/unit (authorization).
 
 #### TC-TRN-03 — Attendance makeup and Principal declaration
-- **Priority:** P0 | **Role:** IN1/PR1 | **Status:** Planned (Phase 2) | **Regulation:** R-ATT
+- **Priority:** P0 | **Role:** IN1/PR1 | **Status:** Ready | **Regulation:** R-ATT
 1. Trainee with attendance between makeup floor (e.g. 50%) and 80%: make-up sessions recorded with dates/hours and verified by Principal → eligible with makeup flag.
 2. Makeup for attendance below floor → rejected.
 3. Declared eligible (ITI declaration) is required and stored with Principal identity/timestamp before `ELIGIBLE_WITH_MAKEUP`.
 4. Trainee at exactly 80% and at exactly 79.99% → boundary results eligible / makeup-eligible as rules state.
 
 #### TC-TRN-04 — Formative assessment marks and DST weightage
-- **Priority:** P0 | **Role:** IN1/PR1 | **Status:** Planned (Phase 2) | **Regulation:** R-AITT-PASS, R-DST
+- **Priority:** P0 | **Role:** IN1/PR1 | **Status:** Ready | **Regulation:** R-AITT-PASS, R-DST
 1. Upload formative component marks per trainee/subject with max marks and pass 60% → FA % computed; below 60% marks trainee not eligible for hall ticket.
 2. In DST batch, FA entered by ITI and industry partner with `assessed_by_party` recorded and equal weightage → final FA computed correctly.
 3. FA locked after upload to SIDH; attempting edit after lock rejected; corrections only via order reference if allowed.
 4. Docs/marks without trainee match are rejected; audit recorded.
 
 #### TC-EXM-01 — Exam eligibility computation (Mains 2026)
-- **Priority:** P0 | **Role:** PR1 | **Status:** Planned (Phase 2) | **Regulation:** R-ATT, R-HOURS, R-AITT-MAIN
+- **Priority:** P0 | **Role:** PR1 | **Status:** Ready | **Regulation:** R-ATT, R-HOURS, R-AITT-MAIN
 1. For cycle Mains 2026 compute per trainee: attendance ≥80%, FA ≥60%, CBT and practical fees paid, learning hours ≥1200 and OJT ≥150, PRN present/active enrollment → ELIGIBLE.
 2. Any failure → NOT_ELIGIBLE with each reason listed (attendance, FA, fees, hours, PRN).
 3. Trainee with makeup + declaration → ELIGIBLE_WITH_MAKEUP.
@@ -830,14 +831,14 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 5. Eligibility snapshot stored for upload/hall ticket; audit shows who computed/when.
 
 #### TC-EXM-02 — Exam fees (CBT ₹213) and NIMI deposit proof
-- **Priority:** P0 | **Role:** PR1/AC1 | **Status:** Planned (Phase 2) | **Regulation:** R-AITT-MAIN
+- **Priority:** P0 | **Role:** PR1/AC1 | **Status:** Ready | **Regulation:** R-AITT-MAIN
 1. Record exam fee payment for trainees (SIDH online or NIMI bulk deposit) with amount 213 per trainee → eligible fee status per trainee; totals per batch.
 2. NIMI bulk deposit without proof (challan/receipt file) → rejected (`proof required`).
 3. Fee paid trainee becomes fee-eligible for hall ticket; unpaid remains not eligible with fee reason.
 4. Payment corrected/partial recorded per rules; audit stores reference and uploader.
 
 #### TC-EXM-03 — Hall ticket and SIDH eligibility upload
-- **Priority:** P0 | **Role:** PR1 | **Status:** Planned (Phase 2) | **Regulation:** R-ATT, R-SIDH-A2
+- **Priority:** P0 | **Role:** PR1 | **Status:** Conditional (no hall ticket print; SIDH publishes no upload format) | **Regulation:** R-ATT, R-SIDH-A2
 1. Generate hall ticket only for ELIGIBLE/ELIGIBLE_WITH_MAKEUP trainees → ticket contains name, PRN, roll no/registration, trade, batch, exam centre details.
 2. Not eligible trainees cannot get hall ticket; reason shown.
 3. Export eligibility file for SIDH upload → fields match SIDH format; snapshot matches computed eligibility.
@@ -851,7 +852,7 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 4. Supplementary fees/hall ticket repeat eligibility checks with cycle thresholds (including relaxed attendance 50–80% with declaration where allowed).
 
 #### TC-EXM-05 — State-relaxed attendance threshold
-- **Priority:** P1 | **Role:** PR1 | **Status:** Planned (Phase 2) | **Regulation:** R-ATT
+- **Priority:** P1 | **Role:** PR1 | **Status:** Ready | **Regulation:** R-ATT
 1. State circular relaxes minimum attendance to e.g. 70% → update cycle/state setting with reason; re-compute eligibility.
 2. Trainees at 70–79.99% become eligible per relaxation (or makeup per rule); those below remain not eligible.
 3. Audit/log records setting change and old/new threshold.

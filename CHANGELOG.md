@@ -35,6 +35,16 @@ Sources are in `docs/REGULATORY_COMPLIANCE.md`.
 - Staff of one ITI could read a trainee of another ITI of the same society through a draft admission.
 - Every route except sign-in, invitation, password reset, health and signed files answers 401 without a session.
 
+## 2026-12-23 (formative assessment, exam eligibility)
+
+### Added
+- Formative marks by component, with equal weight for the industry partner in DST.
+- Exam fee records (CBT and practical) for many trainees at once, with proof for NIMI deposits.
+- Hall-ticket eligibility per exam cycle with every missing condition, the Principal's declaration after
+  makeup, finalising, upload to SIDH with locked marks, hall ticket numbers, reopening, and a CSV list.
+- `deploy/`: one command to install an Ubuntu 24.04 server and one to update it, with a daily backup, a weekly
+  restore test and an encrypted second copy.
+
 ## 2026-12-23 (review fixes, attendance, backups)
 
 ### Added

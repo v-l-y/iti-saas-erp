@@ -1,0 +1,11 @@
+[Unit]
+Description=ITI ERP weekly restore test of the newest backup
+After=mysql.service network-online.target
+
+[Service]
+Type=oneshot
+User=erp
+WorkingDirectory=/srv/iti/app/backend
+ExecStart=/usr/bin/npm run -s backup:check
+NoNewPrivileges=true
+PrivateTmp=true

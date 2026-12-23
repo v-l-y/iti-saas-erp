@@ -1,6 +1,3 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { extname, join, resolve } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { sql, type Selectable } from 'kysely';
 import { z } from 'zod';
@@ -12,7 +9,7 @@ import { indianDate } from '../dates.js';
 import type { Admissions } from '../db/types.js';
 import { AppError, forbidden, notFound } from '../errors.js';
 import { openFeeAccount, type Money } from '../services/fees.js';
-import { detectFileType, isInside, signedFileUrl } from '../services/files.js';
+import { signedFileUrl, storeUpload, uploadBodyLimit } from '../services/files.js';
 import { docPrefix, nextDocumentNumber, financialYear } from '../services/sequences.js';
 import { defined, id, instParams, isoDate, mobile, pin } from './params.js';
 
@@ -654,7 +651,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
 
   // ================= Documents =================
   // Base64 makes a file about a third larger, so this route needs more than the API's 1 MB default.
-  app.post('/orgs/:orgId/students/:studentId/documents', { bodyLimit: Math.ceil(config.MAX_UPLOAD_BYTES * 1.4) + 16 * 1024 }, async (request, reply) => {
+  app.post('/orgs/:orgId/students/:studentId/documents', { bodyLimit: uploadBodyLimit(config) }, async (request, reply) => {
     const { orgId, studentId } = studentParams.parse(request.params);
     const student = await loadStudent(app.db, orgId, studentId);
     const { user } = await authorize(request, orgId, Number(student.home_institute_id), 'admission.manage');
@@ -662,22 +659,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     if (body.doc_type === 'AADHAAR' && body.document_number) {
       throw new AppError(422, 'AADHAAR_NUMBER_NOT_STORED', 'Do not store the Aadhaar number in document_number; use the vault reference and last 4 digits on the student');
     }
-    const content = Buffer.from(body.content_base64, 'base64');
-    if (content.length === 0) throw new AppError(422, 'EMPTY_FILE', 'The uploaded file is empty');
-    if (content.length > config.MAX_UPLOAD_BYTES) {
-      throw new AppError(422, 'FILE_TOO_LARGE', `Files are limited to ${config.MAX_UPLOAD_BYTES} bytes`);
-    }
-    // The stored type comes from the content: the file is later shown in the browser from our own address.
-    const mimeType = detectFileType(content);
-    if (!mimeType) throw new AppError(422, 'UNSUPPORTED_FILE_TYPE', 'Upload a PDF, JPEG, PNG or WEBP file');
-    const sha256 = createHash('sha256').update(content).digest('hex');
-    const safeExt = extname(body.original_name).replace(/[^.A-Za-z0-9]/g, '').slice(0, 12);
-    const storageKey = `${orgId}/${studentId}/${sha256}-${randomUUID()}${safeExt}`;
-    const root = resolve(config.UPLOAD_DIR);
-    const diskPath = resolve(join(root, storageKey));
-    if (!isInside(root, diskPath)) throw new AppError(422, 'INVALID_FILE_NAME', 'Invalid file name');
-    await mkdir(resolve(diskPath, '..'), { recursive: true });
-    await writeFile(diskPath, content);
+    const file = await storeUpload(config, `${orgId}/${studentId}`, body.original_name, body.content_base64);
 
     const docId = await inTransaction(app.db, async (tx) => {
       const fileId = insertedId(
@@ -686,11 +668,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
           .values({
             organization_id: orgId,
             institute_id: Number(student.home_institute_id),
-            storage_key: storageKey,
-            original_name: body.original_name,
-            mime_type: mimeType,
-            size_bytes: content.length,
-            sha256,
+            ...file,
             uploaded_by: user.id,
           })
           .executeTakeFirstOrThrow(),
@@ -711,7 +689,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
           })
           .executeTakeFirstOrThrow(),
       );
-      await audit(tx, request, { organizationId: orgId, instituteId: Number(student.home_institute_id), action: 'STUDENT_DOCUMENT_UPLOADED', entityType: 'student_document', entityId: newId, newData: { ...body, content_base64: undefined, mime_type: mimeType, fileId, sha256 } });
+      await audit(tx, request, { organizationId: orgId, instituteId: Number(student.home_institute_id), action: 'STUDENT_DOCUMENT_UPLOADED', entityType: 'student_document', entityId: newId, newData: { ...body, content_base64: undefined, mime_type: file.mime_type, fileId, sha256: file.sha256 } });
       return newId;
     });
     return reply.status(201).send({ documentId: docId });
