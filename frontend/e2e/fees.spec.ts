@@ -97,6 +97,10 @@ test('a bounced cheque, a waiver and the fee of Year 2', async ({ page, request,
   }
   await accountant.getByRole('cell', { name: /Asha Kumari/ }).click();
   await expect(accountant.getByText('Balance: 4000.00')).toBeVisible();
+  // Asking once more for one trainee charges nothing twice.
+  await accountant.getByRole('button', { name: 'Post Year 2 charges' }).click();
+  await expect(accountant.getByText(/Year 2 charges posted: 0 items/)).toBeVisible();
+  await expect(accountant.getByText('Balance: 4000.00')).toBeVisible();
   await accountant.screenshot({ path: 'test-results/fee-year2.png', fullPage: true });
   expect((await call('GET', `${base}/enrollments/${asha.enrollmentId}`, admin)).enrollment.current_course_year).toBe(2);
 });

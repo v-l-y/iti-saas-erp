@@ -208,6 +208,11 @@ const saveDays = () => act(async (at) => {
   return t('Calendar saved.');
 });
 
+const removeDay = (date: string) => act(async (at) => {
+  await api.deleteWorkingDay(...at, date);
+  return t('Day removed from the calendar.');
+});
+
 const saveMonthly = () => act(async (at) => {
   const trainees = monthly.value
     .filter((r) => !r.has_daily_marks && (r.present.trim() !== '' || r.present_days !== null))
@@ -370,6 +375,7 @@ watch([courseYearId, activeTab, date, month, examCycleId], () => {
                   <Column :header="t('Day type')"><template #body="{ data }"><Select v-model="data.day_type" :aria-label="`${t('Day type')} ${data.work_date}`" :options="dayTypeOptions" option-label="label" option-value="value" :disabled="!canMark" /></template></Column>
                   <Column :header="t('Remarks')"><template #body="{ data }"><InputText v-model="data.remarks" :aria-label="`${t('Remarks')} ${data.work_date}`" maxlength="150" :disabled="!canMark" /></template></Column>
                   <Column :header="t('Trainees marked')"><template #body="{ data }">{{ data.marked }}</template></Column>
+                  <Column v-if="canMark"><template #body="{ data }"><Button v-if="data.marked === 0" size="small" variant="text" severity="danger" :label="t('Remove')" :aria-label="`${t('Remove')} ${data.work_date}`" :disabled="working" @click="removeDay(data.work_date)" /></template></Column>
                 </DataTable>
                 <div v-if="canMark"><Button :label="working ? t('Saving…') : t('Save calendar')" :disabled="working" @click="saveDays" /></div>
               </template>

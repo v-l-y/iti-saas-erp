@@ -113,7 +113,7 @@ export const CODE_MESSAGES: Record<string, string> = {
   TOO_MANY_ATTEMPTS: 'Too many failed attempts. Try again later.',
   NETWORK_ERROR: 'Could not reach the server. Check your connection and try again.',
   CANNOT_GRANT: 'You cannot give a permission that you do not have yourself',
-  ROLE_IN_USE: 'This role is given to staff or has pending invitations, so it cannot be deleted',
+  ROLE_IN_USE: 'This role has been given to a person or has a pending invitation, so it stays on record',
   ADMIN_OVERRIDE: 'Organization administrators have every permission; give another role instead',
   UNKNOWN_PERMISSION: 'Unknown permission',
   DUPLICATE_OVERRIDE: 'A permission is listed twice',

@@ -1371,6 +1371,18 @@ export interface ResultTrainee extends AttendanceTrainee {
   attempts: ExamAttempt[];
 }
 
+export interface ResultCorrection {
+  id: number;
+  subject_name: string;
+  /** null when the trainee was absent. */
+  old_marks: string | null;
+  new_marks: string | null;
+  reason: string;
+  order_reference: string;
+  corrected_at: string;
+  corrected_by_name: string;
+}
+
 export interface ResultList {
   subjects: ResultSubject[];
   trainees: ResultTrainee[];

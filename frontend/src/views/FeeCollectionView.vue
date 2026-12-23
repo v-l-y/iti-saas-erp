@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { computed, onMounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
 import Card from 'primevue/card';
+import Checkbox from 'primevue/checkbox';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import InputText from 'primevue/inputtext';
@@ -62,6 +63,14 @@ const methodOptions = ['CASH', 'UPI', 'BANK_TRANSFER', 'CARD', 'CHEQUE', 'DD', '
 const accountOptions = computed(() =>
   accounts.value.map((a) => ({ value: String(a.id), label: `${a.student_name} (${a.student_code}) — ${a.batch_code} — ${a.balance}` })),
 );
+
+/** What is paid over the dues of the account; it stays with the ITI as an advance, so the person confirms it. */
+const advance = computed(() => {
+  const account = accounts.value.find((a) => String(a.id) === accountId.value);
+  return account ? Math.max(0, Math.round((Number(amount.value) - Math.max(0, Number(account.balance))) * 100) / 100) : 0;
+});
+const advanceAgreed = ref(false);
+watch([accountId, amount], () => { advanceAgreed.value = false; });
 
 const selectedPayment = ref<FeePayment | null>(null);
 const paymentDetail = ref<{ payment: FeePayment; receipt: FeeReceipt | null; allocations: { head_code: string; head_name: string; allocated_amount: string }[] } | null>(null);
@@ -249,6 +258,10 @@ async function savePayment(): Promise<void> {
     paymentError.value = new Error(t('Non-cash payments need a reference number.'));
     return;
   }
+  if (advance.value > 0 && !advanceAgreed.value) {
+    paymentError.value = new Error(t('The amount is more than the dues. Check it, or tick that the rest is an advance.'));
+    return;
+  }
   working.value = true;
   try {
     const result = await api.createFeePayment(auth.activeOrgId, instituteId.value, {
@@ -371,6 +384,10 @@ watch(
                 <label for="pay-date">{{ t('Payment date') }}</label>
                 <InputText id="pay-date" v-model="paymentDate" type="date" fluid />
               </div>
+              <div v-if="advance > 0" class="field col-12 flex align-items-center gap-2">
+                <Checkbox v-model="advanceAgreed" input-id="pay-advance" binary />
+                <label for="pay-advance" class="m-0">{{ t('₹{amount} is more than the dues; keep it as an advance', { amount: advance.toFixed(2) }) }}</label>
+              </div>
               <div class="col-12 flex flex-wrap gap-2">
                 <Button type="submit" :label="working ? t('Saving…') : t('Save payment')" :disabled="working" />
                 <Button type="button" severity="secondary" :label="t('Cancel')" @click="showPayment = false" />
@@ -453,7 +470,7 @@ watch(
         <template #title>{{ t('Payments') }}</template>
         <template #content>
           <div class="flex flex-column gap-3">
-            <FormAlert :error="paymentError" />
+            <FormAlert :error="showPayment ? null : paymentError" />
             <form class="flex flex-wrap align-items-end gap-2" @submit.prevent="loadPayments">
               <div class="field m-0">
                 <label for="pay-search" class="text-sm">{{ t('Search') }}</label>

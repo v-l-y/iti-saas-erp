@@ -499,7 +499,7 @@ watch(
               <DataTable v-else :value="verifications">
                 <Column :header="t('Attempt')"><template #body="{ data }">{{ data.attempt_no }}</template></Column>
                 <Column :header="t('Method')"><template #body="{ data }">{{ t(data.method.replaceAll('_', ' ')) }}</template></Column>
-                <Column :header="t('Result')"><template #body="{ data }"><Tag :value="t(data.status)" :severity="data.status === 'VERIFIED' ? 'success' : data.status === 'FAILED' ? 'danger' : 'info'" /></template></Column>
+                <Column :header="t('Result')"><template #body="{ data }"><Tag :value="t(data.status)" :severity="data.status === 'VERIFIED' ? 'success' : data.status === 'FAILED' ? 'danger' : 'info'" /><div v-if="data.failure_reason"><small>{{ data.failure_reason }}</small></div></template></Column>
                 <Column :header="t('PRN')"><template #body="{ data }">{{ data.prn_issued ?? '—' }}</template></Column>
                 <Column :header="t('Date')"><template #body="{ data }">{{ formatDate(data.initiated_at) }}</template></Column>
               </DataTable>

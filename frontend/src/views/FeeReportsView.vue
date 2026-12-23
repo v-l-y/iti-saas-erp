@@ -177,9 +177,9 @@ const sheet = computed<Row[] | null>(() => {
   const rows = ((): Row[] => {
     if (dayBook.value) {
       return [
-        [t('Type'), t('Number'), t('Student'), t('Student code'), t('Amount'), t('Method'), t('Date')],
-        ...dayBook.value.payments.map((p) => [t('Payment'), p.payment_number, ...student(p), p.amount, methodLabel(p.payment_method), formatDate(p.payment_date)]),
-        ...dayBook.value.refunds.map((r) => [t('Refund'), r.refund_number, ...student(r), r.amount, methodLabel(r.refund_method), formatDate(r.refunded_at)]),
+        [t('Type'), t('Number'), t('Student'), t('Student code'), t('Amount'), t('Method'), t('Reference number'), t('Date')],
+        ...dayBook.value.payments.map((p) => [t('Payment'), p.payment_number, ...student(p), p.amount, methodLabel(p.payment_method), p.reference_number, formatDate(p.payment_date)]),
+        ...dayBook.value.refunds.map((r) => [t('Refund'), r.refund_number, ...student(r), r.amount, methodLabel(r.refund_method), r.reference_number, formatDate(r.refunded_at)]),
       ];
     }
     if (headWise.value) {
@@ -299,7 +299,7 @@ watch(
                     <Column :header="t('Payment number')"><template #body="{ data }"><code>{{ data.payment_number }}</code></template></Column>
                     <Column :header="t('Student')"><template #body="{ data }">{{ data.student_name }} ({{ data.student_code }})</template></Column>
                     <Column :header="t('Amount')"><template #body="{ data }">{{ data.amount }}</template></Column>
-                    <Column :header="t('Method')"><template #body="{ data }">{{ methodLabel(data.payment_method) }}</template></Column>
+                    <Column :header="t('Method')"><template #body="{ data }">{{ methodLabel(data.payment_method) }}<div v-if="data.reference_number"><small>{{ data.reference_number }}</small></div></template></Column>
                     <Column :header="t('Collected by')"><template #body="{ data }">{{ data.collected_by_name }}</template></Column>
                     <Column :header="t('Date')"><template #body="{ data }">{{ formatDate(data.payment_date) }}</template></Column>
                   </DataTable>

@@ -61,6 +61,23 @@ describe('an ITI outside Bihar', () => {
     }
   });
 
+  it('takes a student from the application to the PRN in each of the 36', async () => {
+    const { states } = (await w.inject('GET', '/platform/states', w.platformToken)).json() as { states: { code: string }[] };
+    for (const { code: stateCode } of states) {
+      const s = await inState(stateCode);
+      const c = await s.t.makeClass(0);
+      const own = await app.db.selectFrom('reservation_categories').select('id').where('state_id', '=', s.id).where('code', '=', 'SC').executeTakeFirstOrThrow();
+      const studentId = await applicant(s, c, { reservation_category_id: Number(own.id), domicile_state_id: s.id });
+      const url = await submitted(s, c, studentId, { seat_category_id: Number(own.id), medical_fit_on: '2025-08-20' });
+      const approved = await approve(c, url);
+      expect(approved.statusCode, `${stateCode}: ${approved.body}`).toBe(200);
+      const { enrollmentId } = await s.t.ok('POST', `${c.base}/enrollments`, c.admin, { admission_id: Number(url.split('/').pop()) });
+      await s.t.ok('POST', `${c.base}/enrollments/${enrollmentId}/verification`, c.admin, { method: 'AADHAAR', status: 'VERIFIED', consent_collected_at: '2025-09-01', prn_issued: `PRN${stateCode}${uniq()}` });
+      const done = await app.db.selectFrom('enrollments').select('status').where('id', '=', enrollmentId).executeTakeFirstOrThrow();
+      expect(done.status, stateCode).toBe('ACTIVE');
+    }
+  }, 120_000);
+
   it('admits by the rounds of its own counselling, never by ITICAT, and is refused nothing where no rule is known', async () => {
     const up = await inState('UP');
     expect((await w.inject('GET', `/masters/admission-policy?state_id=${up.id}`, w.platformToken)).json()).toMatchObject({ state: { code: 'UP' }, policy: null });
