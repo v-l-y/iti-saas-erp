@@ -55,17 +55,21 @@ export async function makeTraining(w: World) {
     if (trainingMode === 'DST') await approvedMou(base, admin, unit.tradeUnitId);
     const { batchId } = await ok('POST', `${base}/batches`, admin, { trade_unit_id: unit.tradeUnitId, academic_intake_id: intakeId, seat_capacity: 20 });
     const enrollmentIds: number[] = [];
-    for (let i = 0; i < size; i++) {
-      const { studentId } = await ok('POST', `/orgs/${orgId}/students`, admin, {
-        home_institute_id: instId, full_name: `Trainee ${i} ${uniq()}`, father_name: 'Father Name', mother_name: 'Mother Name', date_of_birth: '2007-01-15', gender: 'MALE',
-        reservation_category_id: categoryId, sidh_highest_qualification: '10TH', mobile: `9${100000000 + mobileSeq++}`, address_line: 'Main Road', village_city: 'Patna',
-        district_id: w.m.districtId, state_id: w.m.stateId, pin_code: '800001',
-      });
-      const { admissionId } = await ok('POST', `${base}/admissions`, admin, { student_id: studentId, batch_id: batchId, application_date: '2025-08-20', admission_mode: 'MERIT', seat_category_id: categoryId, medical_fit_on: '2025-08-20' });
-      await ok('POST', `${base}/admissions/${admissionId}/submit`, admin);
-      await ok('POST', `${base}/admissions/${admissionId}/approve`, admin, { admission_date: '2025-08-20', missing_documents_reason: 'Originals seen' });
-      enrollmentIds.push((await ok('POST', `${base}/enrollments`, admin, { admission_id: admissionId })).enrollmentId);
-    }
+    const enroll = async (count: number) => {
+      for (let i = 0; i < count; i++) {
+        const { studentId } = await ok('POST', `/orgs/${orgId}/students`, admin, {
+          home_institute_id: instId, full_name: `Trainee ${i} ${uniq()}`, father_name: 'Father Name', mother_name: 'Mother Name', date_of_birth: '2007-01-15', gender: 'MALE',
+          reservation_category_id: categoryId, sidh_highest_qualification: '10TH', mobile: `9${100000000 + mobileSeq++}`, address_line: 'Main Road', village_city: 'Patna',
+          district_id: w.m.districtId, state_id: w.m.stateId, pin_code: '800001',
+        });
+        const { admissionId } = await ok('POST', `${base}/admissions`, admin, { student_id: studentId, batch_id: batchId, application_date: '2025-08-20', admission_mode: 'MERIT', seat_category_id: categoryId, medical_fit_on: '2025-08-20' });
+        await ok('POST', `${base}/admissions/${admissionId}/submit`, admin);
+        await ok('POST', `${base}/admissions/${admissionId}/approve`, admin, { admission_date: '2025-08-20', missing_documents_reason: 'Originals seen' });
+        enrollmentIds.push((await ok('POST', `${base}/enrollments`, admin, { admission_id: admissionId })).enrollmentId);
+      }
+      return { enrollmentIds };
+    };
+    await enroll(size);
     const instructor = (await w.inviteAndAccept(orgId, admin, 'INSTRUCTOR', instId)).token;
     const principal = (await w.inviteAndAccept(orgId, admin, 'PRINCIPAL', instId)).token;
     const accountant = (await w.inviteAndAccept(orgId, admin, 'ACCOUNTANT', instId)).token;
@@ -77,7 +81,7 @@ export async function makeTraining(w: World) {
     });
     const summary = async (cycle = '') => (await ok('GET', `${year}/summary${cycle}`, instructor)).trainees as { enrollment_id: number; [k: string]: unknown }[];
     const of = async (i: number, cycle = '') => (await summary(cycle)).find((t) => t.enrollment_id === enrollmentIds[i])!;
-    return { orgId, admin, instId, base, batchId, year, enrollmentIds, instructor, principal, accountant, mark, of };
+    return { orgId, admin, instId, base, batchId, year, enrollmentIds, instructor, principal, accountant, mark, of, enroll };
   }
   return { ok, makeClass, approvedMou, cycle, intakeId, sessionId, categoryId };
 }

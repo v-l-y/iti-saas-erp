@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-23 (messages and dashboard)
+
+Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` (migration `0007`).
+
+### Added
+- Dashboard for all institutes of an organization.
+- Fee reminders to trainees and compliance reminders to the Principal, by SMS, WhatsApp or email, in Hindi or English.
+  Every institute switches them on itself. They need a provider (`SMTP_URL`, `SMS_WEBHOOK_URL`) on the server.
+- The SMS gateway also receives `channel` and `variables`.
+
 ## 2026-12-23 (billing)
 
 Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` (migration `0006`).
@@ -262,7 +272,7 @@ findings and test gaps. Each was checked against the code and sources; fixes bel
 ## 2026-12-20
 
 ### Added
-- Multi-institute SaaS schema (93 tables) for MySQL 8, checked against DGT AITT 2026 guidelines,
+- Multi-institute SaaS schema (94 tables) for MySQL 8, checked against DGT AITT 2026 guidelines,
   SIDH trainee upload rules, NIMS orders, Affiliation Norms 2025, DGT normative fee order
   (06.04.2022) and Bihar ITICAT/DET rules.
 - Database rule tests (49) with sample data; CI workflows for MySQL 8.0 and MariaDB 10.11.

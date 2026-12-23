@@ -2,6 +2,7 @@ import type { Config } from '../config.js';
 import type { Database } from '../db/index.js';
 import { processOutbox, recoverStaleOutbox, type OutboxResult } from './outbox.js';
 import { runPrnCutoff, type PrnCutoffResult } from './prn-cutoff.js';
+import { runReminders, type ReminderResult } from './reminders.js';
 import { runSubscriptionLifecycle, type SubscriptionLifecycleResult } from './subscriptions.js';
 
 export interface WorkerPassResult {
@@ -9,6 +10,7 @@ export interface WorkerPassResult {
   staleOutboxRecovered: number;
   subscriptions: SubscriptionLifecycleResult;
   prnCutoff: PrnCutoffResult;
+  reminders: ReminderResult;
 }
 
 /** One pass of every background job. Safe to call repeatedly or from a cron/CLI. */
@@ -16,8 +18,9 @@ export async function runWorkerOnce(db: Database, config: Config): Promise<Worke
   const staleOutboxRecovered = await recoverStaleOutbox(db);
   const subscriptions = await runSubscriptionLifecycle(db, config);
   const prnCutoff = await runPrnCutoff(db);
+  const reminders = await runReminders(db, config);
   const outbox = await processOutbox(db, config);
-  return { outbox, staleOutboxRecovered, subscriptions, prnCutoff };
+  return { outbox, staleOutboxRecovered, subscriptions, prnCutoff, reminders };
 }
 
 /**

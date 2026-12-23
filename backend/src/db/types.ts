@@ -766,6 +766,19 @@ export interface InstituteGradings {
   source_reference: string;
 }
 
+export interface InstituteNotificationRules {
+  channel: "EMAIL" | "SMS" | "WHATSAPP";
+  every_days: number;
+  institute_id: number;
+  is_enabled: Generated<number>;
+  language: Generated<"en" | "hi">;
+  last_run_on: Generated<string | null>;
+  organization_id: number;
+  rule_code: "COMPLIANCE_DIGEST" | "FEE_DUE";
+  updated_at: Generated<Date>;
+  updated_by: number;
+}
+
 export interface Institutes {
   address_line: string;
   affiliation_granted_on: Generated<string | null>;
@@ -884,6 +897,7 @@ export interface NotificationOutbox {
   organization_id: Generated<number | null>;
   payload: string;
   recipient: string;
+  reference_id: Generated<number | null>;
   send_after: Date;
   sent_at: Generated<Date | null>;
   status: Generated<"CANCELLED" | "FAILED" | "PENDING" | "SENDING" | "SENT">;
@@ -1500,6 +1514,7 @@ export interface DB {
   institute_affiliation_events: InstituteAffiliationEvents;
   institute_compliance_records: InstituteComplianceRecords;
   institute_gradings: InstituteGradings;
+  institute_notification_rules: InstituteNotificationRules;
   institutes: Institutes;
   instructor_assignments: InstructorAssignments;
   invitations: Invitations;

@@ -17,7 +17,9 @@ import type {
   CertificateTrainee,
   ComplianceOverview,
   ComplianceRecord,
+  Dashboard,
   DstMou,
+  NotificationOverview,
   InvoiceDetail,
   InvoiceRow,
   OrganizationUsage,
@@ -172,6 +174,12 @@ export const api = {
   voidInvoice: (invoiceId: number, reason: string) => request<{ ok: true }>(`/platform/invoices/${invoiceId}/void`, { method: 'POST', body: { reason } }),
   setOrganizationStatus: (orgId: number, body: { status: string; reason?: string }) =>
     request<{ ok: true }>(`/platform/organizations/${orgId}/status`, { method: 'POST', body }),
+  dashboard: (orgId: number) => request<Dashboard>(`/orgs/${orgId}/dashboard`),
+  notifications: (orgId: number, instId: number) => request<NotificationOverview>(`/orgs/${orgId}/institutes/${instId}/notifications`),
+  saveNotificationRule: (orgId: number, instId: number, ruleCode: string, body: { is_enabled: boolean; channel: string; language: string; every_days: number }) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/notifications/rules/${ruleCode}`, { method: 'PUT', body }),
+  retryNotification: (orgId: number, instId: number, messageId: number) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/notifications/messages/${messageId}/retry`, { method: 'POST' }),
   organizationInvoices: (orgId: number) => request<{ invoices: InvoiceRow[] }>(`/orgs/${orgId}/invoices`),
   organizationUsage: (orgId: number) => request<OrganizationUsage>(`/orgs/${orgId}/usage`),
   createOrganization: (body: CreateOrgBody) =>

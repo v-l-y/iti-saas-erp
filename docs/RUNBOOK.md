@@ -147,6 +147,8 @@ sudo systemctl start iti-api iti-worker
 
 ## 9. Suspend or reactivate a customer
 
+On screen: **All organizations → Status**. On the server:
+
 ```bash
 ops set-org-status --org shiksha-society --status SUSPENDED --reason "Invoice INV-0012 unpaid"
 ops set-org-status --org shiksha-society --status ACTIVE

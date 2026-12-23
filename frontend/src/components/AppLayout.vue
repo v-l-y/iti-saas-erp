@@ -91,6 +91,7 @@ async function onLogout(): Promise<void> {
                 size="small"
                 :label="t('Masters')"
               />
+              <Button v-if="auth.memberships.length > 0" as="router-link" :to="{ name: 'dashboard' }" variant="text" size="small" :label="t('Dashboard')" />
               <Button
                 v-if="auth.memberships.length > 0"
                 as="router-link"
@@ -139,6 +140,7 @@ async function onLogout(): Promise<void> {
                   size="small"
                   :label="t('Seat matrix')"
                 />
+                <Button as="router-link" :to="{ name: 'messages' }" variant="text" size="small" :label="t('Messages')" />
               </template>
               <template v-if="showAdmission">
                 <Button as="router-link" :to="{ name: 'students' }" variant="text" size="small" :label="t('Students')" />

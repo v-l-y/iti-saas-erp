@@ -66,3 +66,26 @@ invoice itself, `RENEWAL_REMINDER_DAYS` before the paid period ends. It is off b
 
 **Status** in the customer list. Suspending and closing need a reason, which the organization sees. Both keep the data
 readable. Closing also ends the subscription.
+
+## Messages to people (implemented)
+
+The worker sends what is queued in `notification_outbox`: email through `SMTP_URL`, SMS and WhatsApp through the gateway at
+`SMS_WEBHOOK_URL`. The gateway receives `{ to, message, channel, templateCode, variables }`. **Indian SMS needs a sender
+ID and templates registered on DLT**; the provider maps `templateCode` and `variables` to the registered template.
+
+Each institute switches its automatic messages on under **Messages** (`setup.manage`). Everything is off at first, and
+a channel can be chosen only when the server is set up for it (`CHANNEL_NOT_CONFIGURED`).
+
+| Rule | To whom | When |
+|---|---|---|
+| `FEE_DUE` | Trainees in training, or finished, who owe fees; not before a later due date agreed at the last payment | 15 days apart |
+| `COMPLIANCE_DIGEST` | Members of the institute with `compliance.manage`; if there are none, those of the organization | 7 days apart |
+
+The days (7–90), the channel and the language (Hindi or English) can be changed. The worker looks once a day,
+between 9 and 19 o'clock in India. The screen shows the last 100 messages with masked numbers, and a failed one can be sent again.
+
+## Dashboard (implemented)
+
+One page for all institutes a person can see: trainees and sanctioned seats, trainees without PRN, applications to decide,
+attendance of today, fees collected and outstanding, and compliance items. A figure stays empty where the person lacks the
+permission for it, and the totals leave it out as well.

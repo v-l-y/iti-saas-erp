@@ -11,7 +11,9 @@ import { registerAttendanceRoutes } from './routes/attendance.js';
 import { registerBillingRoutes } from './routes/billing.js';
 import { registerCertificateRoutes } from './routes/certificates.js';
 import { registerComplianceRoutes } from './routes/compliance.js';
+import { registerDashboardRoutes } from './routes/dashboard.js';
 import { registerExamRoutes } from './routes/exams.js';
+import { registerNotificationRoutes } from './routes/notifications.js';
 import { registerFeeAccountRoutes } from './routes/fee-accounts.js';
 import { registerFeeApprovalRoutes } from './routes/fee-approvals.js';
 import { registerFeeCollectionRoutes } from './routes/fee-collections.js';
@@ -72,6 +74,8 @@ export async function buildApp(config: Config, db: Database = createDatabase(con
   registerCertificateRoutes(app, config);
   registerComplianceRoutes(app, config);
   registerBillingRoutes(app, config);
+  registerDashboardRoutes(app, config);
+  registerNotificationRoutes(app, config);
 
   return app;
 }

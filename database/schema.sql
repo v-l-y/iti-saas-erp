@@ -2119,13 +2119,32 @@ CREATE TABLE student_fee_ledger_entries (
 -- J2. COMMON
 -- =====================================================================
 
+-- Automatic messages of an institute; no row = switched off
+CREATE TABLE institute_notification_rules (
+  organization_id  BIGINT UNSIGNED NOT NULL,
+  institute_id     BIGINT UNSIGNED NOT NULL,
+  rule_code        ENUM('FEE_DUE','COMPLIANCE_DIGEST') NOT NULL,
+  is_enabled       BOOLEAN NOT NULL DEFAULT FALSE,
+  channel          ENUM('EMAIL','SMS','WHATSAPP') NOT NULL,
+  language         ENUM('en','hi') NOT NULL DEFAULT 'hi',
+  every_days       TINYINT UNSIGNED NOT NULL,             -- the same person is not reminded again earlier
+  last_run_on      DATE NULL,                             -- the worker looks once a day
+  updated_by       BIGINT UNSIGNED NOT NULL,
+  updated_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (institute_id, rule_code),
+  CONSTRAINT fk_nr_inst FOREIGN KEY (organization_id, institute_id) REFERENCES institutes(organization_id, id),
+  CONSTRAINT fk_nr_by   FOREIGN KEY (updated_by) REFERENCES users(id),
+  CONSTRAINT chk_nr_days CHECK (every_days BETWEEN 7 AND 90)
+);
+
 CREATE TABLE notification_outbox (
   id               BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   organization_id  BIGINT UNSIGNED NULL,                  -- NULL = platform mail
   institute_id     BIGINT UNSIGNED NULL,
   channel          ENUM('EMAIL','SMS','WHATSAPP') NOT NULL,
   recipient        VARCHAR(191) NOT NULL,
-  template_code    VARCHAR(80) NOT NULL,                  -- FEE_DUE_REMINDER, PASSWORD_RESET ...
+  template_code    VARCHAR(80) NOT NULL,                  -- FEE_DUE, PASSWORD_RESET ...
+  reference_id     BIGINT UNSIGNED NULL,                  -- FEE_DUE: fee account; COMPLIANCE_DIGEST: user
   payload          JSON NOT NULL,
   status           ENUM('PENDING','SENDING','SENT','FAILED','CANCELLED') NOT NULL DEFAULT 'PENDING',
   attempts         TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -2134,6 +2153,7 @@ CREATE TABLE notification_outbox (
   sent_at          DATETIME NULL,
   created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_outbox_queue (status, send_after),
+  KEY idx_outbox_reference (institute_id, template_code, reference_id, created_at),
   CONSTRAINT fk_outbox_org  FOREIGN KEY (organization_id) REFERENCES organizations(id),
   CONSTRAINT fk_outbox_inst FOREIGN KEY (organization_id, institute_id) REFERENCES institutes(organization_id, id)
 );
@@ -2251,4 +2271,5 @@ INSERT INTO schema_migrations (name, applied_at) VALUES
   ('0003_reuse_cancelled_admission_numbers', UTC_TIMESTAMP()),
   ('0004_admission_eligibility', UTC_TIMESTAMP()),
   ('0005_reuse_cancelled_certificate_numbers', UTC_TIMESTAMP()),
-  ('0006_subscription_billing', UTC_TIMESTAMP());
+  ('0006_subscription_billing', UTC_TIMESTAMP()),
+  ('0007_notification_rules', UTC_TIMESTAMP());

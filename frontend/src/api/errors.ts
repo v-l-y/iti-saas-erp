@@ -239,6 +239,7 @@ export const CODE_MESSAGES: Record<string, string> = {
   PLAN_IS_FREE: 'This plan has no price; choose a paid plan',
   REASON_REQUIRED: 'Give a reason for this',
   SELLER_NOT_CONFIGURED: 'Set the name of the seller (PLATFORM_LEGAL_NAME) on the server before the first invoice',
+  CHANNEL_NOT_CONFIGURED: 'This kind of message is not set up on the server yet; ask the platform team',
 };
 
 export interface DescribedError {

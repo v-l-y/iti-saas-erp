@@ -14,5 +14,6 @@ See ../../CONTRIBUTING.md.
 | `0004_admission_eligibility.sql` | Class 10 subjects of students and the subject rule of trades. **Apply before starting the new API** |
 | `0005_reuse_cancelled_certificate_numbers.sql` | A cancelled certificate frees its number for the duplicate copy |
 | `0006_subscription_billing.sql` | GST invoice details, reasons for cancelled invoices and payments, user limit. **Apply before starting the new API** |
+| `0007_notification_rules.sql` | Automatic messages per institute (off until turned on). **Apply before starting the new API** |
 
 `npm run db:migrate` in `backend/` applies the missing files, except those whose header asks for a check first.

@@ -153,6 +153,7 @@ Every error has the same shape:
 | 422 | `EXAM_FEE_TOO_LOW` | The amount is less than the fee of this exam cycle |
 | 422 | `EXAM_FEE_ALREADY_PAID` | This fee is already recorded for the trainee in this exam cycle |
 | 422 | `ELIGIBILITY_NOT_FINALISED` | Finalise the eligibility of this trainee first |
+| 422 | `CHANNEL_NOT_CONFIGURED` | This kind of message is not set up on the server yet; ask the platform team |
 | 403 | `FEATURE_NOT_IN_PLAN` | This module is not part of your plan; existing data can still be read |
 | 422 | `SELLER_NOT_CONFIGURED` | Set the name of the seller (PLATFORM_LEGAL_NAME) on the server before the first invoice |
 | 409 | `INVOICE_OPEN` | This organization already has an unpaid invoice; record its payment or cancel it first |
@@ -596,6 +597,17 @@ Uploads are PDF or photo, base64 in `content_base64`. Rules and sources: `docs/m
 | GET | `/orgs/:orgId/invoices/:invoiceId` | `org.view` | One own invoice with its payments |
 
 Amounts are rupees with two decimals. With `PLATFORM_GSTIN` set, GST is split into CGST and SGST inside the state of the seller and IGST for another state; the state of the customer comes from its GSTIN, else from its address. `REASON_REQUIRED`, `INVOICE_OPEN` and the other codes are in the table above.
+
+## Dashboard and messages
+
+| Method | Path | Permission | What it does |
+|---|---|---|---|
+| GET | `/orgs/:orgId/dashboard` | any member | Figures of every active institute the person can see, and their totals; a figure is `null` without the permission for it |
+| GET | `/orgs/:orgId/institutes/:instId/notifications` | `setup.view` | Rules, channels set up on the server, and the last 100 messages with masked recipients |
+| PUT | `/orgs/:orgId/institutes/:instId/notifications/rules/:ruleCode` | `setup.manage` | Switch `FEE_DUE` or `COMPLIANCE_DIGEST` on or off, with channel, language and the days between two messages |
+| POST | `/orgs/:orgId/institutes/:instId/notifications/messages/:messageId/retry` | `setup.manage` | Send a `FAILED` message again |
+
+Automatic messages are off until an institute switches them on. Rules: `docs/modules/SAAS.md`.
 
 ## Fees
 

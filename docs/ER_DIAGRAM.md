@@ -910,6 +910,12 @@ erDiagram
 
 ```mermaid
 erDiagram
+  institute_notification_rules {
+    bigint organization_id FK
+    bigint institute_id FK
+    enum rule_code
+    bigint updated_by FK
+  }
   notification_outbox {
     bigint id PK
     bigint organization_id FK
@@ -947,6 +953,7 @@ erDiagram
   }
   schema_migrations {
   }
+  institutes ||--o{ institute_notification_rules : "organization_id,institute_id"
   organizations ||--o{ notification_outbox : "organization_id"
   institutes ||--o{ notification_outbox : "organization_id,institute_id"
   institutes ||--o{ bulk_operations : "organization_id,institute_id"

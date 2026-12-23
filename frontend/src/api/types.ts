@@ -1453,3 +1453,51 @@ export interface OrganizationUsage {
   limits: { institutes: number | null; active_students: number | null; users: number | null };
   history: { snapshot_date: string; institutes: number; active_students: number; users: number; storage_mb: number }[];
 }
+
+/** Figures are null where the person may not see them. */
+export interface DashboardFigures {
+  sanctioned_seats: number | null;
+  trainees: number | null;
+  without_prn: number | null;
+  applications_open: number | null;
+  fee_outstanding: string | null;
+  collected_today: string | null;
+  collected_this_month: string | null;
+  attendance_marked: number | null;
+  attendance_present: number | null;
+  compliance_urgent: number | null;
+  compliance_open: number | null;
+}
+
+export interface Dashboard {
+  date: string;
+  institutes: (DashboardFigures & { institute_id: number; name: string; mis_code: string })[];
+  totals: DashboardFigures;
+}
+
+export type NotificationChannel = 'EMAIL' | 'SMS' | 'WHATSAPP';
+export type NotificationRuleCode = 'FEE_DUE' | 'COMPLIANCE_DIGEST';
+
+export interface NotificationRule {
+  rule_code: NotificationRuleCode;
+  is_enabled: boolean;
+  channel: NotificationChannel;
+  language: 'en' | 'hi';
+  every_days: number;
+  last_run_on: string | null;
+}
+
+export interface NotificationOverview {
+  rules: NotificationRule[];
+  channels: NotificationChannel[];
+  messages: {
+    id: number;
+    template_code: NotificationRuleCode;
+    channel: NotificationChannel;
+    recipient: string;
+    status: 'PENDING' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELLED';
+    last_error: string | null;
+    created_at: string;
+    sent_at: string | null;
+  }[];
+}

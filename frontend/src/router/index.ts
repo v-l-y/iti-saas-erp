@@ -10,6 +10,7 @@ import AssessmentView from '../views/AssessmentView.vue';
 import AttendanceView from '../views/AttendanceView.vue';
 import BatchesView from '../views/BatchesView.vue';
 import ComplianceView from '../views/ComplianceView.vue';
+import DashboardView from '../views/DashboardView.vue';
 import EnrollmentsView from '../views/EnrollmentsView.vue';
 import ExamsView from '../views/ExamsView.vue';
 import FeeAccountsView from '../views/FeeAccountsView.vue';
@@ -26,6 +27,7 @@ import InvoiceView from '../views/InvoiceView.vue';
 import InstitutesView from '../views/InstitutesView.vue';
 import LoginView from '../views/LoginView.vue';
 import MemberPermissionsView from '../views/MemberPermissionsView.vue';
+import NotificationsView from '../views/NotificationsView.vue';
 import OrganizationView from '../views/OrganizationView.vue';
 import PlatformOrganizationNewView from '../views/PlatformOrganizationNewView.vue';
 import PlatformMastersView from '../views/PlatformMastersView.vue';
@@ -70,6 +72,18 @@ export const router = createRouter({
       component: AppLayout,
       children: [
         { path: '', redirect: '/institutes' },
+        {
+          path: 'dashboard',
+          name: 'dashboard',
+          component: DashboardView,
+          meta: { title: 'Dashboard' },
+        },
+        {
+          path: 'messages',
+          name: 'messages',
+          component: NotificationsView,
+          meta: { title: 'Messages', permission: 'setup.view' },
+        },
         {
           path: 'organization',
           name: 'organization',

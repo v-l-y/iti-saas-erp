@@ -31,7 +31,7 @@ flowchart LR
 | API | Built | Authentication, tenancy, permissions, business rules, transactions, audit |
 | MySQL 8 | Built | Single shared database for all customers, isolated by `organization_id` |
 | Web app | Built | Screens for sign-in, invitation acceptance, organization/institute setup, staff, roles and permission overrides, shifts, trade units, seat matrix, customer onboarding, platform masters, students, admission, enrollment, fees, attendance, marks, exam eligibility, results and certificates |
-| Workers | Messages built; reminders planned | `npm run worker` sends queued messages (`notification_outbox`). SIDH has no public API, so nothing is synchronised: figures are typed in |
+| Workers | Built | `npm run worker` sends queued messages (`notification_outbox`), queues fee and compliance reminders, keeps subscriptions up to date and applies the PRN cut-off. SIDH has no public API, so nothing is synchronised: figures are typed in |
 | Object storage | Built (server disk; S3-compatible later) | Uploaded documents and photos; the database stores only `files.storage_key` |
 
 ## Multi-tenancy

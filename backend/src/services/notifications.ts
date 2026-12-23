@@ -72,6 +72,19 @@ export async function renderMessage(db: Database, config: Config, message: Outbo
         text: `The subscription for ${name} has ended. Data is safe and can still be read, but changes are blocked until it is renewed.`,
       };
     }
+    case 'FEE_DUE': {
+      const { institute, name, amount, due_date: due } = payload as Record<string, string>;
+      return payload.language === 'en'
+        ? { subject: `Fee due at ${institute}`, text: `${institute}: Dear ${name}, your fee of Rs. ${amount} is due${due ? ` (due date ${due})` : ''}. Please pay at the institute office and take a receipt. Ignore this message if you have already paid.` }
+        : { subject: `${institute}: फीस बकाया`, text: `${institute}: प्रिय ${name}, आपकी रु. ${amount} फीस बकाया है${due ? ` (देय तिथि ${due})` : ''}। कृपया संस्थान कार्यालय में जमा करें और रसीद लें। यदि जमा कर चुके हैं तो इस संदेश को अनदेखा करें।` };
+    }
+    case 'COMPLIANCE_DIGEST': {
+      const { institute, urgent, others } = payload;
+      const link = `${config.PUBLIC_APP_URL.replace(/\/$/, '')}/compliance`;
+      return payload.language === 'en'
+        ? { subject: `Compliance: ${urgent} urgent at ${institute}`, text: `${institute}: ${urgent} urgent and ${others} other compliance items are due. See the list: ${link}` }
+        : { subject: `${institute}: ${urgent} ज़रूरी अनुपालन कार्य`, text: `${institute}: ${urgent} ज़रूरी और ${others} अन्य अनुपालन कार्य बाकी हैं। सूची देखें: ${link}` };
+    }
     case 'PASSWORD_RESET': {
       const link = `${config.PUBLIC_APP_URL.replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(String(payload.token ?? ''))}`;
       return { subject: 'Reset your password', text: `Open this link to choose a new password:\n${link}\n\nThis link works once and expires in ${config.PASSWORD_RESET_TTL_MINUTES} minutes. If you did not ask for it, ignore this message.` };
@@ -84,6 +97,7 @@ export async function renderMessage(db: Database, config: Config, message: Outbo
   }
 }
 
+/** SMS and WhatsApp go to the same gateway. Indian SMS needs a registered (DLT) template, so its variables are sent too. */
 async function sendSms(config: Config, message: OutboxMessage, rendered: Rendered): Promise<void> {
   if (!config.SMS_WEBHOOK_URL) throw new Error('SMS_WEBHOOK_URL is not configured');
   const response = await fetch(config.SMS_WEBHOOK_URL, {
@@ -92,9 +106,14 @@ async function sendSms(config: Config, message: OutboxMessage, rendered: Rendere
       'content-type': 'application/json',
       ...(config.SMS_WEBHOOK_TOKEN ? { authorization: `Bearer ${config.SMS_WEBHOOK_TOKEN}` } : {}),
     },
-    body: JSON.stringify({ to: message.recipient, message: rendered.text, templateCode: message.template_code }),
+    body: JSON.stringify({ to: message.recipient, message: rendered.text, channel: message.channel, templateCode: message.template_code, variables: message.payload }),
   });
   if (!response.ok) throw new Error(`SMS gateway returned HTTP ${response.status}`);
+}
+
+/** Whether messages of a channel can leave this server at all. */
+export function channelConfigured(config: Config, channel: Channel): boolean {
+  return config.OUTBOX_DRY_RUN === 'true' || Boolean(channel === 'EMAIL' ? config.SMTP_URL : config.SMS_WEBHOOK_URL);
 }
 
 /** Send one message. Throws on any provider failure so the worker can retry. */

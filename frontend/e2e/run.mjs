@@ -150,6 +150,7 @@ async function main() {
           NODE_ENV: 'test',
           PORT: String(backendPort),
           DATABASE_URL: databaseUrl,
+          OUTBOX_DRY_RUN: 'true',
           PLATFORM_LEGAL_NAME: 'E2E ERP Seller',
           PLATFORM_ADDRESS: 'Patna, Bihar',
           PLATFORM_GSTIN: '10ABCDE1234F1Z5',

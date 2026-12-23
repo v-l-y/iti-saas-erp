@@ -27,6 +27,7 @@ import { attemptRemoveBody, correctionBody, resultsBody } from '../src/routes/re
 import { certificateBody, certificateCancelBody, certificateHandOverBody, certificateReceiveBody } from '../src/routes/certificates.js';
 import { affiliationEventBody, affiliationEventStatusBody, assignmentBody, assignmentUpdate, complianceRecordBody, complianceRemoveBody, gradingBody, mouBody, mouFileBody, mouStatusBody, mouUpdate, nimsBody, relieveBody, staffMemberBody, staffMemberUpdate } from '../src/routes/compliance.js';
 import { billingReasonBody, invoiceBody, invoicePaymentBody, orgStatusBody } from '../src/routes/billing.js';
+import { notificationRuleBody } from '../src/routes/notifications.js';
 
 type Json = Record<string, unknown>;
 
@@ -269,6 +270,10 @@ for (const [path, key, params] of masters) {
 
 // Admission, fee and platform routes: [method, path, tag, summary, body?]
 const routes: [string, string, string, string, z.ZodType?][] = [
+  ['get', '/orgs/:orgId/dashboard', 'Dashboard', 'Figures of every active institute the person can see, and their totals; a figure is null without the permission for it'],
+  ['get', '/orgs/:orgId/institutes/:instId/notifications', 'Notifications', 'Rules, channels set up on the server, and the last 100 messages with masked recipients'],
+  ['put', '/orgs/:orgId/institutes/:instId/notifications/rules/:ruleCode', 'Notifications', 'Switch FEE_DUE or COMPLIANCE_DIGEST on or off, with channel, language and the days between two messages', notificationRuleBody],
+  ['post', '/orgs/:orgId/institutes/:instId/notifications/messages/:messageId/retry', 'Notifications', 'Send a FAILED message again'],
   ['get', '/platform/invoices', 'Platform', 'Invoices of all organizations; ?status=ISSUED\\|PAID\\|VOID, ?organization_id='],
   ['get', '/platform/invoices/:invoiceId', 'Platform', 'One invoice with its payments'],
   ['post', '/platform/organizations/:orgId/invoices', 'Platform', 'Issue the invoice of the next period on the present or another plan; one unpaid invoice at a time', invoiceBody],
