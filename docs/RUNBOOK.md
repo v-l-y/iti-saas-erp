@@ -114,7 +114,10 @@ ORDER BY a.id DESC LIMIT 20;
 ```bash
 cd /srv/iti/app && sudo -u erp git log --oneline -5
 sudo -u erp git checkout <previous-good-commit>
-cd backend && sudo -u erp npm ci && sudo -u erp npm run build && sudo systemctl restart iti-api
+cd backend && sudo -u erp npm ci && sudo -u erp npm run build
+cd ../frontend && sudo -u erp npm ci && sudo -u erp npm run build
+sudo systemctl restart iti-api && sudo systemctl try-restart iti-worker
+sudo -u erp git checkout main                 # later, before the next update
 ```
 Migrations are forward-only. If the bad release applied a migration that the old code cannot work
 with, restore the backup taken just before the deploy (section 8) instead of rolling the schema back

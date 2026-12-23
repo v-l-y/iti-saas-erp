@@ -1,0 +1,11 @@
+[Unit]
+Description=ITI ERP daily backup
+After=mysql.service network-online.target
+
+[Service]
+Type=oneshot
+User=erp
+WorkingDirectory=/srv/iti/app/backend
+ExecStart=/bin/bash /srv/iti/app/deploy/backup.sh
+NoNewPrivileges=true
+PrivateTmp=true

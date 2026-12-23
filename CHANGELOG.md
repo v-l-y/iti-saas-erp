@@ -7,6 +7,8 @@
 - Exam fee records (CBT and practical) for many trainees at once, with proof for NIMI deposits.
 - Hall-ticket eligibility per exam cycle with every missing condition, the Principal's declaration after
   makeup, finalising, upload to SIDH with locked marks, hall ticket numbers, reopening, and a CSV list.
+- `deploy/`: one command to install an Ubuntu 24.04 server and one to update it, with a daily backup, a weekly
+  restore test and an encrypted second copy.
 
 ## 2026-12-23 (review fixes, attendance, backups)
 
