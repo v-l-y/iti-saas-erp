@@ -21,6 +21,8 @@ import ResetPasswordView from '../views/ResetPasswordView.vue';
 import FeeSetupView from '../views/FeeSetupView.vue';
 import StudentsView from '../views/StudentsView.vue';
 import InstituteFormView from '../views/InstituteFormView.vue';
+import InvoicesView from '../views/InvoicesView.vue';
+import InvoiceView from '../views/InvoiceView.vue';
 import InstitutesView from '../views/InstitutesView.vue';
 import LoginView from '../views/LoginView.vue';
 import MemberPermissionsView from '../views/MemberPermissionsView.vue';
@@ -211,6 +213,24 @@ export const router = createRouter({
           name: 'fee-reports',
           component: FeeReportsView,
           meta: { title: 'Fee reports', permission: 'fees.view' },
+        },
+        {
+          path: 'organization/invoices/:invoiceId',
+          name: 'organization-invoice',
+          component: InvoiceView,
+          meta: { title: 'Invoice' },
+        },
+        {
+          path: 'platform/invoices',
+          name: 'platform-invoices',
+          component: InvoicesView,
+          meta: { title: 'Invoices', platform: true },
+        },
+        {
+          path: 'platform/invoices/:invoiceId',
+          name: 'platform-invoice',
+          component: InvoiceView,
+          meta: { title: 'Invoice', platform: true },
         },
         {
           path: 'platform/organizations',

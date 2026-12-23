@@ -42,6 +42,17 @@ const schema = z.object({
   // Optional SMS gateway webhook. Receives JSON { to, message, templateCode } with bearer token.
   SMS_WEBHOOK_URL: z.string().url().optional(),
   SMS_WEBHOOK_TOKEN: z.string().optional(),
+  // The seller on subscription invoices. Without a GSTIN the platform is not registered, so no GST is added.
+  PLATFORM_LEGAL_NAME: z.string().max(200).optional(),
+  PLATFORM_ADDRESS: z.string().max(500).optional(),
+  PLATFORM_GSTIN: z.string().regex(/^[0-9]{2}[A-Z0-9]{13}$/).optional(),
+  // Service code printed on the invoice; ask the accountant which one applies.
+  PLATFORM_SAC_CODE: z.string().max(8).optional(),
+  // GST allows 16 characters: prefix/26-27/00001.
+  PLATFORM_INVOICE_PREFIX: z.string().regex(/^[A-Z]{1,4}$/).default('INV'),
+  INVOICE_DUE_DAYS: z.coerce.number().int().min(0).default(15),
+  // true: the worker issues the renewal invoice RENEWAL_REMINDER_DAYS before a paid period ends.
+  BILLING_AUTO_INVOICE: z.enum(['true', 'false']).default('false'),
   // Platform GST rate used when generating subscription invoices.
   PLATFORM_GST_RATE_PCT: z.coerce.number().min(0).max(28).default(18),
   // Days a paid subscription stays usable after its period ends before it is marked EXPIRED.

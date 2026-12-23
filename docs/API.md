@@ -153,6 +153,13 @@ Every error has the same shape:
 | 422 | `EXAM_FEE_TOO_LOW` | The amount is less than the fee of this exam cycle |
 | 422 | `EXAM_FEE_ALREADY_PAID` | This fee is already recorded for the trainee in this exam cycle |
 | 422 | `ELIGIBILITY_NOT_FINALISED` | Finalise the eligibility of this trainee first |
+| 403 | `FEATURE_NOT_IN_PLAN` | This module is not part of your plan; existing data can still be read |
+| 422 | `SELLER_NOT_CONFIGURED` | Set the name of the seller (PLATFORM_LEGAL_NAME) on the server before the first invoice |
+| 409 | `INVOICE_OPEN` | This organization already has an unpaid invoice; record its payment or cancel it first |
+| 422 | `PLAN_IS_FREE` | This plan has no price; choose a paid plan |
+| 422 | `PAYMENT_ABOVE_INVOICE` | The payment is more than the open amount of the invoice |
+| 422 | `INVOICE_HAS_PAYMENTS` | Cancel the payments of this invoice first |
+| 422 | `REASON_REQUIRED` | Give a reason for this |
 | 422 | `DST_MOU_REQUIRED` | This DST unit has no approved MoU with an industry partner on the admission date |
 | 422 | `PRIVATE_CANDIDATE_GOVT_ONLY` | Only a government ITI can admit private candidates |
 | 422 | `GRADING_TOO_LOW` | Private candidates need a recorded DGT grading of 2.0 or more |
@@ -572,6 +579,24 @@ Eligibility reasons: `ATTENDANCE`, `DECLARATION`, `FA`, `FA_INCOMPLETE`, `CBT_FE
 
 Uploads are PDF or photo, base64 in `content_base64`. Rules and sources: `docs/modules/COMPLIANCE.md`.
 
+## Billing
+
+| Method | Path | Permission | What it does |
+|---|---|---|---|
+| GET | `/platform/invoices` | platform admin | Invoices of all organizations; `?status=ISSUED\|PAID\|VOID`, `?organization_id=` |
+| GET | `/platform/invoices/:invoiceId` | platform admin | One invoice with its payments |
+| POST | `/platform/organizations/:orgId/invoices` | platform admin | Issue the invoice of the next period on the present or another plan; one unpaid invoice at a time |
+| POST | `/platform/invoices/:invoiceId/payments` | platform admin | Record money received; the payment that completes the invoice starts the paid period |
+| POST | `/platform/invoices/:invoiceId/payments/:paymentId/cancel` | platform admin | Bounced cheque or wrong entry: the invoice is open again, the paid period stays |
+| POST | `/platform/invoices/:invoiceId/void` | platform admin | Cancel an invoice without payments; its number stays used |
+| GET | `/platform/organizations/:orgId/usage` | platform admin | Usage, limits of the plan and the last 31 daily figures |
+| POST | `/platform/organizations/:orgId/status` | platform admin | Suspend, reactivate or close an organization; a reason is needed except for `ACTIVE` |
+| GET | `/orgs/:orgId/usage` | `org.view` | Own usage, limits of the plan and the last 31 daily figures |
+| GET | `/orgs/:orgId/invoices` | `org.view` | Own invoices |
+| GET | `/orgs/:orgId/invoices/:invoiceId` | `org.view` | One own invoice with its payments |
+
+Amounts are rupees with two decimals. With `PLATFORM_GSTIN` set, GST is split into CGST and SGST inside the state of the seller and IGST for another state; the state of the customer comes from its GSTIN, else from its address. `REASON_REQUIRED`, `INVOICE_OPEN` and the other codes are in the table above.
+
 ## Fees
 
 | Method | Path | Permission | What it does |
@@ -653,13 +678,13 @@ returns the first payment with `200`, and a changed request gets `409 IDEMPOTENC
 
 | Method | Path | Permission | What it does |
 |---|---|---|---|
-| GET | `/platform/plans/manage` | platform administrator | All plans, including inactive |
-| POST | `/platform/plans` | platform administrator | Create: plans |
-| PATCH | `/platform/plans/:planId` | platform administrator | Change the plan |
-| POST | `/platform/intakes` | platform administrator | Create: intakes |
-| GET | `/platform/intakes/:intakeId/history` | platform administrator | Date changes of an intake with their source orders |
-| PATCH | `/platform/intakes/:intakeId` | platform administrator | Change the intake |
-| GET | `/platform/normative-fees` | platform administrator | List normative fees |
-| POST | `/platform/normative-fees` | platform administrator | Create: normative fees |
-| PATCH | `/platform/normative-fees/:capId` | platform administrator | Change the normative fee |
-| PUT | `/platform/normative-fees/:capId/yearly/:feeYear` | platform administrator | Set the confirmed fee of one year |
+| GET | `/platform/plans/manage` | platform admin | All plans, including inactive |
+| POST | `/platform/plans` | platform admin | Create: plans |
+| PATCH | `/platform/plans/:planId` | platform admin | Change the plan |
+| POST | `/platform/intakes` | platform admin | Create: intakes |
+| GET | `/platform/intakes/:intakeId/history` | platform admin | Date changes of an intake with their source orders |
+| PATCH | `/platform/intakes/:intakeId` | platform admin | Change the intake |
+| GET | `/platform/normative-fees` | platform admin | List normative fees |
+| POST | `/platform/normative-fees` | platform admin | Create: normative fees |
+| PATCH | `/platform/normative-fees/:capId` | platform admin | Change the normative fee |
+| PUT | `/platform/normative-fees/:capId/yearly/:feeYear` | platform admin | Set the confirmed fee of one year |

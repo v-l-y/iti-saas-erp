@@ -38,7 +38,7 @@
 | Training, attendance, formative assessment, exam eligibility | `/attendance`, `/assessment`, `/exams` | DGT Mains/Supplementary guidelines, CTS 2.0 curricula | Built |
 | AITT results, certificates | Results and certificates | DGT Mains/Supplementary guidelines, CTS 2.0 curricula | Ready |
 | Compliance workflow: affiliation events, DST MoU, NIMS/IPRN, compliance records, grading | Compliance | Affiliation Norms 2025, DST policy, NIMS guidelines | Ready |
-| Subscription billing and invoicing | Plans and organization subscription fields | GST / commercial (not a DGT rule) | Planned (Phase 3) |
+| Subscription billing and invoicing | Plans and organization subscription fields | GST / commercial (not a DGT rule) | Built; tested in `billing.test.ts` and `platform.spec.ts` |
 
 ### 2.2 Out of scope
 
@@ -168,14 +168,14 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 
 | Module | Cases | Ready | Conditional | Planned |
 |---|---|---:|---:|---:|
-| A. Access, onboarding and SaaS platform | TC-ACC-01..06, TC-SAAS-01..04 | 8 | 1 | 1 |
+| A. Access, onboarding and SaaS platform | TC-ACC-01..06, TC-SAAS-01..04 | 9 | 1 | 0 |
 | B. Organization, institute and setup | TC-ORG-01..03, TC-INS-01..04 | 7 | 0 | 0 |
 | C. Users, roles, permissions and audit | TC-SEC-01..06 | 6 | 0 | 0 |
 | D. Platform masters and calendar | TC-MST-01..06 | 6 | 0 | 0 |
 | E. Students and documents | TC-STU-01..06 | 6 | 0 | 0 |
 | F. Batches | TC-BAT-01..02 | 2 | 0 | 0 |
 | G. Admissions | TC-ADM-01..08 | 8 | 0 | 0 |
-| H. Enrollment and SIDH verification | TC-ENR-01..07 | 6 | 0 | 1 |
+| H. Enrollment and SIDH verification | TC-ENR-01..07 | 7 | 0 | 0 |
 | I. Fee setup and normative cap | TC-FS-01..06 | 6 | 0 | 0 |
 | J. Fee accounts and charges | TC-FA-01..04 | 4 | 0 | 0 |
 | K. Fee collection, drawer, receipts | TC-COL-01..06 | 6 | 0 | 0 |
@@ -185,7 +185,7 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 | O. Results, attempts, certificates | TC-RES-01..05 | 5 | 0 | 0 |
 | P. Compliance, affiliation, NIMS, DST | TC-CMP-01..07 | 7 | 0 | 0 |
 | Q. Security, tenancy, UI, i18n, non-functional | TC-SYS-01..06, TC-UI-01..03 | 9 | 0 | 0 |
-| **Total** | **110 cases** | **104** | **2** | **4** |
+| **Total** | **110 cases** | **108** | **2** | **0** |
 
 ### A. Access, onboarding and SaaS platform
 
@@ -224,11 +224,11 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 5. Check that the plan snapshot does not change when the platform edits the plan later (snapshot integrity).
 
 #### TC-ACC-05 — Subscription state transitions (TRIALING → ACTIVE → PAST_DUE → CANCELLED)
-- **Priority:** P1 | **Role:** PA / system job | **Status:** Planned | **Regulation:** R-SUB, R-LIMIT
-- **Preconditions:** Billing workflow built.
+- **Priority:** P1 | **Role:** PA / system job | **Status:** Ready | **Regulation:** R-SUB, R-LIMIT
+- **Preconditions:** `PLATFORM_LEGAL_NAME` is set on the server; a paid plan exists.
 1. Trial expires unpaid → status EXPIRED and API is read-only.
-2. Payment received → ACTIVE; features switch on per plan (`EXAM`, `CERTIFICATE`, `SMS`).
-3. Invoice overdue → PAST_DUE; grace rules apply as configured.
+2. Issue an invoice and record its payment in two parts → ACTIVE only after the second; modules of the plan open (`FEES`, `TRAINING`, `EXAM`, `COMPLIANCE`).
+3. Paid period ends → PAST_DUE; grace days apply as configured, then EXPIRED.
 4. Cancel → CANCELLED; only one live subscription exists per organization (DB rule verified with an attempted second insert).
 
 #### TC-ACC-06 — Platform admin screens are inaccessible to org users
@@ -578,7 +578,7 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 4. Transfer to own institute, non-approved or already-enrolled admission → not offered/rejected.
 
 #### TC-ENR-07 — PRN cut-off deactivation
-- **Priority:** P0 | **Role:** system job / PR1 | **Status:** Planned (job) | **Regulation:** R-PRN
+- **Priority:** P0 | **Role:** system job / PR1 | **Status:** Ready | **Regulation:** R-PRN
 - **Preconditions:** Intake `prn_cutoff_date` passed; enrollment still PROVISIONAL without PRN.
 1. Cut-off job marks such enrollments DEACTIVATED with reason; no later PRN claim gives ACTIVE status.
 2. Enrollment with PRN remains ACTIVE; report lists deactivated trainees.
@@ -1042,15 +1042,15 @@ These items need a product/regulatory decision before the related case can be fu
 
 | # | Gap / risk | Related cases | Action |
 |---|---|---|---|
-| 1 | Training, exam, results, certificates, compliance, NIMS/DST, billing modules are planned (Phase 2/3) | TC-TRN-*, TC-EXM-*, TC-RES-*, TC-CMP-*, TC-ACC-05, TC-INS-03/04, TC-ENR-07 | Run when phase is built; keep as release gates in backlog |
+| 1 | Training, exam, results, certificates, compliance and billing are built, but not yet tried with real data of an ITI | TC-TRN-*, TC-EXM-*, TC-RES-*, TC-CMP-*, TC-ACC-05 | Run them in the pilot |
 | 2 | `horizontal_quota_id` exists in admission API/DB but no master API/UI lists horizontal quotas | TC-ADM-03 | QA can test via seeded IDs/API; UI gap logged as enhancement |
 | 3 | Normative fee escalation method is `NOT_SPECIFIED`; yearly amount must be confirmed per state | TC-SAAS-04, TC-FS-04 | Use only confirmed `normative_fee_yearly` data in tests; never assume simple/compound |
 | 4 | Bihar Govt fee amounts and some categories (e.g. RCG, caution deposit) come from undated state pages | TC-FS-05, TC-MST-03 | Confirm current DET notification before UAT; keep amounts in seed data |
 | 5 | SIDH upload/sync is not a direct API call in current build | TC-STU-06, TC-EXM-03 | Treat SIDH file generation/upload as manual step with evidence |
-| 6 | PRN cut-off deactivation job not built | TC-ENR-07 | Verify manually with API state; automate when job exists |
+| 6 | The PRN cut-off job runs once a day in the worker | TC-ENR-07 | Start the worker in the test environment before this case |
 | 7 | Supplementary 2026 circular (Dec 2026) is a scanned PDF and not yet read into rules | TC-EXM-04, TC-EXM-05 | Read before finalizing supplementary cases; update expected results |
 | 8 | Fee dues versus exam/NTC blocking is a project decision | TC-EXM-01, TC-RES-03 | Confirm policy with product owner; keep as configurable assumption |
-| 9 | Affiliation order files, DGT orders and grading rules are planned | TC-INS-04, TC-CMP-01/02/07 | Test with order references and file IDs once APIs exist |
+| 9 | Affiliation orders and gradings are entered by hand from the paper or the portal | TC-INS-04, TC-CMP-01/02/07 | Test with real order numbers and scans |
 | 10 | Browsers, SIDH portal availability, and MySQL test DB needed for Playwright | All Ready cases | Provision staging DB (`E2E_DATABASE_URL`); run browser matrix per release |
 
 ## 10. Execution plan
@@ -1065,7 +1065,7 @@ TC-ACC-01, TC-ACC-02, TC-ACC-04, TC-ACC-06, TC-ORG-02, TC-ORG-03, TC-SEC-01, TC-
 | C1 Platform and tenant | A, B, C, D, Q | 1.5 days |
 | C2 Admission and SIDH | E, F, G, H | 1.5 days |
 | C3 Fees | I, J, K, L, M | 2 days |
-| C4 Planned regulatory modules | N, O, P (per phase release) | 2–3 days per phase |
+| C4 Training, exam, compliance | N, O, P | 2–3 days per phase |
 | Full suite | All Ready + applicable Conditional | 4–5 days per major release |
 
 ### 10.3 UAT sign-off checklist for an institute pilot

@@ -49,6 +49,47 @@ test('platform admin → all organizations → onboard a new organization', asyn
   await page.getByTestId('renew-form').getByRole('button', { name: 'Renew' }).click();
   await expect(page.getByText(/is renewed until/)).toBeVisible();
   await expect(row.getByRole('cell', { name: 'ACTIVE', exact: true }).first()).toBeVisible();
+
+  // A paid plan, its invoice, and two payments that complete it.
+  const session = await page.request.post('/api/auth/login', { data: { login: platformEmail, password: platformPassword } });
+  const plan = await page.request.post('/api/platform/plans', {
+    headers: { authorization: `Bearer ${(await session.json()).token}` },
+    data: { code: 'E2E-PAID', name: 'E2E Paid', billing_cycle: 'YEARLY', price: 12000, max_institutes: 1 },
+  });
+  expect(plan.ok(), await plan.text()).toBe(true);
+  await row.getByRole('button', { name: 'Renew' }).click();
+  await page.getByTestId('renew-plan').click();
+  await page.getByRole('option', { name: /E2E Paid/ }).click();
+  await page.getByRole('button', { name: 'Issue invoice' }).click();
+  const invoice = page.getByTestId('invoice');
+  await expect(invoice.getByRole('heading', { name: 'Tax invoice' })).toBeVisible();
+  await expect(invoice).toContainText('₹14160.00');
+  await expect(invoice).toContainText('CGST 9%');
+  await page.screenshot({ path: 'test-results/invoice.png', fullPage: true });
+  for (const [amount, message] of [['4160', '₹10000.00 are still open'], ['10000', 'The invoice is paid.']] as const) {
+    await page.getByRole('button', { name: 'Record payment' }).click();
+    await page.getByTestId('mf-amount').fill(amount);
+    await page.getByTestId('mf-reference_number').fill(`NEFT ${amount}`);
+    await page.getByTestId('master-form').getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText(message)).toBeVisible();
+  }
+  await expect(page.getByTestId('invoice-payments').getByText('Received', { exact: true })).toHaveCount(2);
+
+  // On paper only the invoice is left.
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('link', { name: 'All organizations' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Print' })).toBeHidden();
+  await expect(invoice).toBeVisible();
+  await page.screenshot({ path: 'test-results/invoice-print.png', fullPage: true });
+  await page.emulateMedia({ media: null });
+
+  // Suspend the customer.
+  await page.goto('/platform/organizations');
+  await row.getByRole('button', { name: 'Status' }).click();
+  await page.getByTestId('mf-reason').fill('E2E reason');
+  await page.getByTestId('master-form').getByRole('button', { name: 'Save' }).click();
+  await expect(row.getByRole('cell', { name: 'SUSPENDED', exact: true })).toBeVisible();
+  await page.screenshot({ path: 'test-results/platform-status.png', fullPage: true });
 });
 
 test('platform admin → masters → plans, trades, sessions and exam cycles', async ({ page }) => {

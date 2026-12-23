@@ -58,6 +58,13 @@ export async function renderMessage(db: Database, config: Config, message: Outbo
         text: `The subscription for ${name} ends on ${end}${days ? ` (${days} day(s) left)` : ''}.\n\nContact the platform team to renew it.`,
       };
     }
+    case 'SUBSCRIPTION_INVOICE': {
+      const name = await orgName(db, message.organization_id);
+      return {
+        subject: `Invoice ${payload.invoice_number} for ${name}`,
+        text: `Invoice ${payload.invoice_number} of Rs. ${payload.total} for the ITI SaaS ERP subscription of ${name} is due on ${payload.due_date}.\n\nYou can see and print it after signing in, under Organization.`,
+      };
+    }
     case 'SUBSCRIPTION_EXPIRED': {
       const name = await orgName(db, message.organization_id);
       return {

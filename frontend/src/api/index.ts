@@ -18,6 +18,9 @@ import type {
   ComplianceOverview,
   ComplianceRecord,
   DstMou,
+  InvoiceDetail,
+  InvoiceRow,
+  OrganizationUsage,
   InstituteStaff,
   CertificateType,
   EligibilityList,
@@ -158,6 +161,19 @@ export const api = {
       `/platform/organizations/${orgId}/subscription/renew`,
       { method: 'POST', body },
     ),
+  listInvoices: (status?: string) => request<{ invoices: InvoiceRow[] }>(`/platform/invoices${status ? `?status=${status}` : ''}`),
+  getInvoice: (invoiceId: number, orgId?: number) => request<InvoiceDetail>(orgId === undefined ? `/platform/invoices/${invoiceId}` : `/orgs/${orgId}/invoices/${invoiceId}`),
+  issueInvoice: (orgId: number, planCode: string) =>
+    request<{ invoiceId: number; invoice_number: string; total: string }>(`/platform/organizations/${orgId}/invoices`, { method: 'POST', body: { plan_code: planCode } }),
+  payInvoice: (invoiceId: number, body: { amount: number; method: string; reference_number: string; paid_on: string }) =>
+    request<{ paymentId: number; status: 'ISSUED' | 'PAID'; open: string; current_period_end: string | null }>(`/platform/invoices/${invoiceId}/payments`, { method: 'POST', body }),
+  cancelInvoicePayment: (invoiceId: number, paymentId: number, reason: string) =>
+    request<{ ok: true }>(`/platform/invoices/${invoiceId}/payments/${paymentId}/cancel`, { method: 'POST', body: { reason } }),
+  voidInvoice: (invoiceId: number, reason: string) => request<{ ok: true }>(`/platform/invoices/${invoiceId}/void`, { method: 'POST', body: { reason } }),
+  setOrganizationStatus: (orgId: number, body: { status: string; reason?: string }) =>
+    request<{ ok: true }>(`/platform/organizations/${orgId}/status`, { method: 'POST', body }),
+  organizationInvoices: (orgId: number) => request<{ invoices: InvoiceRow[] }>(`/orgs/${orgId}/invoices`),
+  organizationUsage: (orgId: number) => request<OrganizationUsage>(`/orgs/${orgId}/usage`),
   createOrganization: (body: CreateOrgBody) =>
     request<{ organizationId: number; invitation: { invitationId: number; token?: string } }>('/platform/organizations', {
       method: 'POST',

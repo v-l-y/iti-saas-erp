@@ -1253,10 +1253,13 @@ export interface Students {
 }
 
 export interface SubscriptionInvoices {
+  billed_address: Generated<string | null>;
   billed_gstin: Generated<string | null>;
+  billed_name: Generated<string | null>;
   cgst: Generated<Decimal>;
   created_at: Generated<Date>;
   due_date: Generated<string | null>;
+  gst_rate_pct: Generated<Decimal>;
   id: Generated<number>;
   igst: Generated<Decimal>;
   invoice_number: string;
@@ -1265,15 +1268,23 @@ export interface SubscriptionInvoices {
   paid_at: Generated<Date | null>;
   period_end: string;
   period_start: string;
+  plan_id: Generated<number | null>;
+  sac_code: Generated<string | null>;
   sgst: Generated<Decimal>;
   status: Generated<"DRAFT" | "ISSUED" | "PAID" | "VOID">;
   subscription_id: number;
   subtotal: Decimal;
+  supplier_address: Generated<string | null>;
+  supplier_gstin: Generated<string | null>;
+  supplier_name: Generated<string | null>;
+  supply_state_code: Generated<string | null>;
   total: Decimal;
+  void_reason: Generated<string | null>;
 }
 
 export interface SubscriptionPayments {
   amount: Decimal;
+  cancel_reason: Generated<string | null>;
   created_at: Generated<Date>;
   gateway: Generated<string | null>;
   gateway_order_id: Generated<string | null>;
@@ -1283,6 +1294,7 @@ export interface SubscriptionPayments {
   method: "BANK_TRANSFER" | "CHEQUE" | "GATEWAY" | "OTHER" | "UPI";
   organization_id: number;
   paid_at: Generated<Date | null>;
+  recorded_by: Generated<number | null>;
   reference_number: Generated<string | null>;
   status: Generated<"FAILED" | "PENDING" | "REFUNDED" | "SUCCESS">;
 }
@@ -1299,6 +1311,7 @@ export interface Subscriptions {
   live_org_id: Generated<number | null>;
   max_institutes: Generated<number | null>;
   max_students: Generated<number | null>;
+  max_users: Generated<number | null>;
   organization_id: number;
   plan_id: number;
   price: Decimal;

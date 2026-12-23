@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import type { Config } from '../config.js';
 import type { Database } from '../db/index.js';
 import { AppError, forbidden, unauthorized } from '../errors.js';
+import { MODULE_FEATURES } from '../services/billing.js';
 import { sha256 } from './crypto.js';
 
 export interface AuthUser {
@@ -209,6 +210,12 @@ export async function authorize(
   }
   if (!permission.endsWith('.view') && !(await hasLiveSubscription(request.server.db, organizationId, request.server.subscriptionGraceDays))) {
     throw new AppError(403, 'NO_SUBSCRIPTION', 'This organization has no active subscription');
+  }
+  // A module switched off in the plan stays readable, so a customer never loses sight of its own data.
+  const feature = permission.endsWith('.view') ? undefined : MODULE_FEATURES[permission.split('.')[0]!];
+  if (feature) {
+    const off = await request.server.db.selectFrom('subscriptions as s').innerJoin('plan_features as f', 'f.plan_id', 's.plan_id').select('f.feature_code').where('s.live_org_id', '=', organizationId).where('f.feature_code', '=', feature).where('f.is_enabled', '=', 0).executeTakeFirst();
+    if (off) throw new AppError(403, 'FEATURE_NOT_IN_PLAN', 'This module is not part of your plan; existing data can still be read', { feature });
   }
   return { user, access };
 }

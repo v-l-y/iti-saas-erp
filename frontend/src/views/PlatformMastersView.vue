@@ -602,6 +602,7 @@ onMounted(() => {
         <template #title>{{ t('Plan features') }}</template>
         <template #content>
           <div class="flex flex-column gap-2">
+            <p class="m-0 text-sm">{{ t('To keep a module read-only in this plan, add its code (FEES, TRAINING, EXAM or COMPLIANCE) and switch it off.') }}</p>
             <p v-if="planFeatures.length === 0" class="m-0 text-sm">{{ t('No plan features yet.') }}</p>
             <div v-for="(feature, index) in planFeatures" :key="index" class="grid formgrid">
               <div class="field col-12 md:col-5">

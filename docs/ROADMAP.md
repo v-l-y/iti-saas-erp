@@ -37,7 +37,8 @@
 
 ## Phase 3 — Compliance and SaaS
 8. [x] Instructors and NIMS mapping, DST MoUs, affiliation events, compliance records, grading
-9. SaaS billing: plans, subscriptions, GST invoices, usage limits
+9. [x] SaaS billing: plans, subscriptions, GST invoices with payments, usage limits, module switches (online payment
+   needs a payment gateway account)
 10. Notifications (SMS/WhatsApp/email), organization-wide dashboards
 
 ## Phase 4 — Pilot

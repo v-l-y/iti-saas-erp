@@ -26,6 +26,7 @@ import { seatMatrixBody, shiftBody, unitBody, unitUpdate } from '../src/routes/s
 import { attemptRemoveBody, correctionBody, resultsBody } from '../src/routes/results.js';
 import { certificateBody, certificateCancelBody, certificateHandOverBody, certificateReceiveBody } from '../src/routes/certificates.js';
 import { affiliationEventBody, affiliationEventStatusBody, assignmentBody, assignmentUpdate, complianceRecordBody, complianceRemoveBody, gradingBody, mouBody, mouFileBody, mouStatusBody, mouUpdate, nimsBody, relieveBody, staffMemberBody, staffMemberUpdate } from '../src/routes/compliance.js';
+import { billingReasonBody, invoiceBody, invoicePaymentBody, orgStatusBody } from '../src/routes/billing.js';
 
 type Json = Record<string, unknown>;
 
@@ -268,6 +269,17 @@ for (const [path, key, params] of masters) {
 
 // Admission, fee and platform routes: [method, path, tag, summary, body?]
 const routes: [string, string, string, string, z.ZodType?][] = [
+  ['get', '/platform/invoices', 'Platform', 'Invoices of all organizations; ?status=ISSUED\\|PAID\\|VOID, ?organization_id='],
+  ['get', '/platform/invoices/:invoiceId', 'Platform', 'One invoice with its payments'],
+  ['post', '/platform/organizations/:orgId/invoices', 'Platform', 'Issue the invoice of the next period on the present or another plan; one unpaid invoice at a time', invoiceBody],
+  ['post', '/platform/invoices/:invoiceId/payments', 'Platform', 'Record money received; the payment that completes the invoice starts the paid period', invoicePaymentBody],
+  ['post', '/platform/invoices/:invoiceId/payments/:paymentId/cancel', 'Platform', 'Bounced cheque or wrong entry: the invoice is open again, the paid period stays', billingReasonBody],
+  ['post', '/platform/invoices/:invoiceId/void', 'Platform', 'Cancel an invoice without payments; its number stays used', billingReasonBody],
+  ['get', '/platform/organizations/:orgId/usage', 'Platform', 'Usage, limits of the plan and the last 31 daily figures'],
+  ['post', '/platform/organizations/:orgId/status', 'Platform', 'Suspend, reactivate or close an organization; a reason is needed except for ACTIVE', orgStatusBody],
+  ['get', '/orgs/:orgId/usage', 'Organization', 'Own usage, limits of the plan and the last 31 daily figures'],
+  ['get', '/orgs/:orgId/invoices', 'Organization', 'Own invoices'],
+  ['get', '/orgs/:orgId/invoices/:invoiceId', 'Organization', 'One own invoice with its payments'],
   ['get', '/orgs/:orgId/institutes/:instId/compliance/overview', 'Compliance', 'Affiliation, gradings and everything the institute has to act on (reminders)'],
   ['put', '/orgs/:orgId/institutes/:instId/compliance/gradings', 'Compliance', 'Record the DGT grading of a session', gradingBody],
   ['get', '/orgs/:orgId/institutes/:instId/compliance/staff', 'Compliance', 'Staff with NIMS status, IPRN and units'],

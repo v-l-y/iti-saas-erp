@@ -29,7 +29,7 @@ Everything is indexed in [docs/README.md](docs/README.md). Most used:
 | `frontend/` | Web app: Vue 3 + Vite + TypeScript, Vue Router, Pinia (login, setup, staff, shifts, trade units) |
 | `database/schema.sql` | Full MySQL 8 schema: 93 tables, one balance view, verified reference data |
 | `database/seeds/` | Roles and permissions, states and Bihar districts, Bihar 2026 reservation, a TRIAL plan, DGT normative fee |
-| `database/tests/` | Sample data and 64 rule tests the database must pass |
+| `database/tests/` | Sample data and 68 rule tests the database must pass |
 | `docs/` | All documentation |
 | `scripts/gen_er.py` | Regenerates the ER diagrams from the schema |
 

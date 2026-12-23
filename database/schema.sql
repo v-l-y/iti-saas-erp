@@ -144,6 +144,7 @@ CREATE TABLE subscriptions (
   billing_cycle        ENUM('MONTHLY','QUARTERLY','YEARLY') NOT NULL,
   max_institutes       SMALLINT UNSIGNED NULL,
   max_students         INT UNSIGNED NULL,
+  max_users            INT UNSIGNED NULL,
   trial_ends_at        DATETIME NULL,
   current_period_start DATE NOT NULL,
   current_period_end   DATE NOT NULL,
@@ -165,25 +166,39 @@ CREATE TABLE subscription_invoices (
   id               BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   organization_id  BIGINT UNSIGNED NOT NULL,
   subscription_id  BIGINT UNSIGNED NOT NULL,
+  plan_id          BIGINT UNSIGNED NULL,
   invoice_number   VARCHAR(40) NOT NULL,                  -- platform-wide GST invoice series
   period_start     DATE NOT NULL,
   period_end       DATE NOT NULL,
   subtotal         DECIMAL(12,2) NOT NULL,
+  gst_rate_pct     DECIMAL(5,2) NOT NULL DEFAULT 0,       -- 0 while the platform has no GSTIN
   cgst             DECIMAL(12,2) NOT NULL DEFAULT 0,
   sgst             DECIMAL(12,2) NOT NULL DEFAULT 0,
   igst             DECIMAL(12,2) NOT NULL DEFAULT 0,
   total            DECIMAL(12,2) NOT NULL,
-  billed_gstin     CHAR(15) NULL,                         -- snapshot of customer GSTIN
+  -- Both parties as they were on the day of the invoice
+  supplier_name    VARCHAR(200) NULL,
+  supplier_address VARCHAR(500) NULL,
+  supplier_gstin   CHAR(15) NULL,
+  sac_code         VARCHAR(8) NULL,
+  billed_name      VARCHAR(200) NULL,
+  billed_address   VARCHAR(500) NULL,
+  billed_gstin     CHAR(15) NULL,
+  supply_state_code CHAR(2) NULL,                         -- GST state code of the place of supply
   status           ENUM('DRAFT','ISSUED','PAID','VOID') NOT NULL DEFAULT 'DRAFT',
   due_date         DATE NULL,
   issued_at        DATETIME NULL,
   paid_at          DATETIME NULL,
+  void_reason      VARCHAR(255) NULL,
   created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_invoice_number (invoice_number),
   UNIQUE KEY uq_invoice_tenant (organization_id, id),
   CONSTRAINT fk_inv_sub FOREIGN KEY (organization_id, subscription_id)
              REFERENCES subscriptions(organization_id, id),
-  CONSTRAINT chk_inv_total CHECK (total = subtotal + cgst + sgst + igst)
+  CONSTRAINT fk_inv_plan FOREIGN KEY (plan_id) REFERENCES plans(id),
+  CONSTRAINT chk_inv_total CHECK (total = subtotal + cgst + sgst + igst),
+  CONSTRAINT chk_inv_tax   CHECK ((igst = 0 OR (cgst = 0 AND sgst = 0)) AND cgst = sgst),
+  CONSTRAINT chk_inv_void  CHECK (status <> 'VOID' OR void_reason IS NOT NULL)
 );
 
 CREATE TABLE subscription_payments (
@@ -198,6 +213,8 @@ CREATE TABLE subscription_payments (
   reference_number   VARCHAR(100) NULL,
   status             ENUM('PENDING','SUCCESS','FAILED','REFUNDED') NOT NULL DEFAULT 'PENDING',
   paid_at            DATETIME NULL,
+  cancel_reason      VARCHAR(255) NULL,                   -- FAILED: bounced cheque, wrong entry
+  recorded_by        BIGINT UNSIGNED NULL,
   created_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_sub_payment_gateway (gateway, gateway_payment_id),
   CONSTRAINT fk_subpay_invoice FOREIGN KEY (organization_id, invoice_id)
@@ -486,6 +503,9 @@ CREATE TABLE users (
   UNIQUE KEY uq_user_mobile (mobile),
   CONSTRAINT chk_user_contact CHECK (email IS NOT NULL OR mobile IS NOT NULL)
 );
+
+ALTER TABLE subscription_payments
+  ADD CONSTRAINT fk_subpay_by FOREIGN KEY (recorded_by) REFERENCES users(id);
 
 CREATE TABLE permissions (
   id               INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -2230,4 +2250,5 @@ INSERT INTO schema_migrations (name, applied_at) VALUES
   ('0002_review_fixes', UTC_TIMESTAMP()),
   ('0003_reuse_cancelled_admission_numbers', UTC_TIMESTAMP()),
   ('0004_admission_eligibility', UTC_TIMESTAMP()),
-  ('0005_reuse_cancelled_certificate_numbers', UTC_TIMESTAMP());
+  ('0005_reuse_cancelled_certificate_numbers', UTC_TIMESTAMP()),
+  ('0006_subscription_billing', UTC_TIMESTAMP());

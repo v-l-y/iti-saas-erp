@@ -64,6 +64,11 @@ reject "institute whose district belongs to another state" \
 echo "== SaaS"
 reject "second live subscription for one organization" \
   "INSERT INTO subscriptions(organization_id,plan_id,status,price,billing_cycle,current_period_start,current_period_end) VALUES(1,1,'ACTIVE',1,'YEARLY','2026-04-01','2027-03-31')"
+I="INSERT INTO subscription_invoices(organization_id,subscription_id,invoice_number,period_start,period_end,subtotal,cgst,sgst,igst,total,status) VALUES(1,1"
+accept "invoice with CGST and SGST" "$I,'I1','2026-04-01','2027-03-31',100,9,9,0,118,'ISSUED')"
+reject "invoice total that is not the sum of its parts" "$I,'I1','2026-04-01','2027-03-31',100,9,9,0,120,'ISSUED')"
+reject "invoice with both IGST and CGST/SGST" "$I,'I1','2026-04-01','2027-03-31',100,9,9,18,136,'ISSUED')"
+reject "invoice cancelled without a reason" "$I,'I1','2026-04-01','2027-03-31',100,9,9,0,118,'VOID')"
 
 echo "== Admission and SIDH"
 reject "two live enrollments for one student" \

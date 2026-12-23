@@ -5,6 +5,7 @@ import { audit } from '../audit.js';
 import { authorize, loadAccess, requireUser, type Access } from '../auth/context.js';
 import type { Config } from '../config.js';
 import { inTransaction } from '../db/index.js';
+import { assertUserLimit } from '../services/billing.js';
 import { AppError, forbidden, notFound } from '../errors.js';
 import { createInvitation, findRole, assertCanGrant, rolePermissionCodes } from './invitations.js';
 import { id, mobile, orgParams } from './params.js';
@@ -80,6 +81,7 @@ export function memberRoutes(app: FastifyInstance, config: Config) {
     assertCanGrant(access.permissions, await rolePermissionCodes(app.db, role.id));
 
     const result = await inTransaction(app.db, async (tx) => {
+      await assertUserLimit(tx, orgId, { email: body.email?.toLowerCase() ?? null, mobile: body.mobile ?? null });
       const invite = await createInvitation(tx, config, {
         organizationId: orgId,
         instituteId,

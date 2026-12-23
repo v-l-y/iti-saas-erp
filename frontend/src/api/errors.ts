@@ -232,6 +232,13 @@ export const CODE_MESSAGES: Record<string, string> = {
   ALREADY_ASSIGNED: 'This instructor already has this unit and subject',
   STAFF_RELIEVED: 'This staff member has left the institute',
   DST_FILES_MISSING: 'Upload the signed MoU and the OJT plan signed by the Principal, the instructor and the company first',
+  FEATURE_NOT_IN_PLAN: 'This module is not part of your plan; existing data can still be read',
+  INVOICE_HAS_PAYMENTS: 'Cancel the payments of this invoice first',
+  INVOICE_OPEN: 'This organization already has an unpaid invoice; record its payment or cancel it first',
+  PAYMENT_ABOVE_INVOICE: 'The payment is more than the open amount of the invoice',
+  PLAN_IS_FREE: 'This plan has no price; choose a paid plan',
+  REASON_REQUIRED: 'Give a reason for this',
+  SELLER_NOT_CONFIGURED: 'Set the name of the seller (PLATFORM_LEGAL_NAME) on the server before the first invoice',
 };
 
 export interface DescribedError {

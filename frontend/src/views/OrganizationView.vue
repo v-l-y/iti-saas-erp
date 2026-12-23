@@ -10,6 +10,8 @@ import Tag from 'primevue/tag';
 import { api } from '../api';
 import type {
   District,
+  InvoiceRow,
+  OrganizationUsage,
   Organization,
   OrgType,
   OrgUpdateBody,
@@ -17,6 +19,7 @@ import type {
   Subscription,
 } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
+import InvoiceTable from '../components/InvoiceTable.vue';
 import { useAuthStore } from '../stores/auth';
 
 const auth = useAuthStore();
@@ -59,6 +62,8 @@ function emptyForm(): OrgForm {
 
 const organization = ref<Organization | null>(null);
 const subscription = ref<Subscription | null>(null);
+const invoices = ref<InvoiceRow[]>([]);
+const usage = ref<OrganizationUsage | null>(null);
 const states = ref<State[]>([]);
 const displayDistricts = ref<District[]>([]);
 const formDistricts = ref<District[]>([]);
@@ -99,6 +104,10 @@ function text(value: string | number | null | undefined): string {
   return String(value);
 }
 
+function used(count: number, limit: number | null): string {
+  return limit === null ? t('{count} (no limit)', { count }) : t('{count} of {limit}', { count, limit });
+}
+
 function nullableText(value: string): string | null {
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
@@ -128,6 +137,7 @@ async function load(): Promise<void> {
     const result = await api.getOrganization(auth.activeOrgId);
     organization.value = result.organization;
     subscription.value = result.subscription;
+    [invoices.value, usage.value] = await Promise.all([api.organizationInvoices(auth.activeOrgId).then((r) => r.invoices), api.organizationUsage(auth.activeOrgId)]);
     states.value = (await api.listStates()).states;
     displayDistricts.value = result.organization.state_id
       ? (await api.listDistricts(result.organization.state_id)).districts
@@ -380,6 +390,25 @@ watch(
               <div v-if="subscription.trial_ends_at" class="col-12 md:col-4"><dt class="text-sm font-semibold">{{ t('Trial ends') }}</dt><dd class="m-0">{{ subscription.trial_ends_at }}</dd></div>
             </dl>
             <p v-else class="m-0">{{ t('No live subscription for this organization.') }}</p>
+          </template>
+        </Card>
+
+        <Card v-if="usage" data-testid="usage">
+          <template #title>{{ t('Usage') }}</template>
+          <template #content>
+            <dl class="grid m-0">
+              <div class="col-12 md:col-3"><dt class="text-sm font-semibold">{{ t('Institutes') }}</dt><dd class="m-0">{{ used(usage.usage.institutes, usage.limits.institutes) }}</dd></div>
+              <div class="col-12 md:col-3"><dt class="text-sm font-semibold">{{ t('Trainees under training') }}</dt><dd class="m-0">{{ used(usage.usage.active_students, usage.limits.active_students) }}</dd></div>
+              <div class="col-12 md:col-3"><dt class="text-sm font-semibold">{{ t('Staff logins') }}</dt><dd class="m-0">{{ used(usage.usage.users, usage.limits.users) }}</dd></div>
+              <div class="col-12 md:col-3"><dt class="text-sm font-semibold">{{ t('Stored files') }}</dt><dd class="m-0">{{ usage.usage.storage_mb }} MB</dd></div>
+            </dl>
+          </template>
+        </Card>
+
+        <Card>
+          <template #title>{{ t('Invoices') }}</template>
+          <template #content>
+            <InvoiceTable :invoices="invoices" route-name="organization-invoice" />
           </template>
         </Card>
       </template>

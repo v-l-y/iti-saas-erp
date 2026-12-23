@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-23 (billing)
+
+Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` (migration `0006`).
+
+### Added
+- Subscription invoices with GST, part payments, cancelled payments and invoices, and a page to print. The payment that
+  completes an invoice starts the paid period. New settings `PLATFORM_LEGAL_NAME`, `PLATFORM_ADDRESS`,
+  `PLATFORM_GSTIN`, `PLATFORM_SAC_CODE`, `INVOICE_DUE_DAYS` and `BILLING_AUTO_INVOICE` (off).
+- Suspending, reactivating and closing an organization on screen.
+- Usage against the limits of the plan, with one figure a day.
+
+### Changed
+- `max_users` of a plan is enforced, and a module can be switched off in a plan. It then stays readable.
+
 ## 2026-12-23 (institute compliance)
 
 ### Added

@@ -1402,3 +1402,54 @@ export interface ComplianceOverview {
   gradings: { academic_session_id: number; session_label: string; grading_score: number; source_reference: string }[];
   reminders: Reminder[];
 }
+
+export interface InvoiceRow {
+  id: number;
+  organization_id: number;
+  organization_name: string;
+  invoice_number: string;
+  plan_name: string | null;
+  period_start: string;
+  period_end: string;
+  total: string;
+  paid: string;
+  status: 'DRAFT' | 'ISSUED' | 'PAID' | 'VOID';
+  due_date: string | null;
+  issued_at: string | null;
+  paid_at: string | null;
+}
+
+export interface Invoice extends Omit<InvoiceRow, 'organization_name' | 'paid'> {
+  subtotal: string;
+  gst_rate_pct: string;
+  cgst: string;
+  sgst: string;
+  igst: string;
+  supplier_name: string | null;
+  supplier_address: string | null;
+  supplier_gstin: string | null;
+  sac_code: string | null;
+  billed_name: string | null;
+  billed_address: string | null;
+  billed_gstin: string | null;
+  supply_state_code: string | null;
+  void_reason: string | null;
+}
+
+export interface InvoicePayment {
+  id: number;
+  amount: string;
+  method: string;
+  reference_number: string | null;
+  status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
+  paid_at: string | null;
+  cancel_reason: string | null;
+}
+
+export interface InvoiceDetail { invoice: Invoice; payments: InvoicePayment[] }
+
+export interface OrganizationUsage {
+  usage: { institutes: number; active_students: number; users: number; storage_mb: number };
+  limits: { institutes: number | null; active_students: number | null; users: number | null };
+  history: { snapshot_date: string; institutes: number; active_students: number; users: number; storage_mb: number }[];
+}

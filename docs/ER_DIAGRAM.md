@@ -46,7 +46,10 @@ erDiagram
     bigint id PK
     bigint organization_id FK
     bigint subscription_id FK
+    bigint plan_id FK
     varchar invoice_number
+    varchar sac_code
+    char supply_state_code
     enum status
   }
   subscription_payments {
@@ -55,6 +58,7 @@ erDiagram
     bigint invoice_id FK
     varchar reference_number
     enum status
+    bigint recorded_by FK
   }
   organization_usage_snapshots {
     bigint organization_id FK
@@ -67,6 +71,7 @@ erDiagram
   organizations ||--o{ subscriptions : "organization_id"
   plans ||--o{ subscriptions : "plan_id"
   subscriptions ||--o{ subscription_invoices : "organization_id,subscription_id"
+  plans ||--o{ subscription_invoices : "plan_id"
   subscription_invoices ||--o{ subscription_payments : "organization_id,invoice_id"
   organizations ||--o{ organization_usage_snapshots : "organization_id"
 ```

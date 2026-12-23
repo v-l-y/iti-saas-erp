@@ -8,6 +8,7 @@ import { errorHandler } from './errors.js';
 import { admissionRoutes } from './routes/admissions.js';
 import { registerAssessmentRoutes } from './routes/assessment.js';
 import { registerAttendanceRoutes } from './routes/attendance.js';
+import { registerBillingRoutes } from './routes/billing.js';
 import { registerCertificateRoutes } from './routes/certificates.js';
 import { registerComplianceRoutes } from './routes/compliance.js';
 import { registerExamRoutes } from './routes/exams.js';
@@ -70,6 +71,7 @@ export async function buildApp(config: Config, db: Database = createDatabase(con
   registerResultRoutes(app, config);
   registerCertificateRoutes(app, config);
   registerComplianceRoutes(app, config);
+  registerBillingRoutes(app, config);
 
   return app;
 }

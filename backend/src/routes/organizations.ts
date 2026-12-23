@@ -7,7 +7,7 @@ import type { Config } from '../config.js';
 import { inTransaction, insertedId } from '../db/index.js';
 import { AppError, notFound } from '../errors.js';
 import { createInvitation, findRole } from './invitations.js';
-import { indianDate } from '../dates.js';
+import { choosePlan, lockSubscription, nextPeriod, PERIOD_MONTHS, startPeriod } from '../services/billing.js';
 import { defined, id, isoDate, mobile, orgParams, pin } from './params.js';
 
 const orgFields = {
@@ -43,8 +43,6 @@ export const renewSubscriptionBody = z.object({
   payment_reference: z.string().trim().min(2).max(100).nullish(),
 }).strict();
 
-const PERIOD_MONTHS = { MONTHLY: 1, QUARTERLY: 3, YEARLY: 12 } as const;
-
 export function organizationRoutes(app: FastifyInstance, config: Config) {
   /** Platform: onboard a new customer with a subscription (trial if the plan has trial days) and invite its first administrator. */
   app.post('/platform/organizations', async (request, reply) => {
@@ -72,6 +70,7 @@ export function organizationRoutes(app: FastifyInstance, config: Config) {
           billing_cycle: plan.billing_cycle,
           max_institutes: plan.max_institutes,
           max_students: plan.max_students,
+          max_users: plan.max_users,
           trial_ends_at: trial ? sql<Date>`UTC_TIMESTAMP() + INTERVAL ${plan.trial_days} DAY` : null,
           current_period_start: sql<string>`UTC_DATE()`,
           current_period_end: trial
@@ -103,43 +102,16 @@ export function organizationRoutes(app: FastifyInstance, config: Config) {
     const { orgId } = orgParams.parse(request.params);
     const body = renewSubscriptionBody.parse(request.body);
     const subscription = await inTransaction(app.db, async (tx) => {
-      const org = await tx.selectFrom('organizations').select(['id', 'status']).where('id', '=', orgId).forUpdate().executeTakeFirst();
-      if (!org) throw notFound('Organization');
-      if (org.status === 'CANCELLED') throw new AppError(422, 'INVALID_STATUS', 'A cancelled organization cannot be renewed', { status: org.status });
-      const before = await tx.selectFrom('subscriptions').selectAll().where('organization_id', '=', orgId).orderBy('id', 'desc').limit(1).forUpdate().executeTakeFirst();
-      if (!before) throw notFound('Subscription');
-      if (before.current_period_end !== body.expected_period_end) {
-        throw new AppError(409, 'SUBSCRIPTION_CHANGED', 'This subscription was changed meanwhile; reload the page', { current_period_end: before.current_period_end });
-      }
-      let planQuery = tx.selectFrom('plans').selectAll();
-      planQuery = body.plan_code ? planQuery.where('code', '=', body.plan_code).where('status', '=', 'ACTIVE') : planQuery.where('id', '=', before.plan_id);
-      const plan = await planQuery.executeTakeFirst();
-      if (!plan) throw new AppError(422, 'UNKNOWN_PLAN', `Plan ${body.plan_code} does not exist`);
-
-      const today = indianDate();
-      const paidPeriod = before.status === 'ACTIVE' || before.status === 'PAST_DUE';
-      const { next, end } = (await sql<{ next: string; end: string }>`
-        SELECT DATE_FORMAT(s.next, '%Y-%m-%d') AS next, DATE_FORMAT(s.next + INTERVAL ${PERIOD_MONTHS[plan.billing_cycle]} MONTH - INTERVAL 1 DAY, '%Y-%m-%d') AS end
-        FROM (SELECT ${paidPeriod ? sql`DATE(${before.current_period_end}) + INTERVAL 1 DAY` : sql`DATE(${today})`} AS next) s`.execute(tx)).rows[0]!;
-      const values = {
-        plan_id: plan.id, status: 'ACTIVE' as const, price: plan.price, billing_cycle: plan.billing_cycle,
-        max_institutes: plan.max_institutes, max_students: plan.max_students, trial_ends_at: null,
-        // Renewed before its end, the running period simply becomes longer.
-        current_period_start: next > today ? before.current_period_start : next,
-        current_period_end: end,
-      };
-      const live = before.live_org_id !== null;
-      let subscriptionId = Number(before.id);
-      if (live) await tx.updateTable('subscriptions').set(values).where('id', '=', before.id).execute();
-      else subscriptionId = insertedId(await tx.insertInto('subscriptions').values({ ...values, organization_id: orgId }).executeTakeFirstOrThrow());
-      // A suspension has its own reason, so renewing does not lift it.
-      if (org.status === 'TRIAL') await tx.updateTable('organizations').set({ status: 'ACTIVE' }).where('id', '=', orgId).execute();
+      const { org, subscription: before } = await lockSubscription(tx, orgId, body.expected_period_end);
+      const plan = await choosePlan(tx, before, body.plan_code);
+      const period = await nextPeriod(tx, before, plan);
+      const { subscriptionId, periodStart } = await startPeriod(tx, { id: orgId, status: org.status }, before, plan, period, plan.price);
       await audit(tx, request, {
         organizationId: orgId, action: 'SUBSCRIPTION_RENEWED', entityType: 'subscription', entityId: subscriptionId,
         oldData: { id: Number(before.id), status: before.status, plan_id: before.plan_id, current_period_end: before.current_period_end },
-        newData: { plan_code: plan.code, price: plan.price, current_period_start: values.current_period_start, current_period_end: end, payment_reference: body.payment_reference ?? null },
+        newData: { plan_code: plan.code, price: plan.price, current_period_start: periodStart, current_period_end: period.end, payment_reference: body.payment_reference ?? null },
       });
-      return { subscriptionId, plan_code: plan.code, status: values.status, current_period_start: values.current_period_start, current_period_end: end };
+      return { subscriptionId, plan_code: plan.code, status: 'ACTIVE' as const, current_period_start: periodStart, current_period_end: period.end };
     });
     return { ok: true, subscription };
   });

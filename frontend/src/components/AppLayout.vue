@@ -64,7 +64,7 @@ async function onLogout(): Promise<void> {
 
 <template>
   <div class="flex flex-column min-h-screen">
-    <header class="sticky top-0 z-5">
+    <header class="sticky top-0 z-5 no-print">
       <Toolbar>
         <template #start>
           <div class="flex flex-wrap align-items-center gap-2">
@@ -82,6 +82,7 @@ async function onLogout(): Promise<void> {
                 size="small"
                 :label="t('All organizations')"
               />
+              <Button v-if="showPlatform" as="router-link" :to="{ name: 'platform-invoices' }" variant="text" size="small" :label="t('Invoices')" />
               <Button
                 v-if="showPlatform"
                 as="router-link"
@@ -225,3 +226,12 @@ async function onLogout(): Promise<void> {
     </main>
   </div>
 </template>
+
+<style>
+@media print {
+  /* Twice, to win over the utility classes, which are !important too. */
+  .no-print.no-print {
+    display: none !important;
+  }
+}
+</style>

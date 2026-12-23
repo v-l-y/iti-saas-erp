@@ -1,12 +1,16 @@
 import { sql } from 'kysely';
 import type { Config } from '../config.js';
+import { indianDate } from '../dates.js';
 import { inTransaction, type Database } from '../db/index.js';
+import { issueInvoice, usageOf } from '../services/billing.js';
 
 export interface SubscriptionLifecycleResult {
   trialsExpired: number;
   markedPastDue: number;
   expired: number;
   remindersQueued: number;
+  invoicesIssued: number;
+  usageSnapshots: number;
 }
 
 function isoDate(d: Date): string {
@@ -69,7 +73,7 @@ async function auditLifecycle(db: Database, organizationId: number, subscription
  * makes the stored status (shown in platform screens and `/orgs/:orgId`) match.
  */
 export async function runSubscriptionLifecycle(db: Database, config: Config): Promise<SubscriptionLifecycleResult> {
-  const result: SubscriptionLifecycleResult = { trialsExpired: 0, markedPastDue: 0, expired: 0, remindersQueued: 0 };
+  const result: SubscriptionLifecycleResult = { trialsExpired: 0, markedPastDue: 0, expired: 0, remindersQueued: 0, invoicesIssued: 0, usageSnapshots: 0 };
 
   await inTransaction(db, async (tx) => {
     const trials = await tx
@@ -120,12 +124,27 @@ export async function runSubscriptionLifecycle(db: Database, config: Config): Pr
   const upcoming = await db
     .selectFrom('subscriptions as s')
     .innerJoin('plans as p', 'p.id', 's.plan_id')
-    .select(['s.id', 's.organization_id', 's.current_period_end', 'p.code as plan_code'])
+    .select(['s.id', 's.organization_id', 's.current_period_end', 'p.code as plan_code', 'p.price'])
     .where('s.status', 'in', ['ACTIVE', 'PAST_DUE'])
     .where('s.auto_renew', '=', 1)
     .where('s.current_period_end', '>=', sql<string>`UTC_DATE()`)
     .where('s.current_period_end', '<=', sql<string>`UTC_DATE() + INTERVAL ${config.RENEWAL_REMINDER_DAYS} DAY`)
     .execute();
+
+  if (config.BILLING_AUTO_INVOICE === 'true' && config.PLATFORM_LEGAL_NAME) {
+    for (const row of upcoming.filter((r) => Number(r.price) > 0)) {
+      const orgId = Number(row.organization_id);
+      const issued = await inTransaction(db, async (tx) => {
+        // Once per period: an invoice the platform team cancelled is not issued again.
+        const known = await tx.selectFrom('subscription_invoices').select('id').where('organization_id', '=', orgId).where((eb) => eb.or([eb('period_start', '>', row.current_period_end), eb('status', '=', 'ISSUED')])).executeTakeFirst();
+        if (known) return false;
+        const invoice = await issueInvoice(tx, config, orgId);
+        await tx.insertInto('audit_logs').values({ organization_id: orgId, action: 'INVOICE_ISSUED', entity_type: 'subscription_invoice', entity_id: invoice.invoiceId, outcome: 'SUCCESS', new_data: JSON.stringify({ ...invoice, source: 'worker' }), request_id: 'worker' }).execute();
+        return true;
+      });
+      if (issued) result.invoicesIssued += 1;
+    }
+  }
 
   for (const row of upcoming) {
     const existing = await db
@@ -154,6 +173,15 @@ export async function runSubscriptionLifecycle(db: Database, config: Config): Pr
       })
       .execute();
     result.remindersQueued += 1;
+  }
+
+  // One usage figure per organization and Indian calendar day, for limits and reports.
+  const day = indianDate();
+  const missing = await db.selectFrom('organizations as o').select('o.id').where('o.status', '!=', 'CANCELLED')
+    .where((eb) => eb.not(eb.exists(eb.selectFrom('organization_usage_snapshots as u').select('u.organization_id').whereRef('u.organization_id', '=', 'o.id').where('u.snapshot_date', '=', day)))).execute();
+  for (const org of missing) {
+    await db.insertInto('organization_usage_snapshots').ignore().values({ organization_id: org.id, snapshot_date: day, ...(await usageOf(db, Number(org.id))) }).execute();
+    result.usageSnapshots += 1;
   }
 
   return result;
