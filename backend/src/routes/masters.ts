@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireUser } from '../auth/context.js';
+import { indianDate } from '../dates.js';
+import { centsToMoney, normativeLimitCents } from '../services/fees.js';
 import { id } from './params.js';
 
 const stateQuery = z.object({ state_id: id.optional() });
@@ -96,6 +98,13 @@ export function masterRoutes(app: FastifyInstance) {
     if (state_id) q = q.where((eb) => eb.or([eb('state_id', 'is', null), eb('state_id', '=', state_id)]));
     const caps = await q.execute();
     const yearly = await app.db.selectFrom('normative_fee_yearly').selectAll().orderBy('fee_year').execute();
-    return { normativeFees: caps.map((cap) => ({ ...cap, yearly: yearly.filter((y) => y.normative_fee_cap_id === cap.id) })) };
+    const thisYear = Number(indianDate().slice(0, 4));
+    return {
+      normativeFees: caps.map((cap) => {
+        const own = yearly.filter((y) => y.normative_fee_cap_id === cap.id);
+        const limits = [thisYear, thisYear + 1].map((fee_year) => ({ fee_year, annual_fee: centsToMoney(normativeLimitCents(cap, own.find((y) => Number(y.fee_year) === fee_year)?.annual_fee, fee_year)) }));
+        return { ...cap, yearly: own, limits };
+      }),
+    };
   });
 }

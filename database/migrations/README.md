@@ -17,5 +17,6 @@ See ../../CONTRIBUTING.md.
 | `0007_notification_rules.sql` | Automatic messages per institute (off until turned on). **Apply before starting the new API** |
 | `0008_transfer_rules.sql` | First day of an extended admission period, after which no change of ITI is allowed; the PRN moves on with a transfer. **Apply before starting the new API** |
 | `0009_two_step_sign_in.sql` | Two-step sign-in; audit rows can only name an institute of the same organization. **Apply before starting the new API** |
+| `0010_fee_limit_and_practical_fee.sql` | The normative fee grows by 5% of the base amount a year from 2024; a practical exam fee of 0 can be recorded. **Apply before starting the new API** |
 
 `npm run db:migrate` in `backend/` applies the missing files, except those whose header asks for a check first.

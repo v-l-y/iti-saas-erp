@@ -65,8 +65,8 @@ export async function loadExamCycle(db: Database | Tx, cycleId: number) {
   return { rules, cycle: c, trainingPattern: c.training_pattern };
 }
 
-/** Amounts paid per trainee and fee type in an exam cycle, in the smallest unit (paise). */
-export async function examFeesPaid(db: Database | Tx, instId: number, cycleId: number, enrollmentIds: number[]): Promise<(enrollmentId: number, feeType: 'CBT' | 'PRACTICAL') => number> {
+/** Amounts paid per trainee and fee type in an exam cycle, in paise; null when nothing was recorded. */
+export async function examFeesPaid(db: Database | Tx, instId: number, cycleId: number, enrollmentIds: number[]): Promise<(enrollmentId: number, feeType: 'CBT' | 'PRACTICAL') => number | null> {
   const paid = new Map<string, number>();
   if (enrollmentIds.length > 0) {
     const rows = await db
@@ -82,7 +82,7 @@ export async function examFeesPaid(db: Database | Tx, instId: number, cycleId: n
       paid.set(key, (paid.get(key) ?? 0) + Math.round(Number(r.amount) * 100));
     }
   }
-  return (enrollmentId, feeType) => paid.get(`${enrollmentId}|${feeType}`) ?? 0;
+  return (enrollmentId, feeType) => paid.get(`${enrollmentId}|${feeType}`) ?? null;
 }
 
 /** Trainees who can sit an exam from this batch: those in training and those who completed it. */
@@ -115,7 +115,7 @@ export async function computeEligibility(db: Database | Tx, instId: number, year
     const cbtPaid = paid(t.enrollment_id, 'CBT');
     const facts: EligibilityFacts = {
       attendancePct: pct, attendancePctWithMakeup: pctWithMakeup, makeupDays, faPct: fa.pct ?? 0, faProblem: fa.problem,
-      cbtFeePaid: cbtPaid > 0 && cbtPaid >= Math.round((rules.cbtFee ?? 0) * 100), practicalFeePaid: paid(t.enrollment_id, 'PRACTICAL') > 0,
+      cbtFeePaid: cbtPaid !== null && cbtPaid >= Math.round((rules.cbtFee ?? 0) * 100), practicalFeePaid: paid(t.enrollment_id, 'PRACTICAL') !== null,
       learningHours, ojtHours, hasPrn: t.prn !== null && t.status !== 'PROVISIONAL', declared,
     };
     const { status, reasons } = decideEligibility(rules, facts);

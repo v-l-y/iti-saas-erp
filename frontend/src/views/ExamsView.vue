@@ -179,7 +179,7 @@ function setAmount(): void {
 }
 const recordFee = () => act(async (at) => {
   const f = fee.value;
-  if (!f.ref.trim() || !f.date || !(Number(f.amount) > 0) || f.who.length === 0) throw new Error(t('Enter the transaction number, date and amount, and choose the trainees.'));
+  if (!f.ref.trim() || !f.date || f.amount === '' || !(Number(f.amount) > 0 || (f.type === 'PRACTICAL' && Number(f.amount) === 0)) || f.who.length === 0) throw new Error(t('Enter the transaction number, date and amount, and choose the trainees.'));
   await api.recordExamFee(at.org, at.inst, {
     exam_cycle_id: at.cycle, fee_type: f.type, payer_type: f.payer, payment_channel: f.channel, sidh_transaction_ref: f.ref.trim(), paid_on: f.date,
     items: f.who.map((enrollment_id) => ({ enrollment_id, amount: Number(f.amount) })), proof: f.proof ? { original_name: f.proof.name, content_base64: await readAsBase64(f.proof) } : null,
@@ -324,7 +324,7 @@ watch(() => fee.value.type, () => {
                 <div class="field col-12 md:col-4"><label for="fee-payer">{{ t('Paid by') }}</label><Select v-model="fee.payer" input-id="fee-payer" :options="payerOptions" option-label="label" option-value="value" fluid /></div>
                 <div class="field col-12 md:col-4"><label for="fee-ref">{{ t('Transaction number *') }}</label><InputText id="fee-ref" v-model="fee.ref" maxlength="100" fluid /></div>
                 <div class="field col-12 md:col-4"><label for="fee-date">{{ t('Payment date *') }}</label><InputText id="fee-date" v-model="fee.date" type="date" :max="indianToday()" fluid /></div>
-                <div class="field col-12 md:col-4"><label for="fee-amount">{{ t('Amount per trainee *') }}</label><InputText id="fee-amount" v-model="fee.amount" type="number" min="0.01" step="0.01" fluid /></div>
+                <div class="field col-12 md:col-4"><label for="fee-amount">{{ t('Amount per trainee *') }}</label><InputText id="fee-amount" v-model="fee.amount" type="number" min="0" step="0.01" fluid /><small v-if="fee.type === 'PRACTICAL'">{{ t('As in the order of the State Directorate. Enter 0 if it takes no fee.') }}</small></div>
                 <div class="field col-12 md:col-8"><label for="fee-who">{{ t('Trainees *') }}</label><MultiSelect v-model="fee.who" input-id="fee-who" :options="unpaid" option-label="label" option-value="value" filter :max-selected-labels="3" :empty-message="t('This fee is recorded for everyone.')" fluid /></div>
                 <div class="field col-12 md:col-4"><label for="fee-proof">{{ fee.channel === 'NIMI_BULK_DEPOSIT' ? t('Proof of deposit *') : t('Receipt') }}</label><input id="fee-proof" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" class="block" @change="chooseProof" /></div>
                 <div class="col-12 flex flex-wrap align-items-center gap-3"><Button type="submit" :label="working ? t('Saving…') : t('Record fee')" :disabled="working" /><span v-if="feeTotal > 0">{{ t('Total') }}: ₹{{ feeTotal.toFixed(2) }}</span></div>

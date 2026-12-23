@@ -347,7 +347,8 @@ CREATE TABLE normative_fee_caps (
   base_annual_fee        DECIMAL(12,2) NOT NULL,          -- per trainee per year
   escalation_pct         DECIMAL(5,2) NOT NULL DEFAULT 0, -- per annum
   escalation_start_year  SMALLINT UNSIGNED NULL,
-  -- The 2022 letter says "uniform escalation of 5% per annum" without saying simple or compound
+  -- The 2022 letter says "uniform escalation of 5% per annum" without saying simple or compound; the seed uses SIMPLE.
+  -- NOT_SPECIFIED: only the base fee, or the yearly amount below, applies
   escalation_method      ENUM('SIMPLE','COMPOUND','NOT_SPECIFIED') NOT NULL DEFAULT 'NOT_SPECIFIED',
   effective_from         DATE NOT NULL,
   effective_to           DATE NULL,
@@ -1479,7 +1480,7 @@ CREATE TABLE exam_fee_payments (
   CONSTRAINT fk_efp_cycle FOREIGN KEY (exam_cycle_id) REFERENCES exam_cycles(id),
   CONSTRAINT fk_efp_by    FOREIGN KEY (paid_by) REFERENCES users(id),
   CONSTRAINT fk_efp_file  FOREIGN KEY (organization_id, receipt_file_id) REFERENCES files(organization_id, id),
-  CONSTRAINT chk_efp_amount CHECK (total_amount > 0),
+  CONSTRAINT chk_efp_amount CHECK (total_amount > 0 OR (fee_type = 'PRACTICAL' AND total_amount = 0)),
   CONSTRAINT chk_efp_proof  CHECK (payment_channel <> 'NIMI_BULK_DEPOSIT' OR receipt_file_id IS NOT NULL)
 );
 
@@ -1492,7 +1493,7 @@ CREATE TABLE exam_fee_payment_items (
   UNIQUE KEY uq_exam_fee_item (exam_fee_payment_id, enrollment_id),
   CONSTRAINT fk_efpi_payment FOREIGN KEY (institute_id, exam_fee_payment_id) REFERENCES exam_fee_payments(institute_id, id),
   CONSTRAINT fk_efpi_enr     FOREIGN KEY (institute_id, enrollment_id) REFERENCES enrollments(institute_id, id),
-  CONSTRAINT chk_efpi_amount CHECK (amount > 0)
+  CONSTRAINT chk_efpi_amount CHECK (amount >= 0)
 );
 
 -- Hall-ticket eligibility per trainee per exam cycle, as computed and as uploaded to SIDH.
@@ -2281,4 +2282,5 @@ INSERT INTO schema_migrations (name, applied_at) VALUES
   ('0006_subscription_billing', UTC_TIMESTAMP()),
   ('0007_notification_rules', UTC_TIMESTAMP()),
   ('0008_transfer_rules', UTC_TIMESTAMP()),
-  ('0009_two_step_sign_in', UTC_TIMESTAMP());
+  ('0009_two_step_sign_in', UTC_TIMESTAMP()),
+  ('0010_fee_limit_and_practical_fee', UTC_TIMESTAMP());

@@ -99,7 +99,9 @@ While the scanner does not answer, uploads are refused; everything else goes on.
 Platform administrators keep trades, subjects, sessions, intakes, exam cycles, plans, normative fees and
 reservation percentages under **Masters** in the web app. Enter your real plans there (the seed adds only a 30-day TRIAL plan),
 the intake dates from each DGT calendar order, and the normative fee once Bihar DET confirms it.
-For session 2026-27 enter the first day of the extended admission period as "No change of ITI from" (DGT, 09.10.2026).
+For session 2026-27 enter the first day of the extended admission period as "No change of ITI from" (DGT, 09.10.2026), and 08.01.2027
+as the PRN cut-off date (DGT, 16.12.2026). The dates of the Supplementary Examination 2026 are in
+[REGULATORY_COMPLIANCE.md](REGULATORY_COMPLIANCE.md).
 Rows that come from the seeds and have no editor (`state_trade_eligibility`, `horizontal_quotas`) are changed with SQL.
 
 ### Invitations

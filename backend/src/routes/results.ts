@@ -8,7 +8,7 @@ import { inTransaction, insertedId, type Database, type Tx } from '../db/index.j
 import { AppError, notFound } from '../errors.js';
 import { assertKnownTrainees, courseYearTrainees, loadCourseYear, type CourseYear } from '../services/course-years.js';
 import { loadExamCycle } from '../services/eligibility.js';
-import { addMonths, attemptsOf, batchTrade, newAttemptProblem, recomputeResults, sessionOfExam, standingOf, trainingChains, trainingEnd, yearSubjects, type SavedAttempt, type Subject } from '../services/results.js';
+import { addMonths, attemptsOf, batchTrade, newAttemptProblem, promotedWithBack, recomputeResults, sessionOfExam, standingOf, trainingChains, trainingEnd, yearSubjects, type SavedAttempt, type Subject } from '../services/results.js';
 import { id, instParams, isoDate } from './params.js';
 
 const reason = z.string().trim().min(2).max(255);
@@ -107,7 +107,7 @@ export function registerResultRoutes(app: FastifyInstance, config: Config): void
           open_subject_ids: current ? current.subjects.map((s) => s.subjectId) : problem ? [] : openSubjects(attempts, c.subjects).map((s) => s.id),
           formative_marks: Object.fromEntries(eligibility ? c.subjects.filter((s) => s.source === 'ITI_FORMATIVE').map((s) => [s.id, scaled(eligibility, s.maxMarks)]) : []),
           attempts: attempts.map((a) => ({
-            id: a.id, attempt_no: a.attemptNo, exam_cycle_id: a.cycleId, exam_cycle_name: a.cycleName, exam_roll_number: a.rollNumber, result: a.result, result_declared_on: a.declaredOn, source_reference: a.sourceReference,
+            id: a.id, attempt_no: a.attemptNo, exam_cycle_id: a.cycleId, exam_cycle_name: a.cycleName, exam_roll_number: a.rollNumber, result: a.result, promoted_with_back: promotedWithBack(a, year.courseYear, c.trade), result_declared_on: a.declaredOn, source_reference: a.sourceReference,
             total_marks: a.totalMarks, max_marks: a.maxMarks, percentage: a.percentage, here: a.instituteId === instId, latest: a === attempts.at(-1),
             subjects: a.subjects.map((s) => ({ trade_subject_id: s.subjectId, marks_obtained: s.marks, max_marks: s.maxMarks, pass_marks: s.passMarks, is_absent: s.absent, marks_source: s.source, result: s.result })),
           })),

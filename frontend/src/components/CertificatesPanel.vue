@@ -151,7 +151,7 @@ watch(() => [props.instituteId, props.courseYearId], () => {
       <Column :header="t('Trainee')"><template #body="{ data }">{{ data.student_name }}<br /><small>{{ data.student_code }} · {{ t('PRN') }}: {{ data.prn ?? '—' }} · {{ t(data.enrollment_status.replaceAll('_', ' ')) }}</small></template></Column>
       <Column :header="t('Result')">
         <template #body="{ data }">
-          <div v-for="y in data.years" :key="y.course_year">{{ t('Year {n}', { n: y.course_year }) }}: {{ y.result ? resultLabels[y.result as AttemptResult] : '—' }}<template v-if="y.percentage !== null"> ({{ y.percentage }}%)</template></div>
+          <div v-for="y in data.years" :key="y.course_year">{{ t('Year {n}', { n: y.course_year }) }}: {{ y.promoted_with_back ? t('Promoted with back') : y.result ? resultLabels[y.result as AttemptResult] : '—' }}<template v-if="y.percentage !== null"> ({{ y.percentage }}%)</template></div>
           <small>{{ data.ntc_problem ? t('NTC not possible yet: {reason}', { reason: problemLabels[data.ntc_problem] ?? data.ntc_problem }) : t('NTC possible') }}</small>
         </template>
       </Column>

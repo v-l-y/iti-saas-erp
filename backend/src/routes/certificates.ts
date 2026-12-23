@@ -8,7 +8,7 @@ import { inTransaction, insertedId, type Database, type Tx } from '../db/index.j
 import { AppError, notFound } from '../errors.js';
 import { courseYearTrainees, loadCourseYear } from '../services/course-years.js';
 import { signedFileUrl, storeUpload, uploadBodyLimit } from '../services/files.js';
-import { attemptsOf, batchTrade, standingOf, trainingChains, type SavedAttempt } from '../services/results.js';
+import { attemptsOf, batchTrade, promotedWithBack, standingOf, trainingChains, type SavedAttempt } from '../services/results.js';
 import { docPrefix, nextDocumentNumber } from '../services/sequences.js';
 import { getInstitute } from './fees-shared.js';
 import { id, instParams, isoDate } from './params.js';
@@ -98,7 +98,7 @@ export function registerCertificateRoutes(app: FastifyInstance, config: Config):
         const own = years.map((y) => y.get(t.enrollment_id)!);
         return {
           enrollment_id: t.enrollment_id, student_code: t.student_code, student_name: t.student_name, father_name: t.father_name, prn: t.prn, enrollment_status: t.status,
-          years: own.map((attempts, i) => ({ course_year: i + 1, result: attempts.at(-1)?.result ?? null, percentage: attempts.at(-1)?.percentage ?? null, attempts: attempts.length, marksheet_problem: marksheetProblem(attempts)?.code ?? null })),
+          years: own.map((attempts, i) => ({ course_year: i + 1, result: attempts.at(-1)?.result ?? null, promoted_with_back: promotedWithBack(attempts.at(-1), i + 1, trade), percentage: attempts.at(-1)?.percentage ?? null, attempts: attempts.length, marksheet_problem: marksheetProblem(attempts)?.code ?? null })),
           ntc_problem: ntcProblem(own)?.code ?? null,
           certificates: certificates.filter((c) => Number(c.enrollment_id) === t.enrollment_id).map(({ enrollment_id: _, file_id, ...c }) => ({ ...c, has_file: file_id !== null })),
         };

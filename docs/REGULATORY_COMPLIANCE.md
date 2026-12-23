@@ -39,7 +39,7 @@ All modules are built. What is still **Planned** waits for an answer listed in [
 | Shift 1/2/3 (1- and 2-year trades, 6-month session I), 6/7/8 (6-month session II); unit 1–40 | [S3], [S5] Annex II | DB (values, unit range) + API (6/7/8 only on 6-month trades) | `trade_units.sidh_shift_no`, `unit_no` |
 | IsTraineeDualMode Yes only when the unit is affiliated under DST | [S5] Annex II | Data (derived from unit) | `trade_units.training_mode` |
 | Only trainees with a valid PRN are admitted for academic and exam purposes | [S6] | DB (ACTIVE enrollment needs a PRN) | `chk_enr_confirm` |
-| No PRN by the cut-off: record deactivated, no later claims. Update the date whenever DGT or DET extends it | [S5], [S6] | API (worker job) | `academic_intakes.prn_cutoff_date`, enrollment status `DEACTIVATED` |
+| No PRN by the cut-off: record deactivated, no later claims. Update the date whenever DGT or DET extends it. Session 2026-27: 21.12.2026, extended to **08.01.2027**, "no further chance" [S29] | [S5], [S6] | API (worker job) | `academic_intakes.prn_cutoff_date`, enrollment status `DEACTIVATED` |
 | Consent form before Aadhaar e-KYC; refusing APAAR/Aadhaar never blocks verification | [S5] | DB (consent before VERIFIED) | `chk_tv_consent` |
 | Non-Aadhaar trainees are verified at a Nodal ITI | [S5] | DB | `chk_tv_nodal` |
 
@@ -94,22 +94,40 @@ All modules are built. What is still **Planned** waits for an answer listed in [
 | Practical marks uploaded by examiners; no practical/drawing marks = absent | [S13]; [S14] | DB (source recorded) + API (empty = absent) | `exam_subject_results.marks_source` |
 | Mains 2026 CBT pattern: 2 hours, 75 questions, 150 marks; pass 33% in Trade Theory and in Employability Skills | [S13] | Data (per subject) + API | `trade_subjects.max_marks`, `pass_marks` |
 | Trade practical and formative assessment pass mark 60%; other subjects 33% (CTS 2.0 curricula; same for private candidates) | [S2], [S10] | Data (per subject) + API | `trade_subjects.pass_marks` |
+| First-year trainees of 2-year trades who fail the Mains are shown as "Promoted with Back", from admission year 2025 | [S28] | API (wording on screen and in the CSV; the result stays FAIL) | `exam_attempts.result` |
 | No grace marks under CTS 2.0 curricula | [S2] | — (no grace field) | `cts_trades.curriculum_version` |
 | One main + three supplementary attempts | [S15] | DB | `chk_ea_attempts` |
 | Registration ends after 1+3 attempts or 1.5 years after training, whichever is earlier — **state source only** (Goa DSDE); not found in a DGT order | [S17] | API, switched off until confirmed (`AITT_REGISTRATION_MONTHS`) | `enrollments.aitt_registration_expires_on` |
 | CBT fee ₹213 per trainee (Mains 2026), online via SIDH by the ITI or the trainee; Govt ITIs without a gateway may bulk-deposit to NIMI with proof | [S13] | DB (proof required) + API (Govt ITIs only) | `exam_fee_payments`, `chk_efp_proof` |
 | DST: formative assessment by the ITI and the industry partner with equal weightage; practical exam by the ITI | [S18] | DB (party recorded) + API (weighting) | `formative_assessment_marks.assessed_by_party` |
 
-Newer circular not yet read: *Detailed Schedule for CTS Leftover/Supplementary Examination 2026*
-(2 Dec 2026) and its Revision 2.0 [S19] — the PDF is a scan without machine-readable text. Read it
-before building the supplementary-exam flow and update the rows above if it changes anything.
+### Leftover/Supplementary Examination 2026
+
+Order of 02.12.2026 [S19], with the dates of Revision 2.0 of 18.12.2026 [S26]:
+
+| What | Dates |
+|---|---|
+| Eligibility and application, CBT and practical fees | 03.12.2026 – 19.12.2026 |
+| CBT hall tickets; CBT | 24.12.2026 – 31.12.2026; 28.12.2026 – 31.12.2026 |
+| Practical centres (State) | 20.12.2026 – 31.12.2026 |
+| Practical hall tickets; practical and OJT/project viva | 01.01.2027 – 08.01.2027; 04.01.2027 – 08.01.2027 |
+| Practical marks: examiner; Nodal ITI; State | until 11.01.2027; 15.01.2027; 18.01.2027 |
+| Result; grievances | 21.01.2027; 01.02.2027 – 15.02.2027, only on SIDH |
+
+- Practical: first year of 2-year trades, 1-year and 6-month trades on 4–6 January; second year on 7–8 January, 9:30.
+- Who may sit: admission year 2022 (second year of 2-year trades) and everyone from admission year 2023, if the ITI
+  declares them eligible: failed or absent before, entries not made in time, attendance 50–80% with makeup, or PRN
+  received after the Mains. This is the rule of the Supplementary 2025, so the code did not change.
+- DGT sends the practical papers for Electrician, Fitter, Electronics Mechanic, MMV, COPA, Welder and Mechanic Diesel;
+  the State sets the others [S27].
+
 
 ## Fee
 
 | Rule | Source | Status | Where |
 |---|---|---|---|
 | Private ITI normative annual fee: Engineering ₹26,000, Non-Engineering ₹21,200 | [S20] | Data (seed `004`); API (cap check at activation of a structure) | `normative_fee_caps` |
-| "Uniform escalation of 5% per annum starting from 2024" — the letter does not say simple or compound; States may set their own norms; review after 5 years | [S20] | Data (`escalation_method = NOT_SPECIFIED`); yearly amount to be confirmed per State (OPEN_QUESTIONS #1) | `normative_fee_caps`, `normative_fee_yearly` |
+| "Uniform escalation of 5% per annum starting from 2024" — the letter does not say simple or compound; States may set their own norms; review after 5 years | [S20] | Data + API: 5% of the base fee for each year from 2024 (`SIMPLE`, project decision, OPEN_QUESTIONS #1); an amount confirmed for a year wins | `normative_fee_caps`, `normative_fee_yearly` |
 
 ## Sources
 
@@ -142,5 +160,9 @@ All accessed 18–20 December 2026.
 | S23 | DGT, list of CTS trades with minimum qualification | https://dgt.gov.in/en/cts-details |
 | S24 | DGT, Guidelines for Examination in ITIs (undated copy; cites orders up to 2021) | https://ncvtmis.gov.in/Pages/FileDownload.aspx?fileId=1392 |
 | S25 | DGT order on re-admission of CTS trainees, 24.09.2025 — scanned; known here only through a private website's summary | https://itipathshala.com/cts-re-admission-dropout-rules/ |
+| S26 | DGT, Revision 2.0 in Schedule for CTS Leftover/Supplementary Examination 2026 (18.12.2026) | https://dgt.gov.in/sites/default/files/2026-12/Revision-2-in-CTS-Supplementary-Examination-2026.pdf |
+| S27 | DGT, Centralized Practical Examination Question Papers for seven trades, January 2027 (18.12.2026) | https://dgt.gov.in/sites/default/files/2026-12/Centralised-Practical-QP.pdf |
+| S28 | DGT, New e-Certificate Formats and Result Status Modifications from admission year 2025 (29.04.2026) | https://dgt.gov.in/sites/default/files/2026-04/Marksheet-and-Certificate-Changes_CTS_2025-admission-year-onwards_0.pdf |
+| S29 | DGT, Extension of the last date for trainee verification, Session 2026-27 (16.12.2026), sent on by Bihar DET as No. 2513 | https://det.bihar.gov.in/assets/letter/letter6.pdf |
 
-S21 to S25 were accessed on 23 December 2026.
+S21 to S29 were accessed on 23 December 2026.

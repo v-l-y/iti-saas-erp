@@ -46,17 +46,17 @@ flowchart TD
 | One open and one executed reversal per payment | DB generated unique keys |
 | Ledger entry is one-sided | DB `chk_led_side` |
 | Cash drawer closing: expected = opening + in − out ± adjustments; difference needs a note | DB `chk_cds_close` + API |
-| Private ITI total per course year ≤ normative fee, including charges added by hand and debit adjustments, not late fines (organization templates: checked when an account opens) | API |
+| Private ITI total per course year ≤ normative fee of that year (₹26,000 or ₹21,200 plus 5% of it for each year from 2024: ₹29,900 and ₹24,380 in 2026), including charges added by hand and debit adjustments, not late fines (organization templates: checked when an account opens) | API |
 | The person who made a request cannot approve it; a settlement is paid out by someone else | API |
 | A cash payment is reversed only while its money is still held; after a partial refund, refund the rest | API |
 | Confirming a course year charges only trainees who are in that year | API |
 | Money paid in advance is allocated to charges posted later | API |
-| Fee dues do not block exams or NTC | Project decision (carried over from the earlier ERP; confirm before go-live) |
+| Fee dues do not block exams or NTC: the hall ticket depends on attendance, marks, exam fees and the PRN only (DGT exam guidelines); an ITI collects dues in other ways | Project decision (23.12.2026) |
 
 ## Refund when a trainee leaves or completes
 
-Project decision (2026-12-22). No Bihar DET rule for this was found; confirm it with DET before the
-pilot. Some states are stricter: Delhi government ITIs return caution money only after successful
+Project decision (2026-12-22, kept on 2026-12-23 at the project owner's request to decide). No Bihar DET rule for this
+was found; if DET names one, it wins. Some states are stricter: Delhi government ITIs return caution money only after successful
 completion ([fee page](https://itijaffarpur.delhi.gov.in/itijaffarpur/fee-structure)).
 
 | When the enrollment ended | What goes back |

@@ -144,7 +144,10 @@ describe('exam eligibility', () => {
     await c.putMarks('Total', 150, [89.99]);
     await c.givePrn(0);
     await c.payFee('CBT', [0]);
-    await c.payFee('PRACTICAL', [0], 50);
+    // A State that takes no practical fee: 0 is an entry, not a missing one.
+    expect(code(await c.payFee('CBT', [0], 0))).toBe('EXAM_FEE_TOO_LOW');
+    expect((await c.payFee('PRACTICAL', [0], 0)).statusCode).toBe(201);
+    expect(code(await c.payFee('PRACTICAL', [0], 50))).toBe('EXAM_FEE_ALREADY_PAID');
     expect(await c.of(0)).toMatchObject({ attendance_pct: 80, fa_pct: 59.99, reasons: ['FA'] });
     await c.putMarks('Total', 150, [90]);
     expect(await c.of(0)).toMatchObject({ status: 'ELIGIBLE', reasons: [] });

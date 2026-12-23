@@ -11,7 +11,7 @@ import { loadCourseYear, type CourseYear } from '../services/course-years.js';
 import { computeEligibility, examFeesPaid, loadExamCycle, type EligibilityInput, type EligibilityRow } from '../services/eligibility.js';
 import { centsToMoney } from '../services/fees.js';
 import { signedFileUrl, storeUpload, uploadBodyLimit } from '../services/files.js';
-import { getInstitute, positiveAmount } from './fees-shared.js';
+import { amountNumber, getInstitute } from './fees-shared.js';
 import { id, instParams, isoDate } from './params.js';
 
 const reason = z.string().trim().min(2).max(255);
@@ -24,7 +24,7 @@ export const examFeeBody = z.object({
   payment_channel: z.enum(['SIDH_ONLINE', 'NIMI_BULK_DEPOSIT']).optional(),
   sidh_transaction_ref: z.string().trim().min(2).max(100),
   paid_on: isoDate,
-  items: z.array(z.object({ enrollment_id: id, amount: positiveAmount })).min(1).max(500),
+  items: z.array(z.object({ enrollment_id: id, amount: amountNumber })).min(1).max(500),
   proof: z.object({ original_name: z.string().trim().min(1).max(255), content_base64: z.string().min(1) }).nullish(),
 });
 export const examFeeCancelBody = z.object({ reason });
@@ -115,6 +115,8 @@ export function registerExamRoutes(app: FastifyInstance, config: Config): void {
     const ids = body.items.map((i) => i.enrollment_id);
     if (new Set(ids).size !== ids.length) throw new AppError(422, 'DUPLICATE_TRAINEE', 'A trainee is listed twice');
     const { rules } = await loadExamCycle(app.db, body.exam_cycle_id);
+    // A State may take no fee for the practical; SIDH still wants it marked as paid.
+    if (body.fee_type === 'CBT' && body.items.some((i) => i.amount === 0)) throw new AppError(422, 'EXAM_FEE_TOO_LOW', 'The amount is less than the fee of this exam cycle');
     const feePaise = body.fee_type === 'CBT' ? Math.round((rules.cbtFee ?? 0) * 100) : 0;
     const paise = (amount: number) => Math.round(amount * 100);
     const low = body.items.find((i) => paise(i.amount) < feePaise);
@@ -127,7 +129,7 @@ export function registerExamRoutes(app: FastifyInstance, config: Config): void {
       const unknown = ids.find((e) => !found.some((f) => Number(f.id) === e && ['PROVISIONAL', 'ACTIVE', 'COMPLETED'].includes(f.status)));
       if (unknown !== undefined) throw new AppError(422, 'UNKNOWN_TRAINEE', 'This trainee is not in training at this institute', { enrollment_id: unknown });
       const paid = await examFeesPaid(tx, instId, body.exam_cycle_id, ids);
-      const already = ids.find((e) => paid(e, body.fee_type) > 0);
+      const already = ids.find((e) => paid(e, body.fee_type) !== null);
       if (already !== undefined) throw new AppError(422, 'EXAM_FEE_ALREADY_PAID', 'This fee is already recorded for the trainee in this exam cycle', { enrollment_id: already });
       const fileId = file ? insertedId(await tx.insertInto('files').values({ organization_id: orgId, institute_id: instId, ...file, uploaded_by: user.id }).executeTakeFirstOrThrow()) : null;
       const newId = insertedId(await tx.insertInto('exam_fee_payments').values({

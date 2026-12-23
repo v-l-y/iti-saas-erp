@@ -2034,4 +2034,7 @@ export const hi: Record<string, string> = {
   'Two-step sign-in is on for this account. Lost the phone? Ask your administrator.': 'इस खाते पर दो-चरण साइन-इन चालू है। फ़ोन खो गया? अपने व्यवस्थापक से कहें।',
   'Two-step sign-in is on. From now on you need your phone to sign in.': 'दो-चरण साइन-इन चालू हो गया। अब साइन-इन के लिए आपका फ़ोन ज़रूरी होगा।',
   'Write the reason (at least 5 letters).': 'कारण लिखें (कम से कम 5 अक्षर)।',
+  'Limit per year': 'हर साल की सीमा',
+  'As in the order of the State Directorate. Enter 0 if it takes no fee.': 'राज्य निदेशालय के आदेश के अनुसार। वह फीस नहीं लेता तो 0 लिखें।',
+  'Promoted with back': 'बैक के साथ प्रोन्नत',
 };

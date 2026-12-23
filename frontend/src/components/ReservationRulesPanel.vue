@@ -20,6 +20,8 @@ const quotas = ref<(ReservationShare & { value: string })[]>([]);
 const error = ref<unknown>(null);
 const success = ref('');
 const saving = ref(false);
+/** Locks the fields: the answer replaces them, and would wipe what was typed meanwhile. */
+const loading = ref(true);
 
 const total = computed(() => categories.value.reduce((n, c) => n + Math.round((Number(c.value) || 0) * 100), 0) / 100);
 const yearValid = computed(() => /^20\d\d$/.test(year.value));
@@ -29,6 +31,7 @@ async function load(): Promise<void> {
   const ticket = ++latest;
   if (stateId.value === null || !yearValid.value) return;
   error.value = null;
+  loading.value = true;
   try {
     const result = await api.reservationRules(stateId.value, Number(year.value));
     if (ticket !== latest) return;
@@ -38,6 +41,8 @@ async function load(): Promise<void> {
     source.value = result.source_reference ?? '';
   } catch (err) {
     if (ticket === latest) error.value = err;
+  } finally {
+    if (ticket === latest) loading.value = false;
   }
 }
 
@@ -94,14 +99,14 @@ watch([stateId, year], () => {
           </div>
           <div class="field col-12 md:col-6">
             <label for="rr-source">{{ t('Source order reference') }} *</label>
-            <InputText id="rr-source" v-model="source" maxlength="255" fluid />
+            <InputText id="rr-source" v-model="source" :disabled="loading" maxlength="255" fluid />
           </div>
         </div>
         <h3 class="m-0">{{ t('Categories (together 100%)') }}</h3>
         <div class="grid formgrid">
           <div v-for="c in categories" :key="c.id" class="field col-6 md:col-3">
             <label :for="`rr-cat-${c.code}`">{{ c.name }} ({{ c.code }})</label>
-            <InputText :id="`rr-cat-${c.code}`" v-model="c.value" type="number" min="0" max="100" step="0.01" fluid />
+            <InputText :id="`rr-cat-${c.code}`" v-model="c.value" :disabled="loading" type="number" min="0" max="100" step="0.01" fluid />
           </div>
         </div>
         <p class="m-0" :class="{ 'font-bold': total !== 100 }" data-testid="reservation-total">{{ t('Total: {total}%', { total }) }}</p>
@@ -110,11 +115,11 @@ watch([stateId, year], () => {
           <div class="grid formgrid">
             <div v-for="q in quotas" :key="q.id" class="field col-6 md:col-3">
               <label :for="`rr-quota-${q.code}`">{{ q.name }} ({{ q.code }})</label>
-              <InputText :id="`rr-quota-${q.code}`" v-model="q.value" type="number" min="0" max="100" step="0.01" fluid />
+              <InputText :id="`rr-quota-${q.code}`" v-model="q.value" :disabled="loading" type="number" min="0" max="100" step="0.01" fluid />
             </div>
           </div>
         </template>
-        <div><Button type="submit" :label="saving ? t('Saving…') : t('Save')" :disabled="saving || !yearValid || total !== 100" /></div>
+        <div><Button type="submit" :label="saving ? t('Saving…') : t('Save')" :disabled="saving || loading || !yearValid || total !== 100" /></div>
       </form>
     </template>
   </Card>

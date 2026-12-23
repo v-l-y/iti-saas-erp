@@ -720,6 +720,8 @@ export interface NormativeFeeCap {
   review_due_year: number | null;
   source_order_reference: string;
   yearly: NormativeFeeYear[];
+  /** What a private ITI may charge this year and next; only in the list for institutes. */
+  limits?: { fee_year: number; annual_fee: string }[];
 }
 
 export interface FeeStructure {
@@ -1238,6 +1240,8 @@ export interface ExamAttempt {
   exam_cycle_name: string;
   exam_roll_number: string | null;
   result: AttemptResult;
+  /** Shown instead of "Fail" for the first year of a 2-year trade (admission year 2025 and later). */
+  promoted_with_back: boolean;
   result_declared_on: string | null;
   source_reference: string | null;
   total_marks: number | null;
@@ -1301,7 +1305,7 @@ export interface Certificate {
 
 export interface CertificateTrainee extends AttendanceTrainee {
   prn: string | null;
-  years: { course_year: number; result: AttemptResult | null; percentage: number | null; attempts: number; marksheet_problem: string | null }[];
+  years: { course_year: number; result: AttemptResult | null; promoted_with_back: boolean; percentage: number | null; attempts: number; marksheet_problem: string | null }[];
   ntc_problem: string | null;
   certificates: Certificate[];
 }

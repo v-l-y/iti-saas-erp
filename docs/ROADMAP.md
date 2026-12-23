@@ -5,7 +5,7 @@
 - [x] Database rule tests (`database/tests/run.sh`) and CI on MySQL 8.0 and MariaDB 10.11
 - [x] Regulatory compliance map, DB vs API rules, ER diagrams, open questions
 - [x] Application stack: TypeScript end to end (Fastify + Kysely, Vue 3), MySQL 8, VPS hosting
-- [ ] Resolve `OPEN_QUESTIONS.md` items 1 and 3 with Bihar DET / BCECEB
+- [ ] Resolve `OPEN_QUESTIONS.md` item 3 with BCECEB (item 1 has a working decision)
 
 ## Phase 1 — MVP for one ITI
 1. [x] Auth, organizations, institutes, roles and permissions, invitations, audit log (API)
@@ -23,8 +23,8 @@
    - [x] Refund path for fully paid fees: caution money, and trainees who withdraw (their account closes at once)
 
 ### Before the pilot
-- [ ] Confirm the refund rule with Bihar DET (`docs/modules/FEE.md`)
-- [ ] Confirm that fee dues do not block exams or NTC (`docs/modules/FEE.md`)
+- [x] Refund rule decided (`docs/modules/FEE.md`); a rule of Bihar DET would replace it
+- [x] Decided: fee dues do not block exams or NTC (`docs/modules/FEE.md`)
 - [ ] Message delivery: connect the outbox worker to a real email/SMS provider
 - [x] Backup and restore-check scripts (`npm run backup`, `npm run backup:check`)
 - [ ] Set up the server and HTTPS, schedule the daily backup, and practise one restore (`docs/DEPLOYMENT.md`)

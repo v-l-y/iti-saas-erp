@@ -106,6 +106,7 @@ export interface SavedAttempt {
   attemptNo: number;
   cycleId: number;
   cycleName: string;
+  cycleType: 'MAINS' | 'SUPPLEMENTARY' | 'LEFTOVER';
   rollNumber: string | null;
   result: AttemptResult;
   declaredOn: string | null;
@@ -125,7 +126,7 @@ export async function attemptsOf(db: Database | Tx, chains: Map<number, number[]
     .selectFrom('exam_attempts as a')
     .innerJoin('exam_cycles as c', 'c.id', 'a.exam_cycle_id')
     .selectAll('a')
-    .select('c.name as cycleName')
+    .select(['c.name as cycleName', 'c.cycle_type as cycleType'])
     .where('a.enrollment_id', 'in', [...owner.keys()])
     .where('a.course_year', '=', courseYear)
     .orderBy('a.attempt_no')
@@ -134,7 +135,7 @@ export async function attemptsOf(db: Database | Tx, chains: Map<number, number[]
   const orNull = (v: string | null) => (v === null ? null : Number(v));
   for (const a of attempts) {
     result.get(owner.get(Number(a.enrollment_id))!)!.push({
-      id: Number(a.id), instituteId: Number(a.institute_id), attemptNo: a.attempt_no, cycleId: Number(a.exam_cycle_id), cycleName: a.cycleName, rollNumber: a.exam_roll_number, result: a.result, declaredOn: a.result_declared_on,
+      id: Number(a.id), instituteId: Number(a.institute_id), attemptNo: a.attempt_no, cycleId: Number(a.exam_cycle_id), cycleName: a.cycleName, cycleType: a.cycleType, rollNumber: a.exam_roll_number, result: a.result, declaredOn: a.result_declared_on,
       sourceReference: a.source_reference, totalMarks: orNull(a.total_marks), maxMarks: orNull(a.max_marks), percentage: orNull(a.percentage),
       subjects: subjects.filter((s) => Number(s.exam_attempt_id) === Number(a.id)).map((s) => ({
         id: Number(s.id), subjectId: Number(s.trade_subject_id), marks: orNull(s.marks_obtained), maxMarks: Number(s.max_marks), passMarks: Number(s.pass_marks), absent: Boolean(s.is_absent), source: s.marks_source, result: s.result,
@@ -204,3 +205,9 @@ export async function trainingEnd(db: Database | Tx, instId: number, batchId: nu
   return last && last.planning_status !== 'PLANNED' ? last.expected_end_date : null;
 }
 
+/**
+ * DGT, 29.04.2026: for admission year 2025 and later, a first-year trainee of a 2-year trade who fails the Mains is
+ * shown as "Promoted with Back". It is a wording only; the subjects not passed stay open.
+ */
+export const promotedWithBack = (attempt: Pick<SavedAttempt, 'result' | 'cycleType'> | undefined, courseYear: number, trade: { courseYears: number | null; sessionYear: number }) =>
+  attempt !== undefined && attempt.result === 'FAIL' && attempt.cycleType === 'MAINS' && courseYear === 1 && trade.courseYears === 2 && trade.sessionYear >= 2025;

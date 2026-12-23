@@ -61,7 +61,7 @@ Codes used in test cases below. Full citations, links and enforcement status are
 | R-ITICAT | Bihar Govt ITI admission via ITICAT (BCECEB): counselling round and pool required; 75% district seats and 25% open seats; district seat needs district; privately run ITIs use Directorate enrollment |
 | R-SEAT-BR | Bihar seat split SC 16, ST 1, EBC 18, BC 12, RCG 3, EWS 10, UR 40 (=100%); ex-servicemen 5% horizontal; seat category and horizontal quota checked against state reservation rules |
 | R-MEDFIT | Bihar Govt ITI admission only after being declared medically fit |
-| R-NORMFEE | Private ITI normative annual fee: Engineering ₹26,000, Non-Engineering ₹21,200; uniform 5% escalation per annum from 2024 (method to be confirmed per state); charging above is a de-affiliation ground (Affiliation Norms 2025, 7.2(vi)) |
+| R-NORMFEE | Private ITI normative annual fee: Engineering ₹26,000, Non-Engineering ₹21,200; 5% of the base fee added for each year from 2024 (₹29,900 and ₹24,380 in 2026), unless an amount is confirmed for the year; charging above is a de-affiliation ground (Affiliation Norms 2025, 7.2(vi)) |
 | R-BIHAR-FEE | Category-wise fee (e.g. SC/ST ₹20/month, others ₹70–₹50/month) and ₹500 refundable caution deposit (confirm current amounts before go-live) |
 | R-AFFIL | Affiliation valid 6 years; renew 1 year before expiry; apply 1 year before; processes (add trade/unit, shifting, name change, merger, SCVT→NCVET, DST, renewal, de-affiliation) need an order to be APPROVED |
 | R-DST | DST: valid industry MoU; MoU ≥ 3 years (engineering) / ≥ 2 years (non-engineering); industry ≥ 40 employees and ₹1 crore turnover (engineering) / ≥ 6 and ₹10 lakh (non-engineering); OJT plan signed by Principal, Trade Instructor and Company Supervisor; reapply 6 months before MoU ends; third-shift DST units ≤ base units; formative assessment by ITI and industry with equal weightage; practical exam by ITI |
@@ -628,7 +628,7 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 1. Fee setup shows “Normative fee caps” card (state and national caps) for the institute's state with base fee, escalation method, yearly confirmed amounts (read-only).
 2. Create private institute Engineering Year 1 structure whose total exceeds cap (e.g. ₹27,000 vs ₹26,000 for 2026-27 confirmed) → API blocks with clear message (charging above cap is de-affiliation ground).
 3. Structure at or below cap → allowed (₹26,000 accepted).
-4. Apply confirmed yearly fee with 5% escalation data → cap for later year follows confirmed yearly row, not guessed math.
+4. Apply confirmed yearly fee with 5% escalation data → cap for later year follows confirmed yearly row, not the calculated one.
 5. Reset/change state cap → new structures use new cap; existing active structures flagged/reported, not silently altered.
 
 #### TC-FS-05 — Category-wise Bihar Government fee with caution deposit

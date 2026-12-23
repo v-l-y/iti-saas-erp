@@ -516,6 +516,9 @@ watch(scopeKey, () => {
               <Column :header="t('Effective')">
                 <template #body="{ data }">{{ formatDate(data.effective_from) }} – {{ formatDate(data.effective_to) }}</template>
               </Column>
+              <Column :header="t('Limit per year')">
+                <template #body="{ data }"><div v-for="l in data.limits" :key="l.fee_year" class="text-sm">{{ l.fee_year }}: ₹{{ l.annual_fee }}</div></template>
+              </Column>
               <Column :header="t('Yearly fee')">
                 <template #body="{ data }">
                   <div v-for="y in data.yearly" :key="y.fee_year" class="text-sm">Y{{ y.fee_year }}: {{ y.annual_fee }}</div>

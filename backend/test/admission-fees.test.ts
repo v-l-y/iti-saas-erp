@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runPrnCutoff } from '../src/workers/prn-cutoff.js';
+import { normativeLimitCents } from '../src/services/fees.js';
 import { makeWorld, uniq } from './helpers.js';
 
 type World = Awaited<ReturnType<typeof makeWorld>>;
@@ -396,6 +397,17 @@ describe('fees', () => {
     expect((await account(s, e.accountId)).balance.balance).toBe('0.00');
   });
 
+  it('adds the yearly increase to the normative fee', async () => {
+    const dgt = { base_annual_fee: '26000.00', escalation_pct: '5.00', escalation_start_year: 2024, escalation_method: 'SIMPLE' } as const;
+    expect([2023, 2024, 2026].map((year) => normativeLimitCents(dgt, undefined, year))).toEqual([2_600_000, 2_730_000, 2_990_000]);
+    expect(normativeLimitCents({ ...dgt, escalation_method: 'COMPOUND' }, undefined, 2026)).toBe(3_009_825);
+    expect(normativeLimitCents({ ...dgt, escalation_method: 'NOT_SPECIFIED' }, undefined, 2026)).toBe(2_600_000);
+    expect(normativeLimitCents(dgt, '28000.00', 2026)).toBe(2_800_000);
+    const { token } = await w.onboard('TRIAL');
+    const { normativeFees } = await ok('GET', '/masters/normative-fees', token);
+    expect(normativeFees[0].limits).toHaveLength(2);
+  });
+
   it('holds a private ITI to the normative fee, also through an organization template', async () => {
     const { orgId, token: admin } = await w.onboard('TRIAL');
     const inst = { orgId, admin, ...(await makeInstitute(orgId, admin, 5, 'PRIVATE')) };
@@ -665,12 +677,13 @@ describe('review fixes of 23 December 2026', () => {
   it('counts charges added by hand towards the normative fee of a private ITI', async () => {
     const { orgId, token: admin } = await w.onboard('TRIAL');
     const s = { orgId, admin, ...(await makeInstitute(orgId, admin, 5, 'PRIVATE')) } as unknown as School;
-    const { tuition } = await addStructure(s); // 6000 of the 26000 allowed
+    const { tuition } = await addStructure(s); // 6000 of the limit
     const a = await addApproved(s);
     const { feeAccountId } = await ok('POST', `${s.base}/enrollments`, admin, { admission_id: a.admissionId });
+    const left = 29900 - 6000; // 26000 and three yearly increases of 5% of it, for 2026
     const charge = (amount: number, charge_type = 'MISC') => w.inject('POST', `${s.base}/fee-accounts/${feeAccountId}/charges`, admin, { fee_head_id: tuition, charge_type, amount, description: 'Development' });
-    expect(code(await charge(20000.01))).toBe('NORMATIVE_FEE_EXCEEDED');
-    const full = await charge(20000);
+    expect(code(await charge(left + 0.01))).toBe('NORMATIVE_FEE_EXCEEDED');
+    const full = await charge(left);
     expect(full.statusCode).toBe(201);
     expect((await charge(50, 'LATE_FINE')).statusCode).toBe(201);
     const accountant: Staff = await w.inviteAndAccept(orgId, admin, 'ACCOUNTANT', s.instId);

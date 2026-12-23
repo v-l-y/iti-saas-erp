@@ -50,6 +50,7 @@ const asking = ref<{ kind: 'correct' | 'remove'; row: Row; attempt: ExamAttempt 
 const correction = ref({ subject: null as number | null, marks: '', order: '', reason: '' });
 
 const resultLabels = computed<Record<AttemptResult, string>>(() => ({ PENDING: t('Result awaited'), PASS: t('Pass'), FAIL: t('Fail'), ABSENT: t('Absent'), WITHHELD: t('Withheld') }));
+const labelOf = (a: { result: AttemptResult; promoted_with_back: boolean }) => (a.promoted_with_back ? t('Promoted with back') : resultLabels.value[a.result]);
 const resultSeverity = { PENDING: 'info', PASS: 'success', FAIL: 'danger', ABSENT: 'danger', WITHHELD: 'warn' } as const;
 const blockedLabels = computed<Record<string, string>>(() => ({
   ALREADY_PASSED: t('This year is passed already'),
@@ -172,7 +173,7 @@ function download(): void {
   const subjects = list.value!.subjects;
   const header = [t('PRN'), t('Student code'), t('Name'), t('Father name'), t('Roll number'), t('Attempt'), ...subjects.map((s) => `${s.name} (${s.max_marks})`), t('Total'), t('Maximum marks'), '%', t('Result')];
   const body = rows.value.map((r) => [r.prn, r.student_code, r.student_name, r.father_name, r.current?.exam_roll_number, r.current ? attemptLabel(r.current.attempt_no) : '', ...subjects.map((s) => (r.current ? markText(r.current, s.id) : '')),
-    r.current?.total_marks, r.current?.max_marks, r.current?.percentage, r.current ? resultLabels.value[r.current.result] : '']);
+    r.current?.total_marks, r.current?.max_marks, r.current?.percentage, r.current ? labelOf(r.current) : '']);
   downloadCsv(`results-${courseYears.value.find((y) => y.id === courseYearId.value)?.batch_code ?? ''}.csv`, [header, ...body]);
 }
 
@@ -231,7 +232,7 @@ watch([courseYearId, cycleId], () => {
                 <Column :header="t('Trainee')">
                   <template #body="{ data }">
                     {{ data.student_name }}<br /><small>{{ data.student_code }} · {{ t('PRN') }}: {{ data.prn ?? '—' }}</small>
-                    <template v-for="a in data.attempts" :key="a.id"><template v-if="a !== data.current"><br /><small>{{ attemptLabel(a.attempt_no) }}: {{ resultLabels[a.result as AttemptResult] }} ({{ a.exam_cycle_name }})</small></template></template>
+                    <template v-for="a in data.attempts" :key="a.id"><template v-if="a !== data.current"><br /><small>{{ attemptLabel(a.attempt_no) }}: {{ labelOf(a) }} ({{ a.exam_cycle_name }})</small></template></template>
                   </template>
                 </Column>
                 <Column :header="t('Roll number')"><template #body="{ data }"><InputText v-if="canManage && (data.current || data.next_attempt_no)" v-model="data.roll" maxlength="40" class="w-7rem" :aria-label="`${t('Roll number')} ${data.student_name}`" /><span v-else>{{ data.roll }}</span></template></Column>
@@ -248,7 +249,7 @@ watch([courseYearId, cycleId], () => {
                     <div class="flex flex-column gap-1 align-items-start">
                       <template v-if="data.current">
                         <small>{{ attemptLabel(data.current.attempt_no) }}</small>
-                        <Tag :value="resultLabels[data.current.result as AttemptResult]" :severity="resultSeverity[data.current.result as AttemptResult]" />
+                        <Tag :value="labelOf(data.current)" :severity="data.current.promoted_with_back ? 'warn' : resultSeverity[data.current.result as AttemptResult]" />
                         <small v-if="data.current.percentage !== null">{{ data.current.total_marks }} / {{ data.current.max_marks }} ({{ data.current.percentage }}%)</small>
                         <small v-if="data.current.result_declared_on">{{ data.current.result_declared_on }} · {{ data.current.source_reference }}</small>
                         <Button v-if="canManage && data.current.result_declared_on" size="small" variant="text" :label="t('Correct by order')" :disabled="working" @click="ask('correct', data)" />

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
-import { addMonths, decideAttempt, decideSubject } from '../src/services/results.js';
+import { addMonths, decideAttempt, decideSubject, promotedWithBack } from '../src/services/results.js';
 import { code, makeTraining } from './class.js';
 import { auth, makeWorld, testConfig, uniq } from './helpers.js';
 
@@ -55,6 +55,19 @@ async function makeExamClass(size = 2) {
   return { ...c, courseYearId, makeEligible, line, save, of, papers, paper, post };
 }
 const pass = { TT: 90, ES: 30, TP: 200, OJT: 80 };
+
+describe('first year of a 2-year trade', () => {
+  it('is "promoted with back" after a failed Mains, from admission year 2025', () => {
+    const failed = { result: 'FAIL', cycleType: 'MAINS' } as const;
+    const trade = { courseYears: 2, sessionYear: 2025 };
+    expect(promotedWithBack(failed, 1, trade)).toBe(true);
+    expect(promotedWithBack(failed, 2, trade)).toBe(false);
+    expect(promotedWithBack({ ...failed, cycleType: 'SUPPLEMENTARY' }, 1, trade)).toBe(false);
+    expect(promotedWithBack(failed, 1, { ...trade, courseYears: 1 })).toBe(false);
+    expect(promotedWithBack(failed, 1, { ...trade, sessionYear: 2024 })).toBe(false);
+    expect(promotedWithBack({ ...failed, result: 'PASS' }, 1, trade)).toBe(false);
+  });
+});
 
 describe('exam results', () => {
   it('decides subjects and attempts at the exact limits', () => {

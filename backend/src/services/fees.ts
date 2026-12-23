@@ -504,9 +504,31 @@ export async function assertChargeWithinCap(tx: Tx, input: { orgId: number; inst
   });
 }
 
+export interface NormativeCap {
+  base_annual_fee: Money;
+  escalation_pct: Money;
+  escalation_start_year: number | null;
+  escalation_method: 'SIMPLE' | 'COMPOUND' | 'NOT_SPECIFIED';
+}
+
+/**
+ * The most a private ITI may charge in a year: the amount confirmed for that year, else the base fee with the yearly
+ * increase, the first one in the start year. SIMPLE takes the percentage of the base fee each year, COMPOUND of the
+ * year before; without a method only the base fee counts.
+ */
+export function normativeLimitCents(cap: NormativeCap, confirmed: Money | undefined, feeYear: number): number {
+  if (confirmed !== undefined) return moneyToCents(confirmed);
+  const base = moneyToCents(cap.base_annual_fee);
+  const years = cap.escalation_start_year === null ? 0 : Math.max(0, feeYear - cap.escalation_start_year + 1);
+  const rate = Number(cap.escalation_pct) / 100;
+  if (cap.escalation_method === 'SIMPLE') return Math.round(base * (1 + rate * years));
+  if (cap.escalation_method === 'COMPOUND') return Math.round(base * (1 + rate) ** years);
+  return base;
+}
+
 /**
  * Private ITI fee structure total per course year cannot exceed the applicable DGT/State normative
- * fee. Uses the confirmed yearly amount when present, otherwise the cap's base annual fee.
+ * fee (see normativeLimitCents).
  */
 export async function validateNormativeCap(
   db: Database | Tx,
@@ -519,7 +541,7 @@ export async function validateNormativeCap(
   if (!trade) return;
   const cap = await db
     .selectFrom('normative_fee_caps')
-    .select(['id', 'base_annual_fee'])
+    .select(['id', 'base_annual_fee', 'escalation_pct', 'escalation_start_year', 'escalation_method'])
     .where('trade_type', '=', trade.trade_type)
     .where('effective_from', '<=', input.effectiveFrom)
     .where((eb) => eb.or([eb('effective_to', 'is', null), eb('effective_to', '>=', input.effectiveFrom)]))
@@ -538,7 +560,7 @@ export async function validateNormativeCap(
   for (const [courseYear, total] of totals) {
     const feeYear = startYear + (courseYear - 1);
     const confirmed = yearly.find((y) => Number(y.fee_year) === feeYear);
-    const capCents = moneyToCents(confirmed ? confirmed.annual_fee : cap.base_annual_fee);
+    const capCents = normativeLimitCents(cap, confirmed?.annual_fee, feeYear);
     if (total > capCents) {
       throw new AppError(422, 'NORMATIVE_FEE_EXCEEDED', 'A private ITI cannot charge above the applicable normative fee', {
         course_year: courseYear,

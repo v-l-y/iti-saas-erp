@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-23 (orders of December 2026)
+
+Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` (migration `0010`).
+
+### Changed
+- The fee limit of a private ITI grows by 5% of the base fee a year from 2024. The limit of this and the next year is on
+  the Fee setup screen.
+- A practical exam fee of 0 can be recorded where the State takes none.
+- "Promoted with back" instead of "Fail" for the first year of a 2-year trade, from admission year 2025 (DGT, 29.04.2026).
+- PRN cut-off of session 2026-27 is 08.01.2027, and the dates of the Supplementary 2026 are in the docs. Enter them in Masters.
+
+### Fixed
+- The reservation form no longer wipes what was typed while the percentages of the chosen year are still loading.
+
 ## 2026-12-23 (security)
 
 Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` (migration `0009`).
