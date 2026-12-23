@@ -253,7 +253,7 @@ CREATE TABLE cts_trades (
   tenth_subject_rule ENUM('ANY','SCIENCE_MATHS','SCIENCE_MATHS_OR_VOCATIONAL') NOT NULL DEFAULT 'ANY',
   min_age_years      TINYINT UNSIGNED NOT NULL DEFAULT 14,
   curriculum_version VARCHAR(30) NULL,                    -- e.g. CTS 2.0 (CTS 2.0 curricula: no grace marks)
-  nsqf_level         TINYINT UNSIGNED NULL,
+  nsqf_level         DECIMAL(2,1) NULL,                   -- 2.5, 3, 3.5 ...
   seats_per_unit     SMALLINT UNSIGNED NOT NULL,
   status             ENUM('ACTIVE','INACTIVE') NOT NULL DEFAULT 'ACTIVE',
   UNIQUE KEY uq_cts_trade_code (dgt_trade_code),
@@ -2283,4 +2283,5 @@ INSERT INTO schema_migrations (name, applied_at) VALUES
   ('0007_notification_rules', UTC_TIMESTAMP()),
   ('0008_transfer_rules', UTC_TIMESTAMP()),
   ('0009_two_step_sign_in', UTC_TIMESTAMP()),
-  ('0010_fee_limit_and_practical_fee', UTC_TIMESTAMP());
+  ('0010_fee_limit_and_practical_fee', UTC_TIMESTAMP()),
+  ('0011_nsqf_half_levels', UTC_TIMESTAMP());

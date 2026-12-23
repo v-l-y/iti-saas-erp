@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-23 (official masters, trial data, review)
+
+Existing databases: `npm run backup`, then `npm run db:migrate` (migration `0011`) and `npm run db:masters` in `backend/`.
+
+### Added
+- Official DGT masters: 165 trades, their exam subjects, sessions 2025-26 and 2026-27, intakes and two exam cycles
+  (`npm run db:masters`; part of `db:setup`).
+- `npm run demo`: one made-up ITI for a trial, never on a production server.
+- The grade of OJT or project work next to the result.
+
+### Changed
+- OJT or project marks no longer count in the total and percentage of a result; DGT shows them only as a grade.
+  Results declared before keep their old total until a mark is corrected.
+- NSQF levels can be halves (2.5, 3.5, 4.5).
+- The web app has its own font, background and a marked menu entry for the open page.
+
+### Fixed
+- The database session always works in UTC. On a computer whose MySQL runs in Indian time, "created" times were 5½ hours off,
+  and an invitation could outlive the removal of a member.
+- One failing background job no longer holds back the others, such as password-reset messages.
+- The copy of a trainee's data can also be taken while the organization is suspended or unpaid.
+- An affiliation order about a single unit no longer changes the validity of the whole ITI.
+- The time of a refused sign-in no longer tells whether the login exists.
+
 ## 2026-12-23 (orders of December 2026)
 
 Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` (migration `0010`).

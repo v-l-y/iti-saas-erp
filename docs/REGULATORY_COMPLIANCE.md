@@ -20,10 +20,10 @@ All modules are built. What is still **Planned** waits for an answer listed in [
 |---|---|---|---|
 | Minimum age: 14 years completed on the first day of the academic session; no upper limit | [S1], [S2] | API | `cts_trades.min_age_years`, `academic_intakes.age_cutoff_date` |
 | SIDH 2026 upload validation checks age above 14 on 2026-08-17 (that session's start); the date is data, not code | [S3] | API (date from the intake) | `academic_intakes.age_cutoff_date` |
-| Bihar: minimum age 17 for Mechanic Motor Vehicle and Mechanic Tractor | [S4] | API (enter the row per trade) | `state_trade_eligibility` |
+| Bihar: minimum age 17 for Mechanic Motor Vehicle and Mechanic Tractor | [S4] | API (rows loaded with the DGT masters) | `state_trade_eligibility` |
 | Class 10 with Science and Mathematics, or a vocational subject of the same sector, for about 58 trades (Electrician, Fitter, Mechanic Diesel ...); a few without the vocational alternative | [S23] rows 1–140 | API | `cts_trades.tenth_subject_rule`, `students.tenth_subjects` |
 | Admission only against units in the final seat matrix | [S21] | API | `trade_unit_seat_matrix` |
-| Session 2026-27: admission closed finally on 15.10.2026; no change of ITI or trade for admissions of the extended period | [S21] | API | `academic_intakes.admission_end_date`, `no_transfer_from` (the platform team enters the first day of the extended period); an exception needs the number of the order |
+| Session 2026-27: admission closed finally on 15.10.2026; no change of ITI or trade for admissions of the extended period | [S21] | API | `academic_intakes.admission_end_date`, `no_transfer_from` (23.09.2026, loaded with the DGT masters); an exception needs the number of the order |
 | A seat is filled again only if the trainee who left had no PRN, and in the same ITI, trade, shift and unit. Written for session 2026-27 as a one-time measure; the API applies the PRN part always | [S22] | API | `enrollments.prn`, `seat_released` |
 | Transfer to another ITI only up to the 25th week, for reasons such as a parent's transfer, after all dues are paid | [S24] 3.1(iv) | API (dues always; dates can be lifted by an order; `TRANSFER_LAST_WEEK`). Whether the limit is still in force: OPEN_QUESTIONS #12 | `assertTransfer` in `admission-rules.ts` |
 | No regular admission in a trade in which the person already holds a certificate; another trade is allowed | [S24] 3.3; [S25] | API (when the NTC is recorded in this organization; for others the ITI checks the certificate). Dropout rules of the order: OPEN_QUESTIONS #13 | `assertNotCertified` in `admission-rules.ts` |
@@ -91,6 +91,8 @@ All modules are built. What is still **Planned** waits for an answer listed in [
 | Working days counted as decided by the State SSDEC | [S13] | API | `batch_working_days` |
 | 1,200 learning hours + 150 OJT/project hours per year | [S16]; [S8] ch. 1.3 | Data (per cycle) + API (hours typed in) | `exam_cycles.min_learning_hours`, `min_ojt_hours` |
 | OJT/project marks required before marksheet and certificate | [S13] | API (result stays awaited; no marksheet or NTC) | `trade_subjects.assessment_type = 'OJT_PROJECT'` |
+| The marksheet shows OJT or project work as a grade: A1 from 90, A from 75, B from 60, C below 60 ("Satisfactory", so no pass mark). It is not part of the total | [S30] (grades); that it is outside the total is read from published marksheets with a total of 600 | API | `exam_attempts.total_marks`, `ojt_grade` in the results |
+| Maximum marks per year: Trade Theory 100, Employability Skills 50, Trade Practical 250, Formative 200 (= 600). The guidelines for the 6-month trades of April 2026 say 120 for formative; 200 is used for all trades | [S13]; [S31] | Data (`database/masters/001`) | `trade_subjects.max_marks` |
 | Practical marks uploaded by examiners; no practical/drawing marks = absent | [S13]; [S14] | DB (source recorded) + API (empty = absent) | `exam_subject_results.marks_source` |
 | Mains 2026 CBT pattern: 2 hours, 75 questions, 150 marks; pass 33% in Trade Theory and in Employability Skills | [S13] | Data (per subject) + API | `trade_subjects.max_marks`, `pass_marks` |
 | Trade practical and formative assessment pass mark 60%; other subjects 33% (CTS 2.0 curricula; same for private candidates) | [S2], [S10] | Data (per subject) + API | `trade_subjects.pass_marks` |
@@ -164,5 +166,9 @@ All accessed 18–20 December 2026.
 | S27 | DGT, Centralized Practical Examination Question Papers for seven trades, January 2027 (18.12.2026) | https://dgt.gov.in/sites/default/files/2026-12/Centralised-Practical-QP.pdf |
 | S28 | DGT, New e-Certificate Formats and Result Status Modifications from admission year 2025 (29.04.2026) | https://dgt.gov.in/sites/default/files/2026-04/Marksheet-and-Certificate-Changes_CTS_2025-admission-year-onwards_0.pdf |
 | S29 | DGT, Extension of the last date for trainee verification, Session 2026-27 (16.12.2026), sent on by Bihar DET as No. 2513 | https://det.bihar.gov.in/assets/letter/letter6.pdf |
+| S30 | DGT, Guidelines for On-the-Job Training and Project Work in ITIs under CTS (16.02.2026) | https://dgt.gov.in/sites/default/files/2026-02/OJT-Guidelines_ITIs_CTS.pdf |
+| S31 | DGT, Detailed Guidelines regarding AITT April 2026 (6-month trades) | https://dgt.gov.in/sites/default/files/2026-04/Detailed-Guidelines-Regarding-AITT-April-2026-(6-month)_0.pdf |
+| S32 | DGT, CTS 2026 Training Calendar with Annexures (08.05.2026) | https://dgt.gov.in/sites/default/files/2026-05/CTS-2026%20Training%20Calendar%20with%20Annexures_08_05_2026_Revised.pdf |
+| S33 | DGT, CTS Mains Schedule 2026, Revision 2.0 | https://dgt.gov.in/sites/default/files/2026-05/CTS-Mains-Schedule-2026-Rev-2.pdf |
 
-S21 to S29 were accessed on 23 December 2026.
+S21 to S33 were accessed on 23 December 2026. S23, S32 and S33 are the source of the official masters in `database/masters/`.

@@ -4288,9 +4288,10 @@
                   "nsqf_level": {
                     "anyOf": [
                       {
-                        "type": "integer",
+                        "type": "number",
                         "minimum": 1,
-                        "maximum": 8
+                        "maximum": 8,
+                        "multipleOf": 0.5
                       },
                       {
                         "type": "null"
@@ -4509,9 +4510,10 @@
                   "nsqf_level": {
                     "anyOf": [
                       {
-                        "type": "integer",
+                        "type": "number",
                         "minimum": 1,
-                        "maximum": 8
+                        "maximum": 8,
+                        "multipleOf": 0.5
                       },
                       {
                         "type": "null"

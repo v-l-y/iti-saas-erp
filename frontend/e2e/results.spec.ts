@@ -51,7 +51,9 @@ test('from the exam to the marksheet and the NTC', async ({ page, request }) => 
   await page.getByLabel('Where the result was published').fill('DGT result page');
   await page.getByRole('button', { name: 'Declare result (2)' }).click();
   await expect(page.getByText('Result declared for 2 trainees.')).toBeVisible();
-  await expect(asha).toContainText('380 / 500 (76%)');
+  // The project marks are a grade of their own, outside the total.
+  await expect(asha).toContainText('300 / 400 (75%)');
+  await expect(asha).toContainText('OJT or project grade: A');
   await expect(ravi).toContainText('Fail');
   await page.screenshot({ path: 'test-results/results.png', fullPage: true });
 

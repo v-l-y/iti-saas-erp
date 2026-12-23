@@ -32,7 +32,7 @@ export function masterRoutes(app: FastifyInstance) {
       .where('status', '=', 'ACTIVE')
       .orderBy('name')
       .execute();
-    return { trades };
+    return { trades: trades.map((t) => ({ ...t, nsqf_level: t.nsqf_level === null ? null : Number(t.nsqf_level) })) };
   });
 
   app.get('/masters/trade-subjects', async (request) => {

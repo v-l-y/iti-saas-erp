@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runWorkerOnce } from '../src/workers/index.js';
 import { login, makeWorld, PASSWORD, testConfig, uniq } from './helpers.js';
 
 let w: Awaited<ReturnType<typeof makeWorld>>;
@@ -60,6 +62,30 @@ describe('operator CLI', () => {
     const user = await w.app.db.selectFrom('users').select('id').where('email', '=', email).executeTakeFirstOrThrow();
     const audit = await w.app.db.selectFrom('audit_logs').select(['action', 'request_id']).where('action', '=', 'PLATFORM_ADMIN_CREATED').where('entity_id', '=', user.id).executeTakeFirst();
     expect(audit).toMatchObject({ action: 'PLATFORM_ADMIN_CREATED', request_id: 'cli' });
+  });
+
+  it('works in UTC, and a failing job does not hold back the messages', async () => {
+    const { rows } = await sql<{ zone: string }>`SELECT @@session.time_zone AS zone`.execute(w.app.db);
+    expect(rows[0]!.zone).toBe('+00:00');
+
+    const recipient = `${uniq()}@example.com`;
+    await w.app.db.insertInto('notification_outbox').values({ channel: 'EMAIL', recipient, template_code: 'PASSWORD_RESET', payload: '{}', send_after: sql<Date>`UTC_TIMESTAMP()` }).execute();
+    await expect(runWorkerOnce(w.app.db, { ...testConfig(), OUTBOX_DRY_RUN: 'true', OUTBOX_BATCH_SIZE: 1000, RENEWAL_REMINDER_DAYS: NaN })).rejects.toThrow(/^subscriptions: /);
+    expect(await w.app.db.selectFrom('notification_outbox').select('status').where('recipient', '=', recipient).executeTakeFirst()).toEqual({ status: 'SENT' });
+  });
+
+  it('loads the official DGT masters once, and changes nothing the second time', async () => {
+    const url = `${testConfig().DATABASE_URL}_masters`;
+    const name = new URL(url).pathname.slice(1);
+    await sql`DROP DATABASE IF EXISTS ${sql.id(name)}`.execute(w.app.db);
+    const first = runCli('scripts/db-setup.mjs', [], { DATABASE_URL: url });
+    expect(first.stdout, first.stderr).toContain('DGT masters added: 165 trades, 1082 subjects, 2 sessions, 4 intakes, 2 exam cycles');
+    // A platform administrator changed a date; the next run keeps it.
+    await sql`UPDATE ${sql.table(`${name}.academic_intakes`)} SET prn_cutoff_date = '2027-02-01'`.execute(w.app.db);
+    expect(runCli('scripts/db-masters.mjs', [], { DATABASE_URL: url }).stdout).toContain('0 trades, 0 subjects, 0 sessions, 0 intakes, 0 exam cycles');
+    const { rows } = await sql<{ d: string }>`SELECT DISTINCT prn_cutoff_date AS d FROM ${sql.table(`${name}.academic_intakes`)}`.execute(w.app.db);
+    expect(rows).toEqual([{ d: '2027-02-01' }]);
+    await sql`DROP DATABASE ${sql.id(name)}`.execute(w.app.db);
   });
 
   it('changes organization status together with its audit row', async () => {

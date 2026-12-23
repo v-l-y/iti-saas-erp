@@ -102,6 +102,7 @@ How the API applies this:
 - Maximum and pass marks are copied when the first attempt starts. Those subjects are the syllabus of all later attempts.
 - A subject counts as passed once it is passed. A supplementary attempt has only the subjects still open, and the
   totals use the standing marks of every subject. The percentage is cut to two decimals.
+- OJT or project marks are not in the total: DGT shows them on the marksheet as a grade (A1, A, B, C).
 - When a result is declared, an empty theory, practical or drawing mark means absent. An empty OJT or project mark
   keeps the result awaited; it can be filled in later.
 - Formative marks come from the uploaded eligibility, on the scale of the subject.

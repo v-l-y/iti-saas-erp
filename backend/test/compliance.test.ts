@@ -164,6 +164,11 @@ describe('affiliation and records', () => {
     expect(code(await move(eventId, { status: 'REJECTED' }))).toBe('INVALID_STATUS');
     expect((await t.ok('GET', `${s.c}/affiliation-events/${eventId}/file`, s.admin)).url).toContain('/files/');
 
+    // An order about one unit leaves the validity of the ITI as it is.
+    const oneUnit = await t.ok('POST', `${s.c}/affiliation-events`, s.admin, { event_type: 'RENEWAL', trade_unit_id: unitId });
+    expect((await move(oneUnit.eventId, { status: 'APPROVED', order_number: 'DGT/R/2', order_date: '2026-06-01' })).statusCode).toBe(200);
+    expect((await t.ok('GET', `${s.c}/overview`, s.admin)).institute).toMatchObject({ affiliation_valid_until: '2032-03-31' });
+
     expect(code(await s.send('POST', '/affiliation-events', { event_type: 'DE_AFFILIATION' }))).toBe('EVENT_UNIT_REQUIRED');
     expect(code(await s.send('POST', '/affiliation-events', { event_type: 'MERGER', merged_into_institute_id: s.instId }))).toBe('EVENT_MERGER_INSTITUTE');
     const closing = await t.ok('POST', `${s.c}/affiliation-events`, s.admin, { event_type: 'DE_AFFILIATION', trade_unit_id: unitId });

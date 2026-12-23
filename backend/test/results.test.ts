@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
-import { addMonths, decideAttempt, decideSubject, promotedWithBack } from '../src/services/results.js';
+import { addMonths, decideAttempt, decideSubject, ojtGrade, promotedWithBack } from '../src/services/results.js';
 import { code, makeTraining } from './class.js';
 import { auth, makeWorld, testConfig, uniq } from './helpers.js';
 
@@ -79,6 +79,7 @@ describe('exam results', () => {
     expect(decideAttempt(['PASS', 'PENDING'], [{ result: 'PASS', source: 'CBT' }])).toBe('PENDING');
     expect(decideAttempt(['ABSENT', 'PASS'], [{ result: 'ABSENT', source: 'CBT' }, { result: 'PASS', source: 'ITI_FORMATIVE' }])).toBe('ABSENT');
     expect(decideAttempt(['ABSENT', 'PASS'], [{ result: 'ABSENT', source: 'CBT' }, { result: 'PASS', source: 'PRACTICAL_EXAMINER' }])).toBe('FAIL');
+    expect([90, 89.5, 75, 60, 59].map((m) => ojtGrade(m, 100))).toEqual(['A1', 'A', 'A', 'B', 'C']);
     expect(addMonths('2026-08-31', 18)).toBe('2028-02-29');
     expect(addMonths('2026-08-15', 5)).toBe('2027-01-15');
   });
@@ -97,8 +98,8 @@ describe('exam results', () => {
     expect(code(await c.save(cycle, [c.line(0, pass)], '2999-01-01'))).toBe('RESULT_DATE_INVALID');
     expect(code(await w.inject('POST', `${c.base}/exams/results`, c.principal, { exam_cycle_id: cycle, course_year_id: c.courseYearId, result_declared_on: '2026-09-15', trainees: [c.line(0, pass)] }))).toBe('RESULT_REFERENCE_REQUIRED');
     expect((await c.save(cycle, [c.line(0, pass)])).json().results).toMatchObject([{ attempt_no: 1, result: 'PASS' }]);
-    // 90 + 30 + 200 + 72.55 + 80 of 650, cut to two decimals.
-    expect((await c.of(0, cycle)).attempts).toMatchObject([{ attempt_no: 1, exam_roll_number: 'R-1', result: 'PASS', total_marks: 472.55, max_marks: 650, percentage: 72.7 }]);
+    // 90 + 30 + 200 + 72.55 of 550, cut to two decimals. The OJT mark is only a grade.
+    expect((await c.of(0, cycle)).attempts).toMatchObject([{ attempt_no: 1, exam_roll_number: 'R-1', result: 'PASS', total_marks: 392.55, max_marks: 550, percentage: 71.37, ojt_grade: 'A' }]);
     expect(code(await c.save(cycle, [c.line(0, { TT: 95 })]))).toBe('RESULT_DECLARED');
     expect((await c.save(cycle, [c.line(0, pass)])).statusCode).toBe(200);
     expect(code(await c.save(await newCycle(), [c.line(0, pass)]))).toBe('ALREADY_PASSED');

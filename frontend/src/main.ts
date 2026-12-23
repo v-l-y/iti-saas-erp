@@ -8,6 +8,7 @@ import { setUnauthorizedHandler } from './api/client';
 import { useAuthStore } from './stores/auth';
 import { t } from './i18n';
 import 'primeflex/primeflex.css';
+import './app.css';
 
 const app = createApp(App);
 const pinia = createPinia();

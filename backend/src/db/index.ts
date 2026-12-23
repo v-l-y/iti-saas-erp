@@ -19,6 +19,8 @@ export function createDatabase(url: string, socketPath?: string): Database {
     supportBigNumbers: true,
     bigNumberStrings: false,
   });
+  // TIMESTAMP columns are converted from the session's zone, and a MySQL on a computer in India has IST as its default.
+  pool.on('connection', (connection) => { connection.query("SET time_zone = '+00:00'"); });
   return new Kysely<DB>({ dialect: new MysqlDialect({ pool }) });
 }
 

@@ -444,7 +444,8 @@ export function registerComplianceRoutes(app: FastifyInstance, config: Config): 
       let oldValue: object | null = null;
       if (body.status === 'APPROVED') {
         const type = event.event_type;
-        if (type === 'RENEWAL' || type === 'NEW_AFFILIATION') {
+        // An order about one unit does not change the validity of the whole ITI.
+        if ((type === 'RENEWAL' || type === 'NEW_AFFILIATION') && event.trade_unit_id === null) {
           const validUntil = body.valid_until ?? await lastDayAfterYears(tx, effective!, AFFILIATION_YEARS);
           if (validUntil <= effective!) throw new AppError(422, 'DATES_REVERSED', 'The end date cannot be before the start date');
           oldValue = { affiliation_granted_on: institute.affiliation_granted_on, affiliation_valid_until: institute.affiliation_valid_until };

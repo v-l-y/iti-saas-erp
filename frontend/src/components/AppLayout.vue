@@ -69,7 +69,7 @@ async function onLogout(): Promise<void> {
       <Toolbar>
         <template #start>
           <div class="flex flex-wrap align-items-center gap-2">
-            <RouterLink to="/institutes" class="flex align-items-center gap-2 text-decoration-none">
+            <RouterLink to="/institutes" class="flex align-items-center gap-2 no-underline">
               <Tag value="ITI" />
               <span class="font-bold text-lg">SaaS ERP</span>
             </RouterLink>

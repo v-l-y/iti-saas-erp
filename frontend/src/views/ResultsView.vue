@@ -171,9 +171,9 @@ const answer = () => act(async (at) => {
 
 function download(): void {
   const subjects = list.value!.subjects;
-  const header = [t('PRN'), t('Student code'), t('Name'), t('Father name'), t('Roll number'), t('Attempt'), ...subjects.map((s) => `${s.name} (${s.max_marks})`), t('Total'), t('Maximum marks'), '%', t('Result')];
+  const header = [t('PRN'), t('Student code'), t('Name'), t('Father name'), t('Roll number'), t('Attempt'), ...subjects.map((s) => `${s.name} (${s.max_marks})`), t('Total'), t('Maximum marks'), '%', t('OJT or project grade'), t('Result')];
   const body = rows.value.map((r) => [r.prn, r.student_code, r.student_name, r.father_name, r.current?.exam_roll_number, r.current ? attemptLabel(r.current.attempt_no) : '', ...subjects.map((s) => (r.current ? markText(r.current, s.id) : '')),
-    r.current?.total_marks, r.current?.max_marks, r.current?.percentage, r.current ? labelOf(r.current) : '']);
+    r.current?.total_marks, r.current?.max_marks, r.current?.percentage, r.current?.ojt_grade, r.current ? labelOf(r.current) : '']);
   downloadCsv(`results-${courseYears.value.find((y) => y.id === courseYearId.value)?.batch_code ?? ''}.csv`, [header, ...body]);
 }
 
@@ -251,6 +251,7 @@ watch([courseYearId, cycleId], () => {
                         <small>{{ attemptLabel(data.current.attempt_no) }}</small>
                         <Tag :value="labelOf(data.current)" :severity="data.current.promoted_with_back ? 'warn' : resultSeverity[data.current.result as AttemptResult]" />
                         <small v-if="data.current.percentage !== null">{{ data.current.total_marks }} / {{ data.current.max_marks }} ({{ data.current.percentage }}%)</small>
+                        <small v-if="data.current.ojt_grade">{{ t('OJT or project grade') }}: {{ data.current.ojt_grade }}</small>
                         <small v-if="data.current.result_declared_on">{{ data.current.result_declared_on }} · {{ data.current.source_reference }}</small>
                         <Button v-if="canManage && data.current.result_declared_on" size="small" variant="text" :label="t('Correct by order')" :disabled="working" @click="ask('correct', data)" />
                         <Button v-else-if="canManage" size="small" variant="text" severity="danger" :label="t('Remove entry')" :disabled="working" @click="ask('remove', data)" />

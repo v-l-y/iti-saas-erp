@@ -17,7 +17,7 @@ export interface MasterField {
 }
 
 export const TRADE_FIELDS: MasterField[] = [
-  { key: 'dgt_trade_code', label: 'Trade code', type: 'text', required: true, maxlength: 30, hint: 'The DGT code, for example ELEC.' },
+  { key: 'dgt_trade_code', label: 'Trade code', type: 'text', required: true, maxlength: 30, hint: 'The code in the DGT syllabus, for example DGT/1001.' },
   { key: 'name', label: 'Trade name', type: 'text', required: true, maxlength: 150 },
   { key: 'name_hi', label: 'Trade name in Hindi', type: 'text', maxlength: 150 },
   { key: 'sector', label: 'Sector', type: 'text', maxlength: 100 },
@@ -52,7 +52,7 @@ export const TRADE_FIELDS: MasterField[] = [
   },
   { key: 'min_age_years', label: 'Minimum age (years)', type: 'number', required: true, min: 14, max: 40 },
   { key: 'seats_per_unit', label: 'Seats per unit', type: 'number', required: true, min: 1, max: 60 },
-  { key: 'nsqf_level', label: 'NSQF level', type: 'number', min: 1, max: 8 },
+  { key: 'nsqf_level', label: 'NSQF level', type: 'number', min: 1, max: 8, step: '0.5' },
   { key: 'curriculum_version', label: 'Curriculum version', type: 'text', maxlength: 30 },
 ];
 

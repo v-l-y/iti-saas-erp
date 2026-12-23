@@ -29,6 +29,7 @@ Everything is indexed in [docs/README.md](docs/README.md). Most used:
 | `frontend/` | Web app: Vue 3 + Vite + TypeScript, Vue Router, Pinia (login, setup, staff, shifts, trade units) |
 | `database/schema.sql` | Full MySQL 8 schema: 94 tables, one balance view, verified reference data |
 | `database/seeds/` | Roles and permissions, states and Bihar districts, Bihar 2026 reservation, a TRIAL plan, DGT normative fee |
+| `database/masters/` | Official DGT masters: 165 CTS trades and exam subjects, sessions, intakes, exam cycles |
 | `database/tests/` | Sample data and 68 rule tests the database must pass |
 | `docs/` | All documentation |
 | `scripts/gen_er.py` | Regenerates the ER diagrams from the schema |
@@ -76,6 +77,9 @@ npm run dev        # http://localhost:5173, proxies /api to http://localhost:300
 Checks: `npm run typecheck`, `npm test` (Vitest), `npm run build`, and `npm run test:e2e`
 (Playwright with locally installed Chrome; needs a MySQL URL in `E2E_DATABASE_URL` or
 `TEST_DATABASE_URL`). See [frontend/README.md](frontend/README.md) for details.
+
+To see every screen with content, fill a trial database with a made-up ITI: `npm run demo` in `backend/`
+(see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), "Trial with dummy data").
 
 ## Technology
 

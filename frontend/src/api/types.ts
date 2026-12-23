@@ -1247,6 +1247,8 @@ export interface ExamAttempt {
   total_marks: number | null;
   max_marks: number | null;
   percentage: number | null;
+  /** The marksheet shows OJT or project work as a grade, outside the total. */
+  ojt_grade: string | null;
   /** False for an attempt sat at another ITI before a transfer. */
   here: boolean;
   latest: boolean;

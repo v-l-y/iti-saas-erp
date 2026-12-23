@@ -58,8 +58,8 @@ cd /srv/iti/app/backend
 sudo -u erp npm ci
 sudo -u erp cp .env.example .env    # then edit
 sudo -u erp npm run build
-sudo -u erp npm run db:setup        # first install only: schema + seeds (roles, states, Bihar districts
-                                    # and reservation, a TRIAL plan); refuses a database that has tables
+sudo -u erp npm run db:setup        # first install only: schema, seeds (roles, states, Bihar districts and
+                                    # reservation, a TRIAL plan) and the official DGT masters; refuses a database that has tables
 sudo -u erp env PLATFORM_ADMIN_PASSWORD='<password>' npm run create-platform-admin -- --email ops@yourdomain.in
 cd /srv/iti/app/frontend
 sudo -u erp npm ci
@@ -97,12 +97,21 @@ While the scanner does not answer, uploads are refused; everything else goes on.
 ### Reference data
 
 Platform administrators keep trades, subjects, sessions, intakes, exam cycles, plans, normative fees and
-reservation percentages under **Masters** in the web app. Enter your real plans there (the seed adds only a 30-day TRIAL plan),
-the intake dates from each DGT calendar order, and the normative fee once Bihar DET confirms it.
-For session 2026-27 enter the first day of the extended admission period as "No change of ITI from" (DGT, 09.10.2026), and 08.01.2027
-as the PRN cut-off date (DGT, 16.12.2026). The dates of the Supplementary Examination 2026 are in
-[REGULATORY_COMPLIANCE.md](REGULATORY_COMPLIANCE.md).
+reservation percentages under **Masters** in the web app. Enter your real plans there (the seed adds only a 30-day TRIAL plan)
+and the normative fee once Bihar DET confirms it.
+
+The official DGT masters (`database/masters/`) hold 165 CTS trades with their exam subjects, sessions 2025-26 and 2026-27
+with their intakes, and the exams of July and December 2026. `npm run db:setup` loads them; into a database that exists,
+`npm run db:masters` adds what is missing and changes nothing else. Enter the dates of every later DGT order in Masters.
 Rows that come from the seeds and have no editor (`state_trade_eligibility`, `horizontal_quotas`) are changed with SQL.
+
+### Trial with dummy data
+
+On a computer for trying things out (never on the server; it refuses `NODE_ENV=production`), `npm run demo` in `backend/`
+adds one made-up ITI to an installation with the DGT masters: "DEMO ITI, Patna (dummy data)" with units, about 90 trainees and
+applicants, fees, attendance, marks, results, certificates and compliance records. It prints the sign-ins and their password
+(or takes `DEMO_PASSWORD`). Every person has the surname Demo, and no mobile number or mail address can reach anyone.
+Its dates belong to December 2026. A real installation simply never runs it; to get rid of it, make a new database.
 
 ### Invitations
 

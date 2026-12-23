@@ -210,7 +210,7 @@ export async function loadAccess(db: Database, userId: number, organizationId: n
   };
 }
 
-/** Load access and require one permission. Writes are refused for suspended / cancelled organizations. */
+/** Load access and require one permission. A suspended, cancelled or unpaid organization can still read everything. */
 export async function authorize(
   request: FastifyRequest,
   organizationId: number,
@@ -231,14 +231,15 @@ export async function authorize(
       .execute();
     throw forbidden();
   }
-  if (access.readOnly && !permission.endsWith('.view')) {
+  const reads = permission.endsWith('.view') || request.method === 'GET';
+  if (access.readOnly && !reads) {
     throw new AppError(403, 'ORGANIZATION_READ_ONLY', 'This organization is suspended; changes are not allowed');
   }
-  if (!permission.endsWith('.view') && !(await hasLiveSubscription(request.server.db, organizationId, request.server.subscriptionGraceDays))) {
+  if (!reads && !(await hasLiveSubscription(request.server.db, organizationId, request.server.subscriptionGraceDays))) {
     throw new AppError(403, 'NO_SUBSCRIPTION', 'This organization has no active subscription');
   }
   // A module switched off in the plan stays readable, so a customer never loses sight of its own data.
-  const feature = permission.endsWith('.view') ? undefined : MODULE_FEATURES[permission.split('.')[0]!];
+  const feature = reads ? undefined : MODULE_FEATURES[permission.split('.')[0]!];
   if (feature) {
     const off = await request.server.db.selectFrom('subscriptions as s').innerJoin('plan_features as f', 'f.plan_id', 's.plan_id').select('f.feature_code').where('s.live_org_id', '=', organizationId).where('f.feature_code', '=', feature).where('f.is_enabled', '=', 0).executeTakeFirst();
     if (off) throw new AppError(403, 'FEATURE_NOT_IN_PLAN', 'This module is not part of your plan; existing data can still be read', { feature });

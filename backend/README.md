@@ -8,8 +8,10 @@ Node.js 22 + TypeScript, Fastify 5, Kysely on MySQL 8. The database schema in
 ```bash
 cp .env.example .env              # set DATABASE_URL
 npm install
-npm run db:setup                  # creates the database from schema.sql + seeds (refuses a non-empty DB)
+npm run db:setup                  # creates the database from schema.sql + seeds + DGT masters (refuses a non-empty DB)
                                   # seeds: roles, states, Bihar districts and reservation, TRIAL plan
+npm run db:masters                # DGT masters into a database that exists; adds only what is missing
+npm run demo                      # trial only: one made-up ITI with trainees, fees, marks and results
 PLATFORM_ADMIN_PASSWORD='...' npm run create-platform-admin -- --email you@example.in
 npm run dev                       # http://localhost:3000
 ```

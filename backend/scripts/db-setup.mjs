@@ -1,9 +1,10 @@
-// Create the database from database/schema.sql and apply database/seeds/*.sql.
+// Create the database from database/schema.sql and apply database/seeds/*.sql and the official masters (database/masters/*.sql).
 // Refuses to touch a database that already has tables, so it can never wipe real data.
 import 'dotenv/config';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createConnection } from 'mysql2/promise';
+import { applyMasters } from './masters-lib.mjs';
 
 const url = new URL(process.env.DATABASE_URL ?? '');
 const dbName = url.pathname.slice(1);
@@ -26,5 +27,6 @@ for (const f of readdirSync(join(root, 'seeds')).filter((x) => x.endsWith('.sql'
   await conn.query(readFileSync(join(root, 'seeds', f), 'utf8'));
   console.log(`applied seed ${f}`);
 }
+await applyMasters(conn);
 await conn.end();
 console.log(`Database ${dbName} ready.`);

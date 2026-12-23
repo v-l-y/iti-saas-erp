@@ -8,7 +8,7 @@ import { inTransaction, insertedId, type Database, type Tx } from '../db/index.j
 import { AppError, notFound } from '../errors.js';
 import { assertKnownTrainees, courseYearTrainees, loadCourseYear, type CourseYear } from '../services/course-years.js';
 import { loadExamCycle } from '../services/eligibility.js';
-import { addMonths, attemptsOf, batchTrade, newAttemptProblem, promotedWithBack, recomputeResults, sessionOfExam, standingOf, trainingChains, trainingEnd, yearSubjects, type SavedAttempt, type Subject } from '../services/results.js';
+import { addMonths, attemptsOf, batchTrade, newAttemptProblem, ojtGrade, promotedWithBack, recomputeResults, sessionOfExam, standingOf, trainingChains, trainingEnd, yearSubjects, type SavedAttempt, type Subject } from '../services/results.js';
 import { id, instParams, isoDate } from './params.js';
 
 const reason = z.string().trim().min(2).max(255);
@@ -66,6 +66,14 @@ async function loadClass(db: Database | Tx, orgId: number, instId: number, year:
   };
 }
 
+/** Grade of the OJT or project work standing after these attempts; null while a mark is missing or the trade has none. */
+function gradeOf(attempts: SavedAttempt[]): string | null {
+  const own = attempts[0]!.subjects.filter((s) => s.source === 'ITI_OJT_PROJECT').map((s) => standingOf(attempts).get(s.subjectId)!);
+  const max = own.reduce((sum, s) => sum + s.maxMarks, 0);
+  if (max === 0 || own.some((s) => s.marks === null)) return null;
+  return ojtGrade(own.reduce((sum, s) => sum + s.marks!, 0), max);
+}
+
 /** Formative marks as uploaded to SIDH, on the scale of the subject and cut to two decimals. */
 const scaled = (e: { faMarks: number; faMax: number }, max: number) => Math.floor((Math.round(e.faMarks * 100) * max) / e.faMax + 1e-9) / 100;
 
@@ -106,9 +114,9 @@ export function registerResultRoutes(app: FastifyInstance, config: Config): void
           blocked: problem?.code ?? null, next_attempt_no: current || problem ? null : attempts.length + 1,
           open_subject_ids: current ? current.subjects.map((s) => s.subjectId) : problem ? [] : openSubjects(attempts, c.subjects).map((s) => s.id),
           formative_marks: Object.fromEntries(eligibility ? c.subjects.filter((s) => s.source === 'ITI_FORMATIVE').map((s) => [s.id, scaled(eligibility, s.maxMarks)]) : []),
-          attempts: attempts.map((a) => ({
+          attempts: attempts.map((a, i) => ({
             id: a.id, attempt_no: a.attemptNo, exam_cycle_id: a.cycleId, exam_cycle_name: a.cycleName, exam_roll_number: a.rollNumber, result: a.result, promoted_with_back: promotedWithBack(a, year.courseYear, c.trade), result_declared_on: a.declaredOn, source_reference: a.sourceReference,
-            total_marks: a.totalMarks, max_marks: a.maxMarks, percentage: a.percentage, here: a.instituteId === instId, latest: a === attempts.at(-1),
+            total_marks: a.totalMarks, max_marks: a.maxMarks, percentage: a.percentage, ojt_grade: gradeOf(attempts.slice(0, i + 1)), here: a.instituteId === instId, latest: a === attempts.at(-1),
             subjects: a.subjects.map((s) => ({ trade_subject_id: s.subjectId, marks_obtained: s.marks, max_marks: s.maxMarks, pass_marks: s.passMarks, is_absent: s.absent, marks_source: s.source, result: s.result })),
           })),
         };

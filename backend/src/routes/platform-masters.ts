@@ -19,7 +19,7 @@ const tradeFields = {
   tenth_subject_rule: z.enum(['ANY', 'SCIENCE_MATHS', 'SCIENCE_MATHS_OR_VOCATIONAL']).optional(),
   min_age_years: z.number().int().min(14).max(40).optional(),
   curriculum_version: z.string().trim().max(30).nullish(),
-  nsqf_level: z.number().int().min(1).max(8).nullish(),
+  nsqf_level: z.number().multipleOf(0.5).min(1).max(8).nullish(),
   seats_per_unit: z.number().int().min(1).max(60),
   status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
 };
@@ -270,7 +270,8 @@ export function platformMasterRoutes(app: FastifyInstance) {
             { tradeUnitId: Number(blockingUnit.id), sidh_shift_no: blockingUnit.sidh_shift_no, duration_months: nextDuration });
         }
       }
-      await tx.updateTable('cts_trades').set(changes).where('id', '=', tradeId).execute();
+      const { nsqf_level: level, ...others } = changes;
+      await tx.updateTable('cts_trades').set({ ...others, ...(level === undefined ? {} : { nsqf_level: level === null ? null : String(level) }) }).where('id', '=', tradeId).execute();
       await audit(tx, request, { action: 'TRADE_UPDATED', entityType: 'cts_trade', entityId: tradeId, oldData: before, newData: changes });
     });
     return { ok: true };

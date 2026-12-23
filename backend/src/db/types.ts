@@ -269,7 +269,7 @@ export interface CtsTrades {
   min_qualification: "10TH" | "12TH" | "8TH";
   name: string;
   name_hi: Generated<string | null>;
-  nsqf_level: Generated<number | null>;
+  nsqf_level: Decimal | null;
   seats_per_unit: number;
   sector: Generated<string | null>;
   status: Generated<"ACTIVE" | "INACTIVE">;

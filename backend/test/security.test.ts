@@ -166,5 +166,10 @@ describe('a trainee asks about their data', () => {
     expect(JSON.stringify(audit)).not.toContain(name);
     expect(JSON.stringify(audit)).not.toContain('9811122233');
     expect(audit.map((a) => a.action)).toContain('STUDENT_ERASED');
+
+    // A customer that did not pay can still give a trainee their data, but change nothing.
+    await app.db.updateTable('organizations').set({ status: 'SUSPENDED', suspended_reason: 'Unpaid' }).where('id', '=', c.orgId).execute();
+    expect((await w.inject('GET', url(studentId, 'export'), c.admin)).statusCode).toBe(200);
+    expect(code(await w.inject('POST', url(studentId, 'erase'), c.admin, { reason }))).toBe('ORGANIZATION_READ_ONLY');
   });
 });

@@ -15,6 +15,12 @@ export function marksSource(assessmentType: string): MarksSource {
   return assessmentType === 'FORMATIVE' ? 'ITI_FORMATIVE' : 'CBT';
 }
 
+/** The marksheet shows OJT or project work as a grade next to the total, not as marks in it (DGT, OJT Guidelines 2026). */
+export function ojtGrade(marks: number, max: number): 'A1' | 'A' | 'B' | 'C' {
+  const pct = (marks * 100) / max;
+  return pct >= 90 ? 'A1' : pct >= 75 ? 'A' : pct >= 60 ? 'B' : 'C';
+}
+
 export interface SubjectMarks { marks: number | null; absent: boolean; passMarks: number; source: MarksSource }
 
 /** Result of one subject once the result is declared. There are no grace marks. */
@@ -170,8 +176,9 @@ export async function recomputeResults(tx: Tx, attempts: SavedAttempt[], withhel
     const isWithheld = withheld?.attemptId === a.id ? withheld.value : a.result === 'WITHHELD';
     const result = isWithheld ? 'WITHHELD' as const : decideAttempt(counted.map((s) => s.result), a.subjects);
     const complete = counted.every((s) => s.result !== 'PENDING');
+    const inTotal = counted.filter((s) => s.source !== 'ITI_OJT_PROJECT');
     const paise = (values: number[]) => values.reduce((sum, v) => sum + Math.round(v * 100), 0);
-    const [total, max] = [paise(counted.map((s) => s.marks ?? 0)), paise(counted.map((s) => s.maxMarks))];
+    const [total, max] = [paise(inTotal.map((s) => s.marks ?? 0)), paise(inTotal.map((s) => s.maxMarks))];
     await tx.updateTable('exam_attempts').set({
       result,
       total_marks: complete ? String(total / 100) : null,

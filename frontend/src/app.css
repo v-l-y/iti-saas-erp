@@ -1,0 +1,33 @@
+/* The page around the PrimeVue components, which bring their own styles. Windows has "Nirmala UI" for Hindi. */
+body {
+  margin: 0;
+  background: #f5f7f8;
+  color: #1f2d33;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Nirmala UI', 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+a {
+  color: #0f4c5c;
+}
+
+header nav a {
+  text-decoration: none;
+}
+
+header nav a.router-link-active {
+  background: #e3f0f3;
+  font-weight: 600;
+}
+
+@media print {
+  body {
+    background: none;
+  }
+}

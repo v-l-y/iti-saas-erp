@@ -31,6 +31,9 @@ const MAX_RESETS_PER_HOUR = 3;
 /** Checking a password costs much more than other calls, so one address gets fewer of them. */
 const signInLimit = (config: Config) => ({ rateLimit: { max: Math.max(1, Math.ceil(config.RATE_LIMIT_PER_MINUTE / 20)) } });
 
+/** The hash of a password nobody knows. */
+const unusedHash = hashPassword(newToken().token);
+
 const invalidLogin = () => new AppError(401, 'INVALID_LOGIN', 'Wrong login or password');
 
 export function authRoutes(app: FastifyInstance, config: Config) {
@@ -47,7 +50,9 @@ export function authRoutes(app: FastifyInstance, config: Config) {
       .where((eb) => eb.or([eb('email', '=', login), eb('mobile', '=', login)]))
       .executeTakeFirst();
 
-    const ok = !!user && user.status === 'ACTIVE' && (await verifyPassword(user.password_hash, body.password));
+    // A password is checked for unknown logins too, so the time of the answer does not tell which logins exist.
+    const right = await verifyPassword(user?.password_hash ?? (await unusedHash), body.password);
+    const ok = right && user?.status === 'ACTIVE';
     const problem = ok ? await checkCode(app.db, config, user, body.code) : null;
     // Asking for the code is not a failure of the person who signs in.
     if (problem === 'MISSING') throw codeError(problem);

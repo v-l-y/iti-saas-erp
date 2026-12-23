@@ -15,14 +15,25 @@ export interface WorkerPassResult {
   retention: RetentionResult;
 }
 
-/** One pass of every background job. Safe to call repeatedly or from a cron/CLI. */
+/**
+ * One pass of every background job. Safe to call repeatedly or from a cron/CLI. A job that fails does not keep the
+ * others from running (a wrong date must not hold back password-reset mails); the failures are thrown at the end.
+ */
 export async function runWorkerOnce(db: Database, config: Config): Promise<WorkerPassResult> {
-  const staleOutboxRecovered = await recoverStaleOutbox(db);
-  const subscriptions = await runSubscriptionLifecycle(db, config);
-  const prnCutoff = await runPrnCutoff(db);
-  const reminders = await runReminders(db, config);
-  const outbox = await processOutbox(db, config);
-  const retention = await runRetention(db, config);
+  const failures: string[] = [];
+  async function job<T>(name: string, work: Promise<T>): Promise<T> {
+    return work.catch((error: Error) => {
+      failures.push(`${name}: ${error.message}`);
+      return undefined as T;
+    });
+  }
+  const staleOutboxRecovered = await job('stale outbox', recoverStaleOutbox(db));
+  const subscriptions = await job('subscriptions', runSubscriptionLifecycle(db, config));
+  const prnCutoff = await job('PRN cut-off', runPrnCutoff(db));
+  const reminders = await job('reminders', runReminders(db, config));
+  const outbox = await job('outbox', processOutbox(db, config));
+  const retention = await job('retention', runRetention(db, config));
+  if (failures.length > 0) throw new Error(failures.join('; '));
   return { outbox, staleOutboxRecovered, subscriptions, prnCutoff, reminders, retention };
 }
 
