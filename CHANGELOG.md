@@ -19,6 +19,7 @@ Existing databases: `npm run backup`, then `npm run db:migrate` (migration `0020
 
 ### Fixed
 - The fee collection page broke while a cash drawer was open, so the drawer could not be closed.
+- An opening balance typed before the page had finished loading was replaced by 0.
 - Fee reports: an organization administrator was refused with an institute chosen, and an institute role could see the
   totals of all institutes of the organization.
 

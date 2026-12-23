@@ -33,6 +33,7 @@ test('cash drawer, printed receipt, due date, audit log and the SIDH list', asyn
   await pick(page, '#pay-method', 'CASH');
   await page.getByRole('button', { name: 'Save payment' }).click();
   await expect(page.getByText('Expected balance: 1700.00')).toBeVisible();
+  await expect(page.getByRole('row', { name: /E2E ACCOUNTANT/ })).toContainText('1700.00');
 
   await page.getByRole('link', { name: 'View and print receipt' }).first().click();
   const receipt = page.getByTestId('receipt');

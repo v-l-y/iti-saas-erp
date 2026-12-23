@@ -33,7 +33,7 @@ const working = ref(false);
 const currentDrawer = ref<(CashDrawer & { movements: CashDrawerMovement[] }) | null>(null);
 const drawers = ref<CashDrawer[]>([]);
 const drawerError = ref<unknown>(null);
-const openingBalance = ref('');
+const openingBalance = ref('0');
 const movementType = ref('ADJUSTMENT_IN');
 const movementAmount = ref('');
 const movementReason = ref('');
@@ -82,10 +82,6 @@ async function loadCurrentDrawer(): Promise<void> {
   try {
     const result = await api.getCurrentDrawer(auth.activeOrgId, instituteId.value);
     currentDrawer.value = result.drawer;
-    if (!result.drawer) {
-      openingBalance.value = '0';
-      idempotencyKey.value = newIdempotencyKey();
-    }
   } catch (err) {
     drawerError.value = err;
   }
@@ -165,6 +161,7 @@ async function openDrawer(): Promise<void> {
     });
     paidId.value = null;
     success.value = t('Cash drawer opened.');
+    openingBalance.value = '0';
     await loadCurrentDrawer();
     await loadDrawers();
   } catch (err) {
@@ -266,7 +263,7 @@ async function savePayment(): Promise<void> {
     success.value = t('Payment received. Receipt: {number}', { number: result.receiptNumber ?? '—' });
     paidId.value = result.paymentId;
     showPayment.value = false;
-    await Promise.all([loadPayments(), loadAccounts(), loadCurrentDrawer()]);
+    await Promise.all([loadPayments(), loadAccounts(), loadCurrentDrawer(), loadDrawers()]);
   } catch (err) {
     paymentError.value = err;
   } finally {
@@ -302,6 +299,7 @@ watch(
     paidId.value = null;
     success.value = '';
     showPayment.value = false;
+    openingBalance.value = '0';
     selectedPayment.value = null;
     paymentDetail.value = null;
     void loadCurrentDrawer();
