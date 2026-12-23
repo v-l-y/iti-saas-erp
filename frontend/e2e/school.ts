@@ -10,7 +10,7 @@ const platformPassword = process.env.E2E_PLATFORM_PASSWORD ?? 'Platform-pass-202
  * batch and staff `<code>-<role>@e2e.test`. `code` keeps the data of each test apart.
  */
 export async function makeSchool(request: APIRequestContext, code: string, misCode: string, roles: string[]) {
-  async function call(method: 'GET' | 'POST', path: string, token: string | null, data?: object) {
+  async function call(method: 'GET' | 'POST' | 'PUT', path: string, token: string | null, data?: object) {
     const res = await request.fetch(`${apiUrl}${path}`, { method, data, headers: token ? { authorization: `Bearer ${token}` } : {} });
     expect(res.ok(), `${method} ${path}: ${await res.text()}`).toBeTruthy();
     return res.json();

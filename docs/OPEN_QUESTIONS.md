@@ -14,5 +14,7 @@ Items no public document answers. None needs a schema change: each is a value or
 | 7 | Bihar RCG (3%): exact definition, and how it is reported on SIDH (seeded provisionally as OBC) | BCECEB / Bihar DET | `reservation_categories` row `RCG` |
 | 8 | Percentages of the disabled (DQ) and land-donor (LDQ) quotas | BCECEB prospectus | `state_reservation_rules` |
 | 10 | For a trainee admitted late or by transfer, do working days count from the start of training or from the joining date? The API counts from the start of training | Bihar DET / SIDH helpdesk | Attendance percentage in the API |
+| 11 | Does SIDH accept a file for attendance and formative marks, and in what format? Until then the list is downloaded as plain CSV and typed in | SIDH helpdesk | Eligibility download |
+| 12 | Amount of the practical exam fee, and whether it is per trainee or per batch (the Mains 2026 guidelines require it but give no amount). The API accepts any amount per trainee | Bihar DET | Exam fee entry |
 
 Resolved items are moved to `REGULATORY_COMPLIANCE.md` with their source.

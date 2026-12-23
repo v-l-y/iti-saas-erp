@@ -1098,3 +1098,97 @@ export interface AttendanceSummary {
   trainees: AttendanceSummaryRow[];
   makeups: AttendanceMakeup[];
 }
+
+// Formative assessment
+export type AssessmentParty = 'ITI' | 'INDUSTRY';
+export type FormativeProblem = 'NO_MARKS' | 'MARKS_MISSING' | 'PARTY_MISSING' | 'SCHEME_MISMATCH';
+
+export interface FormativeComponent {
+  assessment_component: string;
+  assessed_by_party: AssessmentParty;
+  max_marks: number;
+  assessed_on: string | null;
+}
+
+export interface FormativeRow extends AttendanceTrainee {
+  locked: boolean;
+  /** In the order of the components; null = no mark. */
+  marks: (number | null)[];
+  total_marks: number;
+  total_max: number;
+  pct: number | null;
+  problem: FormativeProblem | null;
+}
+
+export interface FormativeSheet {
+  is_dst: boolean;
+  scheme_max_marks: number | null;
+  components: FormativeComponent[];
+  trainees: FormativeRow[];
+}
+
+// Exam fee and eligibility
+export type ExamFeeType = 'CBT' | 'PRACTICAL';
+export type EligibilityStatus = 'ELIGIBLE' | 'ELIGIBLE_WITH_MAKEUP' | 'NOT_ELIGIBLE';
+export type EligibilityReason = 'ATTENDANCE' | 'DECLARATION' | 'FA' | 'FA_INCOMPLETE' | 'CBT_FEE' | 'PRACTICAL_FEE' | 'LEARNING_HOURS' | 'OJT_HOURS' | 'PRN';
+
+export interface ExamFeePayment {
+  id: number;
+  fee_type: ExamFeeType;
+  payer_type: 'ITI' | 'TRAINEE';
+  payment_channel: 'SIDH_ONLINE' | 'NIMI_BULK_DEPOSIT';
+  sidh_transaction_ref: string;
+  total_amount: string;
+  paid_on: string;
+  entered_by_name: string;
+  has_proof: boolean;
+  items: { enrollment_id: number; amount: string; student_code: string; student_name: string }[];
+}
+
+export interface EligibilityRow extends AttendanceTrainee {
+  prn: string | null;
+  working_days: number;
+  present_days: number;
+  unmarked_days: number;
+  makeup_days: number;
+  attendance_pct: number;
+  attendance_pct_with_makeup: number;
+  fa_marks: number;
+  fa_max_marks: number;
+  fa_pct: number;
+  fa_problem: FormativeProblem | null;
+  cbt_fee_paid: boolean;
+  practical_fee_paid: boolean;
+  learning_hours: number | null;
+  ojt_hours: number | null;
+  needs_declaration: boolean;
+  status: EligibilityStatus;
+  reasons: EligibilityReason[];
+  saved: {
+    id: number;
+    status: EligibilityStatus;
+    reasons: EligibilityReason[];
+    attendance_pct: number;
+    fa_pct: number;
+    finalised_at: string | null;
+    declared_at: string | null;
+    sidh_uploaded_at: string | null;
+    hall_ticket_number: string | null;
+    outdated: boolean;
+  } | null;
+}
+
+export interface EligibilityList {
+  rules: {
+    min_attendance_pct: number;
+    min_makeup_attendance_pct: number | null;
+    min_fa_pct: number;
+    fa_max_marks: number | null;
+    cbt_fee_required: boolean;
+    cbt_fee_per_trainee: number | null;
+    practical_fee_required: boolean;
+    min_learning_hours: number | null;
+    min_ojt_hours: number | null;
+  };
+  trainees: EligibilityRow[];
+}

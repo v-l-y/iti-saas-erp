@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 (formative assessment, exam eligibility)
+
+### Added
+- Formative marks by component, with equal weight for the industry partner in DST.
+- Exam fee records (CBT and practical) for many trainees at once, with proof for NIMI deposits.
+- Hall-ticket eligibility per exam cycle with every missing condition, the Principal's declaration after
+  makeup, finalising, upload to SIDH with locked marks, hall ticket numbers, reopening, and a CSV list.
+
 ## 2026-12-23 (review fixes, attendance, backups)
 
 ### Added

@@ -1,6 +1,7 @@
 # Module: Training, assessment and examination
 
-Status: attendance is built (API and screen). Assessment, exams and results: schema ready and tested, API planned for Phase 2.
+Status: attendance, formative assessment, exam fee and hall-ticket eligibility are built (API and screens).
+Results and certificates: schema ready and tested, API planned (Phase 2).
 
 ## Calendar
 
@@ -38,6 +39,16 @@ How the API applies this:
 `formative_assessment_marks` per component (and subject); locked after upload to SIDH. In DST the
 ITI and the industry partner assess with equal weightage (`assessed_by_party`).
 
+How the API applies this:
+
+- The maximum and the date belong to a component of the class, not to one trainee.
+- **Percentage** = marks / maximum of all components of the class, cut to two decimals. A missing mark
+  counts as nothing and the result says so; it is never guessed.
+- In DST the result is the mean of the two percentages, whatever maximum each party marks out of.
+- The components must add up to the scheme: `fa_max_marks` of the exam cycle, else the trade's subject of
+  type `FORMATIVE`. In DST each party may use the full or half of it. Without either, any total is accepted.
+- After upload to SIDH a trainee's marks are locked. Reopening the eligibility unlocks them.
+
 ## Exam cycle and eligibility
 
 ```mermaid
@@ -55,6 +66,21 @@ flowchart LR
 - Exam fee paid on SIDH by the ITI or the trainee (`exam_fee_payments`, items per trainee); NIMI
   bulk deposit needs proof.
 - `exam_eligibility` keeps the snapshot that was uploaded.
+
+How the API applies this:
+
+- Eligibility is always computed from the records as they are, and shows every reason that is missing.
+- Steps: **finalise** (saves the snapshot, with the Principal's declaration for makeup cases), enter the same
+  figures on SIDH, **mark as uploaded** (locks the marks), then enter the hall ticket number.
+- If marks, fees or the result change after finalising, the trainee must be finalised again before upload.
+- Attendance that is below the minimum counts only with completed makeup of the same exam cycle, inside
+  its range, and the declaration. `attendance_pct` in the snapshot includes the makeup.
+- Learning and OJT hours are typed in, and only when the exam cycle sets a minimum.
+- A fee counts once per trainee, type and exam cycle; a CBT fee below the cycle's amount is refused. A trainee
+  who sits Year 1 papers and Year 2 in the same cycle has one fee record for both.
+- Recording an exam fee does not touch the trainee's fee account or the cash drawer.
+- NIMI deposit: Government ITIs only, with proof. A wrong entry is removed with a reason; the audit log keeps it.
+- Everything here needs `exam.manage` (Principal), except marks, which the instructor enters.
 
 ## Results and certificates
 

@@ -6,9 +6,11 @@ import { useAuthStore } from '../stores/auth';
 import AppLayout from '../components/AppLayout.vue';
 import AcceptInvitationView from '../views/AcceptInvitationView.vue';
 import AdmissionsView from '../views/AdmissionsView.vue';
+import AssessmentView from '../views/AssessmentView.vue';
 import AttendanceView from '../views/AttendanceView.vue';
 import BatchesView from '../views/BatchesView.vue';
 import EnrollmentsView from '../views/EnrollmentsView.vue';
+import ExamsView from '../views/ExamsView.vue';
 import FeeAccountsView from '../views/FeeAccountsView.vue';
 import FeeApprovalsView from '../views/FeeApprovalsView.vue';
 import FeeCollectionView from '../views/FeeCollectionView.vue';
@@ -139,6 +141,18 @@ export const router = createRouter({
           name: 'attendance',
           component: AttendanceView,
           meta: { title: 'Attendance', permission: 'training.view' },
+        },
+        {
+          path: 'assessment',
+          name: 'assessment',
+          component: AssessmentView,
+          meta: { title: 'Formative marks', permission: 'training.view' },
+        },
+        {
+          path: 'exams',
+          name: 'exams',
+          component: ExamsView,
+          meta: { title: 'Exam eligibility', permission: 'exam.view' },
         },
         {
           path: 'fee-setup',
