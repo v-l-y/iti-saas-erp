@@ -4,6 +4,7 @@
 # When the update changes the database it stops before touching anything and names the files. Read the
 # header of each one, then run it again with --with-migrations.
 set -Eeuo pipefail
+umask 022
 APP=/srv/iti/app
 [ "$(id -u)" = 0 ] || { echo "Run it with sudo."; exit 2; }
 as_erp() { sudo -u erp -H "$@"; }

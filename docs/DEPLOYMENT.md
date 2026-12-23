@@ -69,6 +69,7 @@ sudo -u erp npm run build           # web app in frontend/dist, served by Nginx 
 Production `.env`:
 ```
 NODE_ENV=production
+HOST=127.0.0.1                     # only Nginx on this server talks to the API
 PORT=3000
 DATABASE_URL=mysql://erp:<password>@localhost/iti_erp
 DATABASE_SOCKET=/var/run/mysqld/mysqld.sock

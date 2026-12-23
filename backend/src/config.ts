@@ -5,6 +5,8 @@ const DEV_FILE_SECRET = 'dev-file-signing-secret-change-me';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  /** The address the API listens on; 127.0.0.1 when Nginx runs on the same server. */
+  HOST: z.string().min(1).default('0.0.0.0'),
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.string().min(1),
   // Optional Unix socket (e.g. /var/run/mysqld/mysqld.sock). Recommended in production: MySQL 8's
