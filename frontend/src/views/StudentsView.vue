@@ -103,6 +103,7 @@ async function load(): Promise<void> {
     const result = await api.listStudents(auth.activeOrgId, {
       q: search.value.trim() || undefined,
       institute_id: instituteId.value ?? undefined,
+      limit: 200,
     });
     students.value = result.students;
   } catch (err) {

@@ -13,5 +13,6 @@ Items no public document answers. None needs a schema change: each is a value or
 | 6 | The normative fee order was due for review in 2027 | DGT | New rows in `normative_fee_caps` |
 | 7 | Bihar RCG (3%): exact definition, and how it is reported on SIDH (seeded provisionally as OBC) | BCECEB / Bihar DET | `reservation_categories` row `RCG` |
 | 8 | Percentages of the disabled (DQ) and land-donor (LDQ) quotas | BCECEB prospectus | `state_reservation_rules` |
+| 10 | For a trainee admitted late or by transfer, do working days count from the start of training or from the joining date? The API counts from the start of training | Bihar DET / SIDH helpdesk | Attendance percentage in the API |
 
 Resolved items are moved to `REGULATORY_COMPLIANCE.md` with their source.

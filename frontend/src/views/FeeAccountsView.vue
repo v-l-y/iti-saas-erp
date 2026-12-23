@@ -377,7 +377,7 @@ watch(
             <form v-else class="grid formgrid" novalidate @submit.prevent="openAccountSubmit">
               <div class="field col-12 md:col-6">
                 <label for="fa-enrollment">{{ t('Enrollment *') }}</label>
-                <Select v-model="openEnrollmentId" input-id="fa-enrollment" :options="enrollmentOptions" option-label="label" option-value="value" :placeholder="t('Select enrollment')" />
+                <Select v-model="openEnrollmentId" input-id="fa-enrollment" filter :options="enrollmentOptions" option-label="label" option-value="value" :placeholder="t('Select enrollment')" />
               </div>
               <div class="field col-12 md:col-6">
                 <label for="fa-reason">{{ t('Opening reason') }}</label>
@@ -396,12 +396,12 @@ watch(
         <template #title>{{ t('Confirm course year') }}</template>
         <template #content>
           <div class="flex flex-column gap-3">
-            <p class="m-0 text-sm">{{ t('Confirms the course year and posts its charges to all open fee accounts of the batch.') }}</p>
+            <p class="m-0 text-sm">{{ t('Confirms the course year and posts its charges to all open fee accounts of the batch.') }} {{ t('Confirming Year 2 also moves the trainees of the batch into Year 2.') }}</p>
             <FormAlert :error="confirmError" />
             <form class="grid formgrid" novalidate @submit.prevent="confirmYear">
               <div class="field col-12 md:col-4">
                 <label for="cy-batch">{{ t('Batch *') }}</label>
-                <Select v-model="confirmBatchId" input-id="cy-batch" :options="batchOptions" option-label="label" option-value="value" :placeholder="t('Select batch')" />
+                <Select v-model="confirmBatchId" input-id="cy-batch" filter :options="batchOptions" option-label="label" option-value="value" :placeholder="t('Select batch')" />
               </div>
               <div class="field col-12 md:col-4">
                 <label for="cy-year">{{ t('Course year *') }}</label>

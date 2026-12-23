@@ -6,6 +6,7 @@ import { useAuthStore } from '../stores/auth';
 import AppLayout from '../components/AppLayout.vue';
 import AcceptInvitationView from '../views/AcceptInvitationView.vue';
 import AdmissionsView from '../views/AdmissionsView.vue';
+import AttendanceView from '../views/AttendanceView.vue';
 import BatchesView from '../views/BatchesView.vue';
 import EnrollmentsView from '../views/EnrollmentsView.vue';
 import FeeAccountsView from '../views/FeeAccountsView.vue';
@@ -132,6 +133,12 @@ export const router = createRouter({
           name: 'enrollments',
           component: EnrollmentsView,
           meta: { title: 'Enrollments', permission: 'admission.view' },
+        },
+        {
+          path: 'attendance',
+          name: 'attendance',
+          component: AttendanceView,
+          meta: { title: 'Attendance', permission: 'training.view' },
         },
         {
           path: 'fee-setup',

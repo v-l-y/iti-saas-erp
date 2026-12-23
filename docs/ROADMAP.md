@@ -25,11 +25,12 @@
 - [ ] Confirm the refund rule with Bihar DET (`docs/modules/FEE.md`)
 - [ ] Confirm that fee dues do not block exams or NTC (`docs/modules/FEE.md`)
 - [ ] Message delivery: connect the outbox worker to a real email/SMS provider
-- [ ] Set up the server, HTTPS and daily backups, and practise one restore (`docs/DEPLOYMENT.md`)
+- [x] Backup and restore-check scripts (`npm run backup`, `npm run backup:check`)
+- [ ] Set up the server and HTTPS, schedule the daily backup, and practise one restore (`docs/DEPLOYMENT.md`)
 - [ ] Load the ITI's real trade units, seat matrix and fee structure, and check them with its Principal
 
 ## Phase 2 — Training and examination
-5. Working days, attendance (daily and monthly), makeup
+5. [x] Working days, attendance (daily and monthly), makeup
 6. Formative assessment, exam cycles, exam fee, hall-ticket eligibility, SIDH upload
 7. Exam results, supplementary attempts, marksheets and NTC tracking
 

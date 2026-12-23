@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { audit } from '../audit.js';
 import { authorize } from '../auth/context.js';
 import { inTransaction, insertedId, type Database, type Tx } from '../db/index.js';
+import { indianDate } from '../dates.js';
 import { AppError, notFound } from '../errors.js';
 import {
   allocateToCharges,
@@ -27,6 +28,7 @@ import {
   requestFingerprint,
   toDateTime,
 } from './fees-shared.js';
+import { accountCreditCents } from './fee-approvals.js';
 import { id, instParams, isoDate } from './params.js';
 
 export const cashDrawerOpenBody = z.object({
@@ -452,7 +454,12 @@ export function registerFeeCollectionRoutes(app: FastifyInstance): void {
         if (replay) return replay;
         const account = await loadFeeAccount(tx, orgId, instId, body.student_fee_account_id, true);
         if (account.account_status !== 'OPEN') {
-          throw new AppError(422, 'ACCOUNT_CLOSED', 'Cannot collect a payment into a closed fee account');
+          // A trainee who has left may still pay what is due, never more.
+          const dueCents = -(await accountCreditCents(tx, instId, Number(account.id)));
+          if (dueCents <= 0) throw new AppError(422, 'ACCOUNT_CLOSED', 'This fee account is closed and has no dues');
+          if (moneyToCents(moneyString(body.amount)) > dueCents) {
+            throw new AppError(422, 'PAYMENT_ABOVE_DUES', 'A closed fee account accepts only the amount due', { due: centsToMoney(dueCents) });
+          }
         }
         const reference = body.reference_number?.trim() || null;
         if (body.payment_method !== 'CASH' && !reference) {
@@ -472,6 +479,9 @@ export function registerFeeCollectionRoutes(app: FastifyInstance): void {
         });
         const inst = await getInstitute(tx, orgId, instId);
         const paymentDate = toDateTime(body.payment_date) ?? new Date();
+        if (paymentDate.getTime() > Date.now() && paymentDate.toISOString().slice(0, 10) > indianDate()) {
+          throw new AppError(422, 'PAYMENT_DATE_IN_FUTURE', 'The payment date cannot be in the future');
+        }
         const dateOnly = paymentDate.toISOString().slice(0, 10);
         const paymentNumber = await nextDocumentNumber(tx, {
           orgId, instId, docType: 'PAYMENT', prefix: docPrefix('PAY', inst.mis_code, dateOnly), date: dateOnly,

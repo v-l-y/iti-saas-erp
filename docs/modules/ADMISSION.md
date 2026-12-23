@@ -39,13 +39,14 @@ flowchart TD
    against `state_reservation_rules`. State registration number alphanumeric and unique.
 4. **Approval** — Principal (`admission.approve`). The database requires `admission_date` and the
    reviewer for APPROVED. Every status change goes to `admission_status_history`.
+   An approved applicant who never joins is cancelled by the Principal, which frees the seat.
 5. **Enrollment** (`enrollments`) — created from the approved admission; one live enrollment per
    student across the platform. Opening the fee account happens here (see [FEE.md](FEE.md)).
 6. **SIDH verification** (`trainee_verifications`) — consent required before Aadhaar e-KYC; Non-Aadhaar
    needs the Nodal ITI MIS code and reason; VERIFIED needs the PRN. ACTIVE enrollment needs the PRN.
 7. **Cut-off** — after `prn_cutoff_date`, enrollments without PRN become DEACTIVATED.
 8. **End states** — completion, withdrawal, cancellation, transfer (new enrollment with
-   `transferred_from_enrollment_id`). Withdrawal while admissions are open releases the seat.
+   `transferred_from_enrollment_id`; the trainee's record and documents move to the receiving ITI). Withdrawal while admissions are open releases the seat.
 
 ## Tables
 
@@ -53,7 +54,7 @@ flowchart TD
 `admission_status_history`, `enrollments`, `enrollment_status_history`, `trainee_verifications`,
 `sidh_sync_log`, `horizontal_quotas`, `state_reservation_rules`, `state_trade_eligibility`.
 
-## Planned API
+## API
 
 `/orgs/:orgId/students`, `/orgs/:orgId/institutes/:instId/admissions` (+ `/submit`, `/approve`,
-`/reject`, `/return`), `/enrollments` (+ `/verification`, `/withdraw`, `/transfer`).
+`/reject`, `/return`, `/cancel`), `/enrollments` (+ `/verification`, `/withdraw`, `/transfer`).

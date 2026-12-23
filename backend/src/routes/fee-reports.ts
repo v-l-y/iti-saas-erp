@@ -69,10 +69,8 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
       .orderBy('r.refunded_at')
       .orderBy('r.id');
     if (query.payment_method) {
-      const method = query.payment_method;
-      if (['CASH', 'UPI', 'BANK_TRANSFER', 'CHEQUE', 'OTHER'].includes(method)) {
-        rq = rq.where('r.refund_method', '=', method as 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CHEQUE' | 'OTHER');
-      }
+      // Refunds are never paid by CARD or DD, so those two filters match none.
+      rq = rq.where('r.refund_method', '=', query.payment_method as 'CASH' | 'UPI' | 'BANK_TRANSFER' | 'CHEQUE' | 'OTHER');
     }
     const refunds = await rq.execute();
 

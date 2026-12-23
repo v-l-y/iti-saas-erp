@@ -1023,3 +1023,78 @@ export interface FeeReportWaiverRefundRegister {
   refunds: FeeRefund[];
   totals: { approvedWaiverAmount: string; paidRefundAmount: string };
 }
+
+// Attendance
+export type AttendanceDayType = 'WORKING' | 'HOLIDAY' | 'EXAM' | 'OJT';
+export type AttendanceMark = 'PRESENT' | 'ABSENT' | 'LEAVE' | 'HALF_DAY' | 'OJT_PRESENT';
+
+export interface AttendanceCourseYear {
+  id: number;
+  batch_id: number;
+  course_year: number;
+  training_start_date: string;
+  expected_end_date: string;
+  planning_status: string;
+  batch_code: string;
+  trade_name: string;
+  unit_no: number;
+  session_label: string;
+}
+
+export interface WorkingDay {
+  work_date: string;
+  day_type: AttendanceDayType;
+  remarks: string | null;
+  marked?: number;
+}
+
+interface AttendanceTrainee {
+  enrollment_id: number;
+  student_code: string;
+  student_name: string;
+  father_name: string;
+  enrollment_status: string;
+}
+
+export interface AttendanceDailyRow extends AttendanceTrainee {
+  mark: AttendanceMark | null;
+  marked_by_name: string | null;
+  marked_at: string | null;
+  correction_reason: string | null;
+}
+
+export interface AttendanceMonthlyRow extends AttendanceTrainee {
+  working_days: number | null;
+  present_days: number | null;
+  has_daily_marks: boolean;
+}
+
+export interface AttendanceSummaryRow extends AttendanceTrainee {
+  working_days: number;
+  present_days: number;
+  unmarked_days: number;
+  attendance_pct: number | null;
+  attendance_pct_with_makeup: number | null;
+  result: 'NO_DATA' | 'OK' | 'OK_WITH_MAKEUP' | 'MAKEUP_POSSIBLE' | 'SHORT';
+}
+
+export interface AttendanceMakeup {
+  id: number;
+  enrollment_id: number;
+  exam_cycle_id: number;
+  exam_cycle_name: string;
+  attendance_pct_before: string;
+  makeup_days: string;
+  from_date: string;
+  to_date: string;
+  remarks: string | null;
+  status: 'PLANNED' | 'COMPLETED' | 'CANCELLED';
+  approved_by_name: string;
+}
+
+export interface AttendanceSummary {
+  min_attendance_pct: number;
+  min_makeup_attendance_pct: number | null;
+  trainees: AttendanceSummaryRow[];
+  makeups: AttendanceMakeup[];
+}

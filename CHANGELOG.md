@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-23 (review fixes, attendance, backups)
+
+### Added
+- Attendance: working-day calendar, daily marks, monthly totals from a paper register, percentage
+  against an exam cycle, and makeup classes approved by the Principal (API, screen, tests).
+- `npm run backup` (database and uploaded documents) and `npm run backup:check` (test restore).
+- Cancel an approved admission of an applicant who never joined, so its seat is free again.
+
+### Fixed
+- Only the first 50 trainees could be chosen for an admission, and the first 200 accounts for a payment.
+  These lists can now be searched.
+- Files above about 750 KB could not be uploaded, although 5 MB is allowed.
+- A trainee who had left could not pay the remaining dues.
+- After a bounced payment, other unspent money of the trainee was not used for the open charges.
+- Trainees stayed in Year 1 after Year 2 of their batch was confirmed.
+- After a transfer, the receiving ITI could not open the trainee's record and documents.
+- The day book listed all refunds when filtered by card or demand draft.
+- A payment could be dated in the future.
+- "Today" was yesterday's date between midnight and 05:30 in new students and admissions.
+
+### Security
+- Uploads accept only PDF, JPEG, PNG and WEBP, checked by content, so a web page cannot be stored as a document.
+- In production the API refuses to start with the public default `FILE_SIGNING_SECRET`.
+
 ## 2026-12-23 (admission and fees)
 
 ### Added

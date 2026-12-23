@@ -8,10 +8,11 @@ import { audit } from '../audit.js';
 import { authorize, loadAccess, requireUser } from '../auth/context.js';
 import type { Config } from '../config.js';
 import { inTransaction, insertedId, type Database, type Tx } from '../db/index.js';
+import { indianDate } from '../dates.js';
 import type { Admissions } from '../db/types.js';
 import { AppError, forbidden, notFound } from '../errors.js';
 import { openFeeAccount, type Money } from '../services/fees.js';
-import { signedFileUrl } from '../services/files.js';
+import { detectFileType, isInside, signedFileUrl } from '../services/files.js';
 import { docPrefix, nextDocumentNumber, financialYear } from '../services/sequences.js';
 import { defined, id, instParams, isoDate, mobile, pin } from './params.js';
 
@@ -456,7 +457,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     }
     const studentId = await inTransaction(app.db, async (tx) => {
       const inst = await tx.selectFrom('institutes').select('mis_code').where('id', '=', body.home_institute_id).where('organization_id', '=', orgId).executeTakeFirstOrThrow();
-      const today = new Date().toISOString().slice(0, 10);
+      const today = indianDate();
       const studentCode = body.student_code ?? await nextDocumentNumber(tx, {
         orgId, instId: body.home_institute_id, docType: 'STUDENT',
         prefix: docPrefix('STU', inst.mis_code, today), date: today,
@@ -529,7 +530,8 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
   });
 
   // ================= Documents =================
-  app.post('/orgs/:orgId/students/:studentId/documents', async (request, reply) => {
+  // Base64 makes a file about a third larger, so this route needs more than the API's 1 MB default.
+  app.post('/orgs/:orgId/students/:studentId/documents', { bodyLimit: Math.ceil(config.MAX_UPLOAD_BYTES * 1.4) + 16 * 1024 }, async (request, reply) => {
     const { orgId, studentId } = studentParams.parse(request.params);
     const student = await loadStudent(app.db, orgId, studentId);
     const { user } = await authorize(request, orgId, Number(student.home_institute_id), 'admission.manage');
@@ -542,12 +544,15 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     if (content.length > config.MAX_UPLOAD_BYTES) {
       throw new AppError(422, 'FILE_TOO_LARGE', `Files are limited to ${config.MAX_UPLOAD_BYTES} bytes`);
     }
+    // The stored type comes from the content: the file is later shown in the browser from our own address.
+    const mimeType = detectFileType(content);
+    if (!mimeType) throw new AppError(422, 'UNSUPPORTED_FILE_TYPE', 'Upload a PDF, JPEG, PNG or WEBP file');
     const sha256 = createHash('sha256').update(content).digest('hex');
     const safeExt = extname(body.original_name).replace(/[^.A-Za-z0-9]/g, '').slice(0, 12);
     const storageKey = `${orgId}/${studentId}/${sha256}-${randomUUID()}${safeExt}`;
     const root = resolve(config.UPLOAD_DIR);
     const diskPath = resolve(join(root, storageKey));
-    if (!diskPath.startsWith(root)) throw new AppError(422, 'INVALID_FILE_NAME', 'Invalid file name');
+    if (!isInside(root, diskPath)) throw new AppError(422, 'INVALID_FILE_NAME', 'Invalid file name');
     await mkdir(resolve(diskPath, '..'), { recursive: true });
     await writeFile(diskPath, content);
 
@@ -560,7 +565,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
             institute_id: Number(student.home_institute_id),
             storage_key: storageKey,
             original_name: body.original_name,
-            mime_type: body.mime_type,
+            mime_type: mimeType,
             size_bytes: content.length,
             sha256,
             uploaded_by: user.id,
@@ -583,7 +588,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
           })
           .executeTakeFirstOrThrow(),
       );
-      await audit(tx, request, { organizationId: orgId, instituteId: Number(student.home_institute_id), action: 'STUDENT_DOCUMENT_UPLOADED', entityType: 'student_document', entityId: newId, newData: { ...body, content_base64: undefined, fileId, sha256 } });
+      await audit(tx, request, { organizationId: orgId, instituteId: Number(student.home_institute_id), action: 'STUDENT_DOCUMENT_UPLOADED', entityType: 'student_document', entityId: newId, newData: { ...body, content_base64: undefined, mime_type: mimeType, fileId, sha256 } });
       return newId;
     });
     return reply.status(201).send({ documentId: docId });
@@ -776,7 +781,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     const body = admissionBody.parse(request.body);
     const student = await loadStudent(app.db, orgId, body.student_id);
     const batch = await getBatchContext(app.db, orgId, instId, body.batch_id);
-    const applicationDate = body.application_date ?? new Date().toISOString().slice(0, 10);
+    const applicationDate = body.application_date ?? indianDate();
     const seatPool = body.seat_pool ?? 'NOT_APPLICABLE';
     const counsellingRound = body.counselling_round ?? 'NOT_APPLICABLE';
     if (body.admission_mode === 'ITICAT' && !body.iticat_roll_number) {
@@ -927,7 +932,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       if (!['SUBMITTED', 'UNDER_REVIEW'].includes(admission.status)) {
         throw new AppError(422, 'INVALID_STATUS', 'Only submitted or under-review admissions can be approved', { status: admission.status });
       }
-      const admissionDate = body.admission_date ?? new Date().toISOString().slice(0, 10);
+      const admissionDate = body.admission_date ?? indianDate();
       const medicalFitOn = body.medical_fit_on === undefined ? admission.medical_fit_on : body.medical_fit_on;
       const medicalFileId = body.medical_certificate_file_id === undefined ? admission.medical_certificate_file_id : body.medical_certificate_file_id;
       const student = await loadStudent(tx, orgId, Number(admission.student_id));
@@ -999,6 +1004,29 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     return { ok: true, status: 'RETURNED' };
   });
 
+  app.post('/orgs/:orgId/institutes/:instId/admissions/:admissionId/cancel', async (request) => {
+    const { orgId, instId, admissionId } = admissionParams.parse(request.params);
+    const { user } = await authorize(request, orgId, instId, 'admission.approve');
+    const body = rejectBody.parse(request.body);
+    await inTransaction(app.db, async (tx) => {
+      const admission = await tx.selectFrom('admissions').selectAll().where('id', '=', admissionId).where('organization_id', '=', orgId).where('institute_id', '=', instId).forUpdate().executeTakeFirst();
+      if (!admission) throw notFound('Admission');
+      if (['REJECTED', 'CANCELLED'].includes(admission.status)) {
+        throw new AppError(422, 'INVALID_STATUS', 'This admission is already closed', { status: admission.status });
+      }
+      const enrollment = await tx.selectFrom('enrollments').select('id').where('institute_id', '=', instId).where('admission_id', '=', admissionId).executeTakeFirst();
+      if (enrollment) throw new AppError(422, 'ADMISSION_ENROLLED', 'The trainee is enrolled; withdraw the enrollment instead');
+      await tx
+        .updateTable('admissions')
+        .set({ status: 'CANCELLED', reviewed_by: user.id, reviewed_at: sql<Date>`UTC_TIMESTAMP()`, review_remarks: body.reason })
+        .where('id', '=', admissionId)
+        .execute();
+      await addAdmissionHistory(tx, { orgId, instId, admissionId, from: admission.status, to: 'CANCELLED', remarks: body.reason, changedBy: user.id });
+      await audit(tx, request, { organizationId: orgId, instituteId: instId, action: 'ADMISSION_CANCELLED', entityType: 'admission', entityId: admissionId, oldData: { status: admission.status }, newData: { status: 'CANCELLED', reason: body.reason } });
+    });
+    return { ok: true, status: 'CANCELLED' };
+  });
+
   // ================= Enrollments =================
   async function createEnrollmentFromAdmission(
     tx: Tx,
@@ -1043,7 +1071,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       batchId: batch.batchId,
       batchCourseYearId: batchCourseYear ? Number(batchCourseYear.id) : null,
       academicSessionId: batch.sessionId,
-      admissionDate: input.admission.admission_date ?? new Date().toISOString().slice(0, 10),
+      admissionDate: input.admission.admission_date ?? indianDate(),
       tradeId: batch.tradeId,
       categoryId: input.admission.seat_category_id === null ? null : Number(input.admission.seat_category_id),
       courseYear: input.courseYear,
@@ -1344,6 +1372,8 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
         await addAdmissionHistory(tx, { orgId, instId, admissionId: Number(sourceAdmission.id), from: sourceAdmission.status, to: 'CANCELLED', remarks: 'Student transferred out', changedBy: user.id });
       }
 
+      // The receiving institute now keeps the trainee's record and documents.
+      await tx.updateTable('students').set({ home_institute_id: target.institute_id }).where('organization_id', '=', orgId).where('id', '=', source.student_id).execute();
       const created = await createEnrollmentFromAdmission(tx, {
         orgId,
         instId: Number(target.institute_id),

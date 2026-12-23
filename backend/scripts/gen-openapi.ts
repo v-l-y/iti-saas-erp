@@ -11,6 +11,7 @@ import { acceptBody, loginBody } from '../src/auth/routes.js';
 import { createInstitute, updateInstitute } from '../src/routes/institutes.js';
 import { admissionBody, admissionUpdate, approveBody, batchBody, documentBody, documentUpdate, enrollBody, rejectBody, returnBody, studentBody, studentUpdate, transferBody, verificationBody, withdrawBody } from '../src/routes/admissions.js';
 import { feeHeadBody, feeHeadUpdate, feeStructureBody, feeStructureCopyBody, feeStructureUpdate } from '../src/routes/fee-setup.js';
+import { calendarFillBody, dailyAttendanceBody, makeupBody, makeupUpdate, monthlyAttendanceBody, workingDaysBody } from '../src/routes/attendance.js';
 import { courseYearConfirmBody, dueDateBody, feeAccountOpenBody, feeChargeBody } from '../src/routes/fee-accounts.js';
 import { cashDrawerCloseBody, cashDrawerMovementBody, cashDrawerOpenBody, paymentBody } from '../src/routes/fee-collections.js';
 import { adjustmentRequestBody, cancelBody, decisionOptional, decisionRequired, refundPayBody, refundRequestBody, reversalRequestBody, waiverRequestBody } from '../src/routes/fee-approvals.js';
@@ -258,6 +259,7 @@ const routes: [string, string, string, string, z.ZodType?][] = [
   ['post', '/orgs/:orgId/institutes/:instId/admissions/:admissionId/approve', 'Admissions', "Approve", approveBody],
   ['post', '/orgs/:orgId/institutes/:instId/admissions/:admissionId/reject', 'Admissions', "Reject with a reason", rejectBody],
   ['post', '/orgs/:orgId/institutes/:instId/admissions/:admissionId/return', 'Admissions', "Return for correction", returnBody],
+  ['post', '/orgs/:orgId/institutes/:instId/admissions/:admissionId/cancel', 'Admissions', "Cancel an admission that has no enrollment and free its seat", rejectBody],
   ['get', '/orgs/:orgId/institutes/:instId/enrollments', 'Admissions', "List enrollments"],
   ['post', '/orgs/:orgId/institutes/:instId/enrollments', 'Admissions', "Enroll from an approved admission; opens the fee account", enrollBody],
   ['get', '/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId', 'Admissions', "One enrollment with details"],
@@ -265,6 +267,18 @@ const routes: [string, string, string, string, z.ZodType?][] = [
   ['post', '/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/withdraw', 'Admissions', "Withdraw the trainee; releases the seat unless told otherwise", withdrawBody],
   ['post', '/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId/transfer', 'Admissions', "Transfer to an approved admission in another institute", transferBody],
   ['get', '/files/:fileId', 'Admissions', "Download a file through its signed link"],
+  ['get', '/orgs/:orgId/institutes/:instId/attendance/course-years', 'Attendance', "Confirmed batch years, for choosing a class"],
+  ['get', '/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/days', 'Attendance', "Calendar of a batch year, optionally one month (YYYY-MM)"],
+  ['put', '/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/days', 'Attendance', "Set the type of days: working, holiday, exam or OJT", workingDaysBody],
+  ['post', '/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/days/fill', 'Attendance', "Add the missing days of a period, with weekly offs as holidays", calendarFillBody],
+  ['delete', '/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/days/:workDate', 'Attendance', "Remove a day that has no attendance"],
+  ['get', '/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/daily', 'Attendance', "Trainees and their marks on a date"],
+  ['put', '/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/daily', 'Attendance', "Mark a day; changing a mark after the day needs a reason", dailyAttendanceBody],
+  ['get', '/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/monthly', 'Attendance', "Totals of a month from the paper register"],
+  ['put', '/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/monthly', 'Attendance', "Enter or remove totals of a month", monthlyAttendanceBody],
+  ['get', '/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/summary', 'Attendance', "Attendance percentage per trainee, against an exam cycle if given, and makeups"],
+  ['post', '/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/makeups', 'Attendance', "Approve makeup classes for a trainee short of attendance", makeupBody],
+  ['patch', '/orgs/:orgId/institutes/:instId/attendance/makeups/:makeupId', 'Attendance', "Complete or cancel planned makeup classes", makeupUpdate],
   ['get', '/orgs/:orgId/fee-heads', 'Fees', "List fee heads"],
   ['post', '/orgs/:orgId/fee-heads', 'Fees', "Create: fee heads", feeHeadBody],
   ['patch', '/orgs/:orgId/fee-heads/:headId', 'Fees', "Change the fee head", feeHeadUpdate],
@@ -368,7 +382,7 @@ const spec = {
   },
   servers: [{ url: '/api', description: 'Behind Nginx' }, { url: 'http://localhost:3000', description: 'Local development' }],
   security: secured,
-  tags: ['System', 'Auth', 'Platform', 'Organization', 'Institutes', 'Staff', 'Institute setup', 'Masters', 'Admissions', 'Fees'].map((name) => ({ name })),
+  tags: ['System', 'Auth', 'Platform', 'Organization', 'Institutes', 'Staff', 'Institute setup', 'Masters', 'Admissions', 'Attendance', 'Fees'].map((name) => ({ name })),
   paths,
   components: {
     securitySchemes: { bearer: { type: 'http', scheme: 'bearer', description: 'Token from POST /auth/login' } },

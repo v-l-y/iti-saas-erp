@@ -34,15 +34,13 @@ Protection Act, 2023 and its rules) reviewed by a qualified professional.
 ## To build (before going live)
 
 - Aadhaar vault service and key management.
-- Message worker that clears the invitation token from `notification_outbox.payload` once sent
-  (until then the plain token sits in that row; restrict database access accordingly).
 - Optional TOTP two-factor for ORG_ADMIN, PRINCIPAL and platform admins (`users.mfa_secret_enc` exists).
 - Step-up re-authentication for sensitive actions (approvals, refunds) — `auth_sessions.step_up_until` exists.
 - General request rate limiting at Nginx and in the API (only sign-in attempts are limited today).
 - Integrity of `audit_logs.institute_id` (no foreign key yet; only the API writes it).
-- Signed, short-lived URLs for files; virus scanning of uploads.
+- Virus scanning of uploads. (Built: signed, short-lived file links; only PDF and image files, checked by content.)
 - Data export and deletion workflows for data-principal requests; retention rules per record type.
-- Encrypted off-site backups and a tested restore procedure ([DEPLOYMENT.md](DEPLOYMENT.md)).
+- Encryption of the off-site copy of the backups; the backup and restore check are scripted ([DEPLOYMENT.md](DEPLOYMENT.md)).
 - Security headers (HSTS, CSP) at Nginx; dependency vulnerability scanning in CI.
 - Incident response contact and breach-notification procedure.
 

@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Config } from '../config.js';
 import { AppError, notFound } from '../errors.js';
-import { verifyFileSignature } from '../services/files.js';
+import { isInside, verifyFileSignature } from '../services/files.js';
 
 const params = z.object({
   fileId: z.coerce.number().int().positive(),
@@ -30,7 +30,7 @@ export function fileRoutes(app: FastifyInstance, config: Config) {
     if (!file || file.deleted_at !== null) throw notFound('File');
     const root = resolve(config.UPLOAD_DIR);
     const path = resolve(join(root, file.storage_key));
-    if (!path.startsWith(root)) throw notFound('File');
+    if (!isInside(root, path)) throw notFound('File');
     let content: Buffer;
     try {
       content = await readFile(path);
@@ -41,6 +41,7 @@ export function fileRoutes(app: FastifyInstance, config: Config) {
     return reply
       .header('Content-Type', file.mime_type)
       .header('Content-Disposition', `inline; filename="${safeName}"`)
+      .header('X-Content-Type-Options', 'nosniff')
       .header('Cache-Control', 'private, no-store')
       .send(content);
   });

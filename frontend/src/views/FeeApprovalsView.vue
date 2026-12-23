@@ -16,6 +16,7 @@ import Tabs from 'primevue/tabs';
 import Tag from 'primevue/tag';
 import { api } from '../api';
 import type { FeeAccount, FeeAdjustment, FeeCharge, FeePayment, FeePaymentReversal, FeeRefund, FeeWaiver } from '../api/types';
+import { mergeById, searchWhileTyping } from '../api/picker';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
 
@@ -33,9 +34,18 @@ const success = ref('');
 const working = ref(false);
 
 const accounts = ref<FeeAccount[]>([]);
-const accountOptions = computed(() =>
-  accounts.value.map((a) => ({ value: String(a.id), label: `${a.student_name} (${a.student_code}) — ${a.batch_code} — ${a.balance}` })),
-);
+const toOption = (a: FeeAccount) => ({ value: String(a.id), label: `${a.student_name} (${a.student_code}) — ${a.batch_code} — ${a.balance}` });
+const accountOptions = computed(() => accounts.value.filter((a) => a.account_status === 'OPEN').map(toOption));
+// Extra money can also be refunded after the account is closed.
+const refundAccountOptions = computed(() => accounts.value.filter((a) => a.account_status === 'OPEN' || Number(a.balance) < 0).map(toOption));
+const searchAccounts = searchWhileTyping(async (q) => {
+  if (!auth.activeOrgId || instituteId.value === null) return;
+  accounts.value = mergeById(accounts.value, (await api.listFeeAccounts(auth.activeOrgId, instituteId.value, { q })).feeAccounts);
+});
+const searchPayments = searchWhileTyping(async (q) => {
+  if (!auth.activeOrgId || instituteId.value === null) return;
+  payments.value = mergeById(payments.value, (await api.listFeePayments(auth.activeOrgId, instituteId.value, { status: 'POSTED', q })).payments);
+});
 
 // —— Waivers ——
 const waivers = ref<FeeWaiver[]>([]);
@@ -127,7 +137,7 @@ function currentFilter(): string {
 async function loadAccounts(): Promise<void> {
   if (!auth.activeOrgId || instituteId.value === null) return;
   try {
-    const result = await api.listFeeAccounts(auth.activeOrgId, instituteId.value, { account_status: 'OPEN' });
+    const result = await api.listFeeAccounts(auth.activeOrgId, instituteId.value);
     accounts.value = result.feeAccounts;
   } catch {
     accounts.value = [];
@@ -518,7 +528,7 @@ watch(
                   <form class="grid formgrid" novalidate @submit.prevent="saveWaiver">
                     <div class="field col-12 md:col-4">
                       <label for="wv-account">{{ t('Fee account *') }}</label>
-                      <Select v-model="waiverAccountId" input-id="wv-account" :options="accountOptions" option-label="label" option-value="value" :placeholder="t('Select fee account')" />
+                      <Select v-model="waiverAccountId" input-id="wv-account" filter @filter="searchAccounts" :options="accountOptions" option-label="label" option-value="value" :placeholder="t('Select fee account')" />
                     </div>
                     <div class="field col-12 md:col-2">
                       <label for="wv-type">{{ t('Waiver type') }}</label>
@@ -587,7 +597,7 @@ watch(
                   <form class="grid formgrid" novalidate @submit.prevent="saveAdjustment">
                     <div class="field col-12 md:col-4">
                       <label for="adj-account">{{ t('Fee account *') }}</label>
-                      <Select v-model="adjAccountId" input-id="adj-account" :options="accountOptions" option-label="label" option-value="value" :placeholder="t('Select fee account')" @update:model-value="loadCharges" />
+                      <Select v-model="adjAccountId" input-id="adj-account" filter @filter="searchAccounts" :options="accountOptions" option-label="label" option-value="value" :placeholder="t('Select fee account')" @update:model-value="loadCharges" />
                     </div>
                     <div class="field col-12 md:col-4">
                       <label for="adj-charge">{{ t('Charge *') }}</label>
@@ -657,7 +667,7 @@ watch(
                   <form class="grid formgrid" novalidate @submit.prevent="saveRefund">
                     <div class="field col-12 md:col-4">
                       <label for="rf-account">{{ t('Fee account *') }}</label>
-                      <Select v-model="refundAccountId" input-id="rf-account" :options="accountOptions" option-label="label" option-value="value" :placeholder="t('Select fee account')" />
+                      <Select v-model="refundAccountId" input-id="rf-account" filter :options="refundAccountOptions" @filter="searchAccounts" option-label="label" option-value="value" :placeholder="t('Select fee account')" />
                     </div>
                     <div class="field col-12 md:col-2">
                       <label for="rf-amount">{{ t('Amount *') }}</label>
@@ -726,7 +736,7 @@ watch(
                   <form class="grid formgrid" novalidate @submit.prevent="saveReversal">
                     <div class="field col-12 md:col-6">
                       <label for="rv-payment">{{ t('Payment *') }}</label>
-                      <Select v-model="reversalPaymentId" input-id="rv-payment" :options="paymentOptions" option-label="label" option-value="value" :placeholder="t('Select payment')" />
+                      <Select v-model="reversalPaymentId" input-id="rv-payment" filter @filter="searchPayments" :options="paymentOptions" option-label="label" option-value="value" :placeholder="t('Select payment')" />
                     </div>
                     <div class="field col-12 md:col-6">
                       <label for="rv-reason">{{ t('Reason *') }}</label>

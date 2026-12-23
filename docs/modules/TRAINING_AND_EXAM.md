@@ -1,6 +1,6 @@
 # Module: Training, assessment and examination
 
-Status: schema ready and tested; API planned for Phase 2.
+Status: attendance is built (API and screen). Assessment, exams and results: schema ready and tested, API planned for Phase 2.
 
 ## Calendar
 
@@ -16,6 +16,22 @@ links to the next session's REGULAR intake).
 - Daily marks in `trainee_attendance` — only on a recorded working day, once per day.
 - ITIs with paper registers may enter monthly totals in `trainee_attendance_monthly`.
 - Shortage between the makeup floor (e.g. 50%) and 80% can be made up (`attendance_makeups`, Principal-approved).
+
+How the API applies this:
+
+- Attendance can be kept only for a confirmed course year, inside its training dates, and never for a
+  future date. Half days count 0.5; leave counts as not present.
+- Changing a mark after the day needs a reason; old and new marks go to the audit log.
+- One trainee's month has either daily marks or a monthly total, never both.
+- **Percentage** = days present / recorded days that are not holidays, up to yesterday, plus today once
+  the trainee is marked. Unmarked days count as not present and are shown separately. It is cut, not
+  rounded, to two decimals, so 79.99% never passes as 80%.
+- The days run from the start of training, also for a trainee who joined late or came by transfer.
+  Enter the attendance of the earlier ITI as monthly totals. (Not confirmed by DGT; see
+  [OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md).)
+- **Makeup** needs `exam.manage` (Principal), an exam cycle that allows it, every day marked, and a
+  percentage inside the cycle's range. It counts for that exam cycle only, after it is marked completed.
+- Confirming Year 2 of a batch moves its trainees from Year 1 to Year 2. The Year 1 register stays.
 
 ## Formative assessment
 

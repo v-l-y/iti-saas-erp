@@ -4,6 +4,13 @@ import type {
   AcademicSession,
   CreateOrgBody,
   District,
+  AttendanceCourseYear,
+  AttendanceDailyRow,
+  AttendanceDayType,
+  AttendanceMark,
+  AttendanceMonthlyRow,
+  AttendanceSummary,
+  WorkingDay,
   ExamCycle,
   Intake,
   Institute,
@@ -287,6 +294,8 @@ export const api = {
     request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}/approve`, { method: 'POST', body }),
   rejectAdmission: (orgId: number, instId: number, admissionId: number, body: { reason: string }) =>
     request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}/reject`, { method: 'POST', body }),
+  cancelAdmission: (orgId: number, instId: number, admissionId: number, body: { reason: string }) =>
+    request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}/cancel`, { method: 'POST', body }),
   returnAdmission: (orgId: number, instId: number, admissionId: number, body: { remarks: string }) =>
     request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}/return`, { method: 'POST', body }),
   listEnrollments: (orgId: number, instId: number, params: { status?: string; batch_id?: number } = {}) =>
@@ -339,6 +348,30 @@ export const api = {
       instId === null ? `/orgs/${orgId}/fee-structures/${structureId}/copy` : `/orgs/${orgId}/institutes/${instId}/fee-structures/${structureId}/copy`,
       { method: 'POST', body },
     ),
+
+  // Attendance
+  listAttendanceCourseYears: (orgId: number, instId: number) =>
+    request<{ courseYears: AttendanceCourseYear[] }>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years`),
+  listWorkingDays: (orgId: number, instId: number, courseYearId: number, month: string) =>
+    request<{ training_start_date: string; expected_end_date: string; days: WorkingDay[] }>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/days${queryString({ month })}`),
+  saveWorkingDays: (orgId: number, instId: number, courseYearId: number, days: { work_date: string; day_type: AttendanceDayType; remarks: string | null }[]) =>
+    request<{ ok: true; saved: number }>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/days`, { method: 'PUT', body: { days } }),
+  fillWorkingDays: (orgId: number, instId: number, courseYearId: number, body: { from_date: string; to_date: string; weekly_off: number[] }) =>
+    request<{ added: number }>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/days/fill`, { method: 'POST', body }),
+  getDailyAttendance: (orgId: number, instId: number, courseYearId: number, date: string) =>
+    request<{ date: string; day: WorkingDay | null; trainees: AttendanceDailyRow[] }>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/daily${queryString({ date })}`),
+  saveDailyAttendance: (orgId: number, instId: number, courseYearId: number, body: { attendance_date: string; marks: { enrollment_id: number; status: AttendanceMark }[]; correction_reason?: string }) =>
+    request<{ ok: true; saved: number; corrected: number }>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/daily`, { method: 'PUT', body }),
+  getMonthlyAttendance: (orgId: number, instId: number, courseYearId: number, month: string) =>
+    request<{ month: string; trainees: AttendanceMonthlyRow[] }>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/monthly${queryString({ month })}`),
+  saveMonthlyAttendance: (orgId: number, instId: number, courseYearId: number, body: { month: string; working_days: number; trainees: { enrollment_id: number; present_days: number | null }[] }) =>
+    request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/monthly`, { method: 'PUT', body }),
+  getAttendanceSummary: (orgId: number, instId: number, courseYearId: number, examCycleId: number | null) =>
+    request<AttendanceSummary>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/summary${queryString({ exam_cycle_id: examCycleId ?? undefined })}`),
+  createMakeup: (orgId: number, instId: number, courseYearId: number, body: { enrollment_id: number; exam_cycle_id: number; makeup_days: number; from_date: string; to_date: string; remarks: string | null }) =>
+    request<{ makeupId: number }>(`/orgs/${orgId}/institutes/${instId}/attendance/course-years/${courseYearId}/makeups`, { method: 'POST', body }),
+  updateMakeup: (orgId: number, instId: number, makeupId: number, body: { status: 'COMPLETED' | 'CANCELLED' }) =>
+    request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/attendance/makeups/${makeupId}`, { method: 'PATCH', body }),
 
   // Fee accounts
   listFeeAccounts: (orgId: number, instId: number, params: Record<string, string | number | boolean | undefined> = {}) =>

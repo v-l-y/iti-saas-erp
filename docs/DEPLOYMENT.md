@@ -61,33 +61,27 @@ DATABASE_URL=mysql://erp:<password>@localhost/iti_erp
 DATABASE_SOCKET=/var/run/mysqld/mysqld.sock
 CORS_ORIGINS=https://app.yourdomain.in
 SESSION_TTL_HOURS=12
+FILE_SIGNING_SECRET=<32+ random characters, e.g. from: openssl rand -hex 32>
+PUBLIC_APP_URL=https://app.yourdomain.in
+UPLOAD_DIR=/srv/iti/uploads         # outside the code folder
+BACKUP_DIR=/srv/iti/backups
+SMTP_URL=smtp://user:password@smtp.example.in:587
+MAIL_FROM=no-reply@yourdomain.in
 TRUST_PROXY=loopback               # Nginx on the same server; set its address if it runs elsewhere
 ```
 
-### Reference data still entered by SQL
+### Reference data
 
-Trades, trade subjects, academic sessions and exam cycles are maintained by platform administrators
-in the web app (and through the corresponding `/platform/...` APIs), with validation and audit
-logging. These masters still have no platform API or screen (planned, see ROADMAP), so insert them
-with SQL as the platform operator:
+Platform administrators keep trades, subjects, sessions, intakes, exam cycles, plans and normative fees
+under **Masters** in the web app. Enter your real plans there (the seed adds only a 30-day TRIAL plan),
+the intake dates from each DGT calendar order, and the normative fee once Bihar DET confirms it.
+Rows that come from the seeds and have no editor yet (`state_reservation_rules`,
+`state_trade_eligibility`, `horizontal_quotas`) are changed with SQL.
 
-- `plans` — your real prices and limits (the seed adds only a 30-day TRIAL plan)
-- `academic_intakes` — from the DGT calendar order for each session; editing an intake with a
-  source-order date history is not built yet
-- `normative_fee_yearly` — once Bihar DET confirms the yearly amounts
+### Invitations
 
-Other regulatory lookup rows that come from the seeds (for example `state_reservation_rules`,
-`state_trade_eligibility` and `horizontal_quotas`) also have no editor yet and remain SQL-managed.
-
-### First organization: delivering the invitation
-
-In production the API does not return invitation tokens; they wait in `notification_outbox` for the
-message worker, which is not built yet. Until it is, give the first administrator their link by hand:
-```sql
-SELECT recipient, JSON_UNQUOTE(JSON_EXTRACT(payload, '$.token')) AS token
-FROM notification_outbox WHERE template_code = 'STAFF_INVITATION' AND status = 'PENDING';
-```
-The administrator opens `https://app.yourdomain.in/accept-invitation?token=<token>` and sets a password. Mark the row `SENT` afterwards. Treat these tokens like passwords; they expire after 72 hours.
+In production the API never returns an invitation token; the message worker sends the link. Set
+`SMTP_URL` (or `SMS_WEBHOOK_URL`) first. Without a provider see [RUNBOOK.md](RUNBOOK.md) section 5.
 
 ## 4. Service
 
@@ -108,8 +102,10 @@ RestartSec=3
 [Install]
 WantedBy=multi-user.target
 ```
+`/etc/systemd/system/iti-worker.service` is the same with `Description=ITI ERP worker` and
+`ExecStart=/usr/bin/node dist/cli/worker.js`. It sends messages, updates subscriptions and applies the PRN cut-off.
 ```bash
-sudo systemctl daemon-reload && sudo systemctl enable --now iti-api
+sudo systemctl daemon-reload && sudo systemctl enable --now iti-api iti-worker
 ```
 
 ## 5. Nginx and HTTPS
@@ -141,23 +137,32 @@ sudo apt install -y certbot python3-certbot-nginx && sudo certbot --nginx -d app
 
 ## 6. Backups
 
-Daily logical backup kept 30 days, copied off the server:
-```bash
-# /etc/cron.d/iti-backup  (runs 02:30 IST = 21:00 UTC)
-0 21 * * * erp mysqldump --defaults-extra-file=/srv/iti/.my.cnf --single-transaction --no-tablespaces --routines --set-gtid-purged=OFF iti_erp | gzip > /srv/iti/backups/iti_erp_$(date +\%F).sql.gz && find /srv/iti/backups -name '*.sql.gz' -mtime +30 -delete
-```
-`--no-tablespaces` is needed because the `erp` user has no PROCESS privilege (MySQL 8 otherwise
-prints an access-denied error every night). To restore: create an empty database and
-`zcat file.sql.gz | mysql <database>`.
+`npm run backup` writes the database to `BACKUP_DIR` and copies new documents to `BACKUP_DIR/uploads`. It
+keeps `BACKUP_KEEP_DAYS` (30) days of database files and exits with an error if anything failed.
+`npm run backup:check` proves the newest backup: it restores it into `iti_erp_restore_check`, compares it
+with the live database, and drops it again. Allow that once:
+`GRANT ALL ON iti_erp_restore_check.* TO 'erp'@'localhost';`
 
-Copy `/srv/iti/backups` to off-site storage (another region or provider) daily, and test a restore
-every month into a scratch database.
+On the server:
+```bash
+# /etc/cron.d/iti-backup  (daily 02:30 IST = 21:00 UTC; check on Sundays 03:30 IST)
+0 21 * * * erp cd /srv/iti/app/backend && npm run -s backup >> /srv/iti/backup.log 2>&1
+0 22 * * 6 erp cd /srv/iti/app/backend && npm run -s backup:check >> /srv/iti/backup.log 2>&1
+```
+
+On a Windows computer with XAMPP, add `MYSQL_BIN_DIR=C:\xampp\mysql\bin` to `.env` and schedule it once:
+```bat
+schtasks /Create /SC DAILY /ST 20:00 /TN "ITI ERP backup" /TR "cmd /c cd /d C:\xampp\htdocs\iti-saas-erp\backend && npm run -s backup >> backups\backup.log 2>&1"
+```
+
+A backup on the same machine is lost with the machine: copy `BACKUP_DIR` daily to another place (another
+region or provider, or an external disk). It holds personal data, so keep that copy encrypted.
 
 ## 7. Updates
 
 ```bash
 cd /srv/iti/app && sudo -u erp git pull
-cd backend && sudo -u erp npm ci && sudo -u erp npm run build && sudo systemctl restart iti-api
+cd backend && sudo -u erp npm ci && sudo -u erp npm run build && sudo systemctl restart iti-api iti-worker
 ```
 Schema changes ship as migration scripts in `database/migrations/` (see [../CONTRIBUTING.md](../CONTRIBUTING.md)).
 Take a backup, check `SELECT name FROM schema_migrations`, run the queries in the migration's header

@@ -1235,6 +1235,8 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
         .where('institute_id', '=', instId)
         .where('id', '=', Number(payment.id))
         .execute();
+      // Money left over from other payments now pays the charges this one had paid.
+      await applyAdvance(tx, { orgId, instId, accountId: Number(account.id) });
       const receipt = await tx
         .selectFrom('fee_receipts')
         .select(['id', 'receipt_number', 'status'])

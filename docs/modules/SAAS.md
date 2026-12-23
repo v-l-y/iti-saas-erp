@@ -5,11 +5,10 @@ Status: onboarding implemented (Phase 1A); billing screens and invoices planned 
 ## Onboarding (implemented)
 
 1. Platform admin calls `POST /platform/organizations` with the plan (seed `003` adds a TRIAL
-   plan; real plans are added with SQL until the plans API exists).
+   plan; add the real plans under Masters).
 2. The organization is created as TRIAL (plan with trial days) or ACTIVE, with a subscription that
    snapshots price, cycle and limits.
-3. An ORG_ADMIN invitation is queued in `notification_outbox` (until the message worker exists,
-   the operator hands over the link — see DEPLOYMENT.md).
+3. An ORG_ADMIN invitation is queued in `notification_outbox` and sent by the message worker.
 4. The administrator accepts it, signs in, creates institutes (within `max_institutes`) and invites staff.
 
 ## Subscription states

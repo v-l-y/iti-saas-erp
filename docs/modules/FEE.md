@@ -66,6 +66,7 @@ completion ([fee page](https://itijaffarpur.delhi.gov.in/itijaffarpur/fee-struct
   confirms; this cancels the refundable charges with credit adjustments and creates an approved refund.
 - The accountant then pays that refund under Fee approvals, as for any other refund.
 - If the dues are larger than the caution money, nothing is paid and the rest stays due.
+- After the account closes, the trainee can still pay the remaining dues at Fee collection, but not more.
 - The training period is over when the end date of the batch's last course year has passed. A 2-year
   batch has none until its Year 2 is confirmed.
 - If a deactivated trainee is settled and later activated, charge the caution money again.

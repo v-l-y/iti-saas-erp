@@ -78,7 +78,12 @@ JOIN users u ON u.id = m.user_id WHERE u.email = 'user@example.in';
 
 ## 5. Invitation not received
 
-Until the message worker exists (see ROADMAP), invitations are not sent automatically:
+The worker (`systemctl status iti-worker`) sends invitations. It needs `SMTP_URL` or `SMS_WEBHOOK_URL`. See why one failed:
+```sql
+SELECT id, recipient, status, attempts, last_error FROM notification_outbox ORDER BY id DESC LIMIT 20;
+```
+After the last failed attempt the token is removed: correct the cause and send a new invitation from the
+Staff page. While no provider is connected, keep the worker stopped and hand over the link yourself:
 ```sql
 SELECT id, recipient, created_at, JSON_UNQUOTE(JSON_EXTRACT(payload, '$.token')) AS token
 FROM notification_outbox
@@ -118,15 +123,23 @@ by hand.
 ## 8. Restore from backup
 
 1. Pick the file: `ls -lh /srv/iti/backups/`.
-2. Restore into a scratch database first and check it:
+2. Check it. This loads the file into the scratch database `iti_erp_restore_check`, compares it with the
+   live one, looks for every document, and drops the scratch database again:
 ```bash
-erpsql -e "CREATE DATABASE iti_restore_check"
-zcat /srv/iti/backups/iti_erp_2026-12-20.sql.gz | mysql --defaults-extra-file=/srv/iti/.my.cnf iti_restore_check
-mysql --defaults-extra-file=/srv/iti/.my.cnf iti_restore_check -e "SELECT COUNT(*) FROM organizations; SELECT MAX(created_at) FROM audit_logs;"
+cd /srv/iti/app/backend
+sudo -u erp npm run -s backup:check                                   # newest file
+sudo -u erp npm run -s backup:check -- /srv/iti/backups/<file>.sql.gz # a chosen file
 ```
-(The `erp` user needs `CREATE` on `iti_restore_check`: `GRANT ALL ON iti_restore_check.* TO 'erp'@'localhost';`)
-3. Full restore (all changes after the backup are lost — announce downtime): stop the API, take a
-   fresh backup of the current state, drop and recreate `iti_erp`, load the file, start the API.
+3. Full restore (all changes after the backup are lost — announce downtime): stop the API and the worker,
+   take a fresh backup of the current state, drop and recreate `iti_erp`, load the file, copy
+   `backups/uploads` back to `UPLOAD_DIR`, start both services:
+```bash
+sudo systemctl stop iti-api iti-worker && sudo -u erp npm run -s backup
+erpsql -e "DROP DATABASE iti_erp; CREATE DATABASE iti_erp CHARACTER SET utf8mb4"
+zcat /srv/iti/backups/<file>.sql.gz | mysql --defaults-extra-file=/srv/iti/.my.cnf --default-character-set=utf8mb4 iti_erp
+sudo -u erp cp -Rn /srv/iti/backups/uploads/. /srv/iti/uploads/
+sudo systemctl start iti-api iti-worker
+```
 4. Record what was restored and why in your incident note.
 
 ## 9. Suspend or reactivate a customer

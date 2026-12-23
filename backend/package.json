@@ -18,7 +18,9 @@
     "docs:openapi": "tsx scripts/gen-openapi.ts",
     "docs:openapi:check": "tsx scripts/gen-openapi.ts && node scripts/validate-openapi.mjs",
     "ops": "tsx src/cli/ops.ts",
-    "worker": "tsx src/cli/worker.ts"
+    "worker": "tsx src/cli/worker.ts",
+    "backup": "node scripts/backup.mjs",
+    "backup:check": "node scripts/backup-check.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

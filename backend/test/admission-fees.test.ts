@@ -13,6 +13,7 @@ let intakeId: number;
 let categoryId: number;
 let mobileSeq = 0;
 
+const PDF = Buffer.from('%PDF-1.4 hello');
 const ADMISSION_DATE = '2026-08-20';
 
 beforeAll(async () => {
@@ -185,6 +186,9 @@ describe('admission workflow', () => {
     const detail = await ok('GET', `${other.base}/enrollments/${moved.enrollmentId}`, s.admin);
     expect(detail.enrollment.transferred_from_enrollment_id).toBe(e.enrollmentId);
     expect(detail.enrollment.current_course_year).toBe(2);
+    // The receiving institute's own staff can now open the trainee's record.
+    const clerk = await w.inviteAndAccept(s.orgId, s.admin, 'CLERK', other.instId);
+    await ok('GET', `/orgs/${s.orgId}/students/${a.studentId}`, clerk.token);
   });
 
   it('deactivates trainees without a PRN after the cut-off', async () => {
@@ -203,10 +207,33 @@ describe('admission workflow', () => {
     const s = await makeSchool();
     const studentId = await addStudent(s);
     const docs = `/orgs/${s.orgId}/students/${studentId}/documents`;
-    const { documentId } = await ok('POST', docs, s.clerk.token, { doc_type: 'MARKSHEET', original_name: 'm.pdf', mime_type: 'application/pdf', content_base64: Buffer.from('hello').toString('base64') });
+    const { documentId } = await ok('POST', docs, s.clerk.token, { doc_type: 'MARKSHEET', original_name: 'm.pdf', mime_type: 'application/pdf', content_base64: PDF.toString('base64') });
     const link = await ok('GET', `${docs}/${documentId}/url`, s.clerk.token);
-    expect((await app.inject({ method: 'GET', url: link.url })).body).toBe('hello');
+    expect((await app.inject({ method: 'GET', url: link.url })).body).toBe(PDF.toString());
     expect((await app.inject({ method: 'GET', url: `${link.url.slice(0, -4)}0000` })).statusCode).toBe(403);
+  });
+
+  it('accepts a photo of several MB but not a web page dressed as a PDF', async () => {
+    const s = await makeSchool();
+    const docs = `/orgs/${s.orgId}/students/${await addStudent(s)}/documents`;
+    const upload = (content: Buffer) => w.inject('POST', docs, s.clerk.token, { doc_type: 'OTHER', original_name: 'a.pdf', mime_type: 'application/pdf', content_base64: content.toString('base64') });
+    const jpeg = (size: number) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(size - 3)]);
+    const { documentId } = (await upload(jpeg(4 * 1024 * 1024))).json();
+    const file = await app.inject({ method: 'GET', url: (await ok('GET', `${docs}/${documentId}/url`, s.clerk.token)).url });
+    expect(file.headers).toMatchObject({ 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff' });
+    expect((await upload(jpeg(5 * 1024 * 1024 + 1))).json().error.code).toBe('FILE_TOO_LARGE');
+    expect((await upload(Buffer.from('<html><script>alert(1)</script>'))).json().error.code).toBe('UNSUPPORTED_FILE_TYPE');
+  });
+
+  it('cancels an approved admission that never enrolled and frees its seat', async () => {
+    const s = await makeSchool(1);
+    const noShow = await addApproved(s);
+    const url = `${s.base}/admissions/${noShow.admissionId}/cancel`;
+    expect((await w.inject('POST', url, s.clerk.token, { reason: 'Did not join' })).statusCode).toBe(403);
+    await ok('POST', url, s.principal.token, { reason: 'Did not join' });
+    const next = await addApproved(s);
+    await ok('POST', `${s.base}/enrollments`, s.admin, { admission_id: next.admissionId });
+    expect((await w.inject('POST', `${s.base}/admissions/${next.admissionId}/cancel`, s.principal.token, { reason: 'Did not join' })).json().error.code).toBe('ADMISSION_ENROLLED');
   });
 });
 
@@ -305,6 +332,39 @@ describe('fees', () => {
     expect(after.balance.balance).toBe('6000.00');
     expect(after.payments[0]).toMatchObject({ status: 'REVERSED', receipt_status: 'VOID' });
     expect(after.charges.every((c: { amount: string; outstanding_amount: string }) => c.amount === c.outstanding_amount)).toBe(true);
+  });
+
+  it('uses other unspent money for the charges a reversed payment had paid', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    const bounced = (await pay(s, e.accountId, 6000)).json();
+    await pay(s, e.accountId, 2000);
+    const { feePaymentReversalId } = await ok('POST', `${s.base}/fee-payment-reversals`, s.accountant.token, { original_payment_id: bounced.paymentId, reason: 'Transfer failed' });
+    await ok('POST', `${s.base}/fee-payment-reversals/${feePaymentReversalId}/approve`, s.principal.token);
+    await ok('POST', `${s.base}/fee-payment-reversals/${feePaymentReversalId}/execute`, s.accountant.token);
+    const after = await account(s, e.accountId);
+    expect(after.balance.balance).toBe('4000.00');
+    expect(after.charges.reduce((sum: number, c: { outstanding_amount: string }) => sum + Number(c.outstanding_amount), 0)).toBe(4000);
+  });
+
+  it('takes the dues of a trainee who has left, but nothing above them', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    await pay(s, e.accountId, 5000);
+    await ok('POST', `${s.base}/enrollments/${e.enrollmentId}/withdraw`, s.admin, { reason: 'Left' });
+    expect((await pay(s, e.accountId, 1001)).json().error.code).toBe('PAYMENT_ABOVE_DUES');
+    expect((await pay(s, e.accountId, 1000)).statusCode).toBe(201);
+    expect((await pay(s, e.accountId, 1)).json().error.code).toBe('ACCOUNT_CLOSED');
+  });
+
+  it('refuses a payment dated tomorrow', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    const tomorrow = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    expect((await pay(s, e.accountId, 100, { payment_date: tomorrow })).json().error.code).toBe('PAYMENT_DATE_IN_FUTURE');
   });
 
   it('refunds only verified credit, once', async () => {

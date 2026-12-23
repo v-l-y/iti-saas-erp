@@ -11,6 +11,7 @@ import Select from 'primevue/select';
 import Tag from 'primevue/tag';
 import { api } from '../api';
 import type { Admission, AdmissionBody, AdmissionMode, AdmissionStatus, AdmissionStatusHistory, Batch, District, ReservationCategory, Student, StudentDocument } from '../api/types';
+import { mergeById, searchWhileTyping } from '../api/picker';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
 
@@ -42,6 +43,8 @@ const batchOptions = computed(() => batches.value.map((b) => ({ value: String(b.
 const studentOptions = computed(() => students.value.map((s) => ({ value: String(s.id), label: `${s.full_name} (${s.student_code})` })));
 const categoryOptions = computed(() => categories.value.map((c) => ({ value: String(c.id), label: `${c.code} — ${c.name}` })));
 const districtOptions = computed(() => districts.value.map((d) => ({ value: String(d.id), label: d.name })));
+
+const enrolled = computed(() => Boolean(admissions.value.find((a) => a.id === detail.value?.id)?.enrollment_id));
 
 const showForm = ref(false);
 const editingId = ref<number | null>(null);
@@ -132,6 +135,11 @@ async function loadOptions(): Promise<void> {
     // Options are optional; the API still validates the input.
   }
 }
+
+const searchStudents = searchWhileTyping(async (q) => {
+  if (!auth.activeOrgId) return;
+  students.value = mergeById(students.value, (await api.listStudents(auth.activeOrgId, { q })).students);
+});
 
 async function toggleCreateForm(): Promise<void> {
   if (showForm.value) {
@@ -265,10 +273,10 @@ async function openAdmission(admission: Admission): Promise<void> {
   }
 }
 
-async function runAction(action: 'submit' | 'review' | 'approve' | 'reject' | 'return'): Promise<void> {
+async function runAction(action: 'submit' | 'review' | 'approve' | 'reject' | 'return' | 'cancel'): Promise<void> {
   if (!auth.activeOrgId || instituteId.value === null || !detail.value) return;
   detailError.value = null;
-  if (action === 'reject' && !reason.value.trim()) {
+  if ((action === 'reject' || action === 'cancel') && !reason.value.trim()) {
     detailError.value = new Error(t('Enter a reason.'));
     return;
   }
@@ -291,6 +299,7 @@ async function runAction(action: 'submit' | 'review' | 'approve' | 'reject' | 'r
         remarks: remarks.value.trim() || undefined,
       });
     } else if (action === 'reject') await api.rejectAdmission(orgId, instId, id, { reason: reason.value.trim() });
+    else if (action === 'cancel') await api.cancelAdmission(orgId, instId, id, { reason: reason.value.trim() });
     else await api.returnAdmission(orgId, instId, id, { remarks: remarks.value.trim() });
     success.value = t('Admission updated.');
     await load();
@@ -353,11 +362,11 @@ watch(
             <form class="grid formgrid" novalidate data-testid="admission-form" @submit.prevent="save">
               <div class="field col-12 md:col-4">
                 <label for="adm-student">{{ t('Student *') }}</label>
-                <Select v-model="form.student_id" input-id="adm-student" :options="studentOptions" option-label="label" option-value="value" :disabled="editingId !== null" :placeholder="t('Select student')" />
+                <Select v-model="form.student_id" input-id="adm-student" filter @filter="searchStudents" :options="studentOptions" option-label="label" option-value="value" :disabled="editingId !== null" :placeholder="t('Select student')" />
               </div>
               <div class="field col-12 md:col-4">
                 <label for="adm-batch">{{ t('Batch *') }}</label>
-                <Select v-model="form.batch_id" input-id="adm-batch" :options="batchOptions" option-label="label" option-value="value" :placeholder="t('Select batch')" />
+                <Select v-model="form.batch_id" input-id="adm-batch" filter :options="batchOptions" option-label="label" option-value="value" :placeholder="t('Select batch')" />
               </div>
               <div class="field col-12 md:col-4">
                 <label for="adm-category">{{ t('Seat category *') }}</label>
@@ -510,6 +519,14 @@ watch(
                   <Button severity="warn" :label="t('Return')" :disabled="working" @click="runAction('return')" />
                   <Button severity="danger" :label="t('Reject')" :disabled="working" @click="runAction('reject')" />
                 </div>
+              </div>
+
+              <div v-if="canApprove && detail.status === 'APPROVED' && !enrolled" class="flex flex-wrap align-items-end gap-3">
+                <div class="flex flex-column gap-1">
+                  <label for="adm-cancel-reason" class="text-sm">{{ t('Reason') }}</label>
+                  <InputText id="adm-cancel-reason" v-model="reason" maxlength="500" />
+                </div>
+                <Button severity="danger" :label="t('Cancel admission and free the seat')" :disabled="working" @click="runAction('cancel')" />
               </div>
 
               <h3 class="m-0">{{ t('Status history') }}</h3>

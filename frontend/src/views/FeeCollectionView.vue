@@ -11,6 +11,7 @@ import Select from 'primevue/select';
 import Tag from 'primevue/tag';
 import { api } from '../api';
 import type { CashDrawer, CashDrawerMovement, FeeAccount, FeePayment, FeeReceipt } from '../api/types';
+import { mergeById, searchWhileTyping } from '../api/picker';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
 
@@ -114,12 +115,19 @@ async function viewDrawer(drawer: CashDrawer): Promise<void> {
   }
 }
 
+/** A closed account (the trainee has left) can still pay what is due. */
+const canPay = (a: FeeAccount) => a.account_status === 'OPEN' || Number(a.balance) > 0;
+const searchAccounts = searchWhileTyping(async (q) => {
+  if (!auth.activeOrgId || instituteId.value === null) return;
+  accounts.value = mergeById(accounts.value, (await api.listFeeAccounts(auth.activeOrgId, instituteId.value, { q })).feeAccounts.filter(canPay));
+});
+
 async function loadAccounts(): Promise<void> {
   accounts.value = [];
   if (!auth.activeOrgId || instituteId.value === null || !canCollect.value) return;
   try {
-    const result = await api.listFeeAccounts(auth.activeOrgId, instituteId.value, { account_status: 'OPEN' });
-    accounts.value = result.feeAccounts;
+    const result = await api.listFeeAccounts(auth.activeOrgId, instituteId.value);
+    accounts.value = result.feeAccounts.filter(canPay);
   } catch {
     accounts.value = [];
   }
@@ -350,7 +358,7 @@ watch(
             <form class="grid formgrid" novalidate data-testid="payment-form" @submit.prevent="savePayment">
               <div class="field col-12 md:col-6">
                 <label for="pay-account">{{ t('Fee account *') }}</label>
-                <Select v-model="accountId" input-id="pay-account" :options="accountOptions" option-label="label" option-value="value" :placeholder="t('Select fee account')" />
+                <Select v-model="accountId" input-id="pay-account" filter @filter="searchAccounts" :options="accountOptions" option-label="label" option-value="value" :placeholder="t('Select fee account')" />
               </div>
               <div class="field col-12 md:col-3">
                 <label for="pay-amount">{{ t('Amount *') }}</label>

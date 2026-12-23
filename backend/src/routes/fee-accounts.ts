@@ -499,6 +499,28 @@ export function registerFeeAccountRoutes(app: FastifyInstance): void {
           .execute();
       }
 
+      // Confirming Year 2 moves the batch's trainees into it, with or without a fee account.
+      let promoted: { id: number; status: string }[] = [];
+      if (courseYear === 2) {
+        promoted = (await tx
+          .selectFrom('enrollments')
+          .select(['id', 'status'])
+          .where('organization_id', '=', orgId)
+          .where('institute_id', '=', instId)
+          .where('batch_id', '=', batchId)
+          .where('status', 'in', ['PROVISIONAL', 'ACTIVE'])
+          .where('current_course_year', '=', 1)
+          .forUpdate()
+          .execute()).map((e) => ({ id: Number(e.id), status: e.status }));
+        if (promoted.length > 0) {
+          await tx.updateTable('enrollments').set({ current_course_year: 2 }).where('institute_id', '=', instId).where('id', 'in', promoted.map((e) => e.id)).execute();
+          await tx.insertInto('enrollment_status_history').values(promoted.map((e) => ({
+            organization_id: orgId, institute_id: instId, enrollment_id: e.id, from_status: e.status, to_status: e.status,
+            from_course_year: 1, to_course_year: 2, reason: 'Year 2 confirmed for the batch', changed_by: user.id,
+          }))).execute();
+        }
+      }
+
       const accounts = await tx
         .selectFrom('student_fee_accounts as a')
         .innerJoin('enrollments as e', (j) => j.onRef('e.id', '=', 'a.enrollment_id').onRef('e.institute_id', '=', 'a.institute_id'))
@@ -576,9 +598,9 @@ export function registerFeeAccountRoutes(app: FastifyInstance): void {
         .execute();
       await audit(tx, request, {
         organizationId: orgId, instituteId: instId, action: 'BATCH_COURSE_YEAR_CONFIRMED', entityType: 'batch_course_year', entityId: Number(courseYearRow.id),
-        newData: { batch_id: batchId, course_year: courseYear, training_start_date: startDate, expected_end_date: endDate, bulk_operation_id: bulkOperationId, posted_charges: postedCharges },
+        newData: { batch_id: batchId, course_year: courseYear, training_start_date: startDate, expected_end_date: endDate, bulk_operation_id: bulkOperationId, posted_charges: postedCharges, promoted_trainees: promoted.length },
       });
-      return { bulkOperationId, status, totalItems: accounts.length, succeededItems: succeeded, failedItems: failed, postedCharges, chargedCents };
+      return { bulkOperationId, status, totalItems: accounts.length, succeededItems: succeeded, failedItems: failed, postedCharges, chargedCents, promoted: promoted.length };
     });
     return reply.status(201).send({
       bulkOperationId: result.bulkOperationId,
@@ -587,6 +609,7 @@ export function registerFeeAccountRoutes(app: FastifyInstance): void {
       succeededItems: result.succeededItems,
       failedItems: result.failedItems,
       postedCharges: result.postedCharges,
+      promotedTrainees: result.promoted,
       chargedAmount: centsToMoney(result.chargedCents),
     });
   });

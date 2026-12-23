@@ -61,7 +61,7 @@ Every error has the same shape:
 | 409 | `OPEN_REVERSAL_EXISTS` | This payment already has an open reversal request |
 | 409 | `SEATS_FULL` | No seats are available in this batch |
 | 422 | `AADHAAR_NUMBER_NOT_STORED` | Do not store the Aadhaar number in document_number; use the vault reference and last 4 digits on the student |
-| 422 | `ACCOUNT_CLOSED` | The fee account is closed |
+| 422 | `ACCOUNT_CLOSED` | The fee account is closed and has no dues |
 | 422 | `ADMISSION_NOT_APPROVED` | Enrollment can be created only from an approved admission |
 | 422 | `ALREADY_ACTIVE` | This enrollment is already active with a PRN |
 | 422 | `APPROVAL_REQUIRED` | Reversal approval record is missing |
@@ -86,7 +86,7 @@ Every error has the same shape:
 | 422 | `INVALID_ALLOCATION` | Allocation amount must be positive |
 | 422 | `INVALID_CATEGORY` | Reservation category does not belong to the institute state |
 | 422 | `INVALID_COURSE_YEAR_DATES` | expected_end_date must be on or after training_start_date |
-| 422 | `INVALID_DATE_RANGE` | date_from must be on or before date_to |
+| 422 | `INVALID_DATE_RANGE` | The end date is before the start date |
 | 422 | `INVALID_EFFECTIVE_DATES` | effective_to must be on or after effective_from |
 | 422 | `INVALID_ENROLLMENT_STATUS` | A fee account can be opened only for a live or completed enrollment |
 | 422 | `INVALID_FILE_NAME` | Invalid file name |
@@ -107,6 +107,30 @@ Every error has the same shape:
 | 422 | `PAYMENT_REFERENCE_REQUIRED` | Non-cash payments need a reference number |
 | 422 | `PRN_REQUIRED` | A verified trainee needs the issued PRN |
 | 422 | `PWD_CATEGORY_REQUIRED` | pwd_category is required exactly when is_pwd is true |
+| 422 | `PAYMENT_ABOVE_DUES` | A closed fee account accepts only the amount due |
+| 422 | `PAYMENT_DATE_IN_FUTURE` | The payment date cannot be in the future |
+| 422 | `UNSUPPORTED_FILE_TYPE` | Only PDF, JPEG, PNG and WEBP files, checked by content |
+| 422 | `ADMISSION_ENROLLED` | The trainee is enrolled; withdraw the enrollment instead |
+| 422 | `COURSE_YEAR_NOT_CONFIRMED` | Confirm this course year with its training dates first |
+| 422 | `DATE_OUTSIDE_TRAINING` | The date is outside the training period of this course year |
+| 422 | `DAY_HAS_ATTENDANCE` | Attendance is already marked on this day |
+| 422 | `DUPLICATE_DAY` | A date is listed twice |
+| 422 | `DAY_NOT_RECORDED` | Record this date in the calendar as a working day first |
+| 422 | `DAY_IS_HOLIDAY` | This date is a holiday |
+| 422 | `ATTENDANCE_IN_FUTURE` | Attendance cannot be entered for a future date or month |
+| 422 | `NOT_AN_OJT_DAY` | OJT attendance can be marked only on an OJT day |
+| 422 | `DUPLICATE_TRAINEE` | A trainee is listed twice |
+| 422 | `UNKNOWN_TRAINEE` | This trainee is not in this batch course year |
+| 422 | `TRAINEE_HAS_LEFT` | This trainee had left before this date or month |
+| 422 | `CORRECTION_REASON_REQUIRED` | Give a reason to change attendance after the day |
+| 422 | `MONTHLY_TOTAL_EXISTS` | A monthly total is already entered for this month |
+| 422 | `DAILY_ATTENDANCE_EXISTS` | This month already has daily attendance for this trainee |
+| 422 | `INVALID_WORKING_DAYS` | The month has fewer days than that |
+| 422 | `PRESENT_ABOVE_WORKING_DAYS` | Days present cannot be more than the working days |
+| 422 | `MAKEUP_NOT_ALLOWED` | This exam cycle does not allow makeup of attendance |
+| 422 | `ATTENDANCE_INCOMPLETE` | Mark every working day of this trainee first |
+| 422 | `ATTENDANCE_NOT_IN_MAKEUP_RANGE` | Makeup is only for attendance between the makeup limit and the minimum |
+| 422 | `MAKEUP_NOT_FINISHED` | The makeup classes have not ended yet |
 | 422 | `RECEIPT_VOID` | A void receipt cannot be printed as valid |
 | 422 | `NOTHING_TO_SETTLE` | There is nothing to refund on this fee account |
 | 422 | `OPEN_REFUND_EXISTS` | Pay or cancel the open refund of this fee account first |
@@ -347,7 +371,7 @@ the wrong order (`chk_ec_exam`), a makeup limit above the minimum attendance (`c
 | POST | `/orgs/:orgId/students` | `admission.manage` | Add a trainee; the student code is numbered automatically |
 | GET | `/orgs/:orgId/students/:studentId` | `admission.view` | One student with details |
 | PATCH | `/orgs/:orgId/students/:studentId` | `admission.manage` | Change the student |
-| POST | `/orgs/:orgId/students/:studentId/documents` | `admission.manage` | Upload a document (base64) |
+| POST | `/orgs/:orgId/students/:studentId/documents` | `admission.manage` | Upload a PDF, JPEG, PNG or WEBP (base64, up to `MAX_UPLOAD_BYTES`) |
 | GET | `/orgs/:orgId/students/:studentId/documents` | `admission.view` | List documents |
 | PATCH | `/orgs/:orgId/students/:studentId/documents/:docId` | `admission.manage` | Change the document |
 | GET | `/orgs/:orgId/students/:studentId/documents/:docId/url` | `admission.view` | Short-lived signed link to the file |
@@ -362,6 +386,7 @@ the wrong order (`chk_ec_exam`), a makeup limit above the minimum attendance (`c
 | POST | `/orgs/:orgId/institutes/:instId/admissions/:admissionId/approve` | `admission.approve` | Approve |
 | POST | `/orgs/:orgId/institutes/:instId/admissions/:admissionId/reject` | `admission.approve` | Reject with a reason |
 | POST | `/orgs/:orgId/institutes/:instId/admissions/:admissionId/return` | `admission.approve` | Return for correction |
+| POST | `/orgs/:orgId/institutes/:instId/admissions/:admissionId/cancel` | `admission.approve` | Cancel an admission that has no enrollment and free its seat |
 | GET | `/orgs/:orgId/institutes/:instId/enrollments` | `admission.view` | List enrollments |
 | POST | `/orgs/:orgId/institutes/:instId/enrollments` | `admission.manage` | Enroll from an approved admission; opens the fee account |
 | GET | `/orgs/:orgId/institutes/:instId/enrollments/:enrollmentId` | `admission.view` | One enrollment with details |
@@ -371,6 +396,25 @@ the wrong order (`chk_ec_exam`), a makeup limit above the minimum attendance (`c
 | GET | `/files/:fileId` | signed link | Download a file through its signed link |
 
 Body fields are in [openapi.json](openapi.json); rules are in [modules/ADMISSION.md](modules/ADMISSION.md).
+
+## Attendance
+
+| Method | Path | Permission | What it does |
+|---|---|---|---|
+| GET | `/orgs/:orgId/institutes/:instId/attendance/course-years` | `training.view` | Confirmed batch years, for choosing a class |
+| GET | `/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/days` | `training.view` | Calendar of a batch year, optionally one `month` (YYYY-MM) |
+| PUT | `/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/days` | `training.manage` | Set the type of days: working, holiday, exam or OJT |
+| POST | `/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/days/fill` | `training.manage` | Add the missing days of a period, with weekly offs as holidays |
+| DELETE | `/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/days/:workDate` | `training.manage` | Remove a day that has no attendance |
+| GET | `/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/daily` | `training.view` | Trainees and their marks on a `date` |
+| PUT | `/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/daily` | `training.manage` | Mark a day; changing a mark after the day needs a reason |
+| GET | `/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/monthly` | `training.view` | Totals of a `month` from the paper register |
+| PUT | `/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/monthly` | `training.manage` | Enter or remove totals of a month |
+| GET | `/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/summary` | `training.view` | Attendance percentage per trainee, against an exam cycle if given, and makeups |
+| POST | `/orgs/:orgId/institutes/:instId/attendance/course-years/:courseYearId/makeups` | `exam.manage` | Approve makeup classes for a trainee short of attendance |
+| PATCH | `/orgs/:orgId/institutes/:instId/attendance/makeups/:makeupId` | `exam.manage` | Complete or cancel planned makeup classes |
+
+Rules are in [modules/TRAINING_AND_EXAM.md](modules/TRAINING_AND_EXAM.md).
 
 ## Fees
 
@@ -399,7 +443,7 @@ Body fields are in [openapi.json](openapi.json); rules are in [modules/ADMISSION
 | PATCH | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/due-date` | `fees.manage` | Change the next due date |
 | GET | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement` | `fees.view` | What the refund rule gives back when training has ended |
 | POST | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement` | `fees.approve` | Settle the account: credit the refundable charges and approve the refund |
-| POST | `/orgs/:orgId/institutes/:instId/batches/:batchId/course-years/:courseYear/confirm` | `fees.manage` | Confirm a course year and post its charges for the batch |
+| POST | `/orgs/:orgId/institutes/:instId/batches/:batchId/course-years/:courseYear/confirm` | `fees.manage` | Confirm a course year and post its charges for the batch; Year 2 also moves its trainees into Year 2 |
 | GET | `/orgs/:orgId/institutes/:instId/cash-drawers` | `fees.view` | List cash drawers |
 | GET | `/orgs/:orgId/institutes/:instId/cash-drawers/current` | `fees.collect` | The caller's open drawer |
 | POST | `/orgs/:orgId/institutes/:instId/cash-drawers` | `fees.collect` | Open a cash drawer |

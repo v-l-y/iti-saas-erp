@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+const DEV_FILE_SECRET = 'dev-file-signing-secret-change-me';
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -51,7 +53,7 @@ const schema = z.object({
   // Worker loop interval for the combined worker process.
   WORKER_INTERVAL_SECONDS: z.coerce.number().int().positive().default(30),
   // HMAC secret for short-lived signed document URLs.
-  FILE_SIGNING_SECRET: z.string().min(16).default('dev-file-signing-secret-change-me'),
+  FILE_SIGNING_SECRET: z.string().min(16).default(DEV_FILE_SECRET),
   FILE_URL_TTL_SECONDS: z.coerce.number().int().positive().default(300),
   // Maximum uploaded document size in bytes.
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
@@ -63,6 +65,10 @@ export function loadConfig(overrides: Partial<Record<keyof Config, string>> = {}
   const parsed = schema.safeParse({ ...process.env, ...overrides });
   if (!parsed.success) {
     throw new Error(`Invalid configuration: ${parsed.error.message}`);
+  }
+  if (parsed.data.NODE_ENV === 'production' && parsed.data.FILE_SIGNING_SECRET === DEV_FILE_SECRET) {
+    // The default is public in the repository: with it anybody could sign links to trainees' documents.
+    throw new Error('Invalid configuration: set FILE_SIGNING_SECRET to a long random value in production');
   }
   return parsed.data;
 }

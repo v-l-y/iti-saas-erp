@@ -336,7 +336,7 @@ watch(
             <form v-else class="grid formgrid" novalidate @submit.prevent="create">
               <div class="field col-12 md:col-8">
                 <label for="enr-admission">{{ t('Approved admission *') }}</label>
-                <Select v-model="admissionId" input-id="enr-admission" :options="admissionOptions" option-label="label" option-value="value" :placeholder="t('Select admission')" />
+                <Select v-model="admissionId" input-id="enr-admission" filter :options="admissionOptions" option-label="label" option-value="value" :placeholder="t('Select admission')" />
               </div>
               <div class="field col-12 md:col-4">
                 <label for="enr-year">{{ t('Course year') }}</label>
