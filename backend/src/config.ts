@@ -43,6 +43,8 @@ const schema = z.object({
   PLATFORM_GST_RATE_PCT: z.coerce.number().min(0).max(28).default(18),
   // Days a paid subscription stays usable after its period ends before it is marked EXPIRED.
   SUBSCRIPTION_GRACE_DAYS: z.coerce.number().int().min(0).default(7),
+  // Minutes a password-reset link stays valid.
+  PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(60),
   // Reminder is queued this many days before current_period_end.
   RENEWAL_REMINDER_DAYS: z.coerce.number().int().min(1).default(7),
   // Outbox worker interval, and the delay before a failed message is retried (doubles per attempt).

@@ -63,6 +63,8 @@ export const KEY_MESSAGES: Record<string, string> = {
   uq_batch_unit_intake: 'A batch already exists for this trade unit and intake',
   uq_enrollment_admission: 'An enrollment already exists for this admission',
   uq_student_mobile: 'A student with this mobile number already exists in this organization',
+  uq_iticat_roll: 'This ITICAT roll number already has an open admission in this institute',
+  uq_state_reg_number: 'This state registration number already has an open admission',
   uq_student_code: 'A student with this code already exists in this organization',
   uq_fee_head_code: 'A fee head with this code already exists',
   uq_fee_account_enrollment: 'This enrollment already has a fee account',
@@ -161,6 +163,12 @@ export const CODE_MESSAGES: Record<string, string> = {
   ATTENDANCE_INCOMPLETE: 'Mark every working day of this trainee first',
   ATTENDANCE_NOT_IN_MAKEUP_RANGE: 'Makeup is only for attendance between the makeup limit and the minimum',
   MAKEUP_NOT_FINISHED: 'The makeup classes have not ended yet',
+  SELF_APPROVAL: 'Another person must do this step, because you made the request',
+  PAYMENT_ALREADY_REFUNDED: 'Part of this money was already refunded; refund the rest instead of reversing the payment',
+  STUDENT_IN_OTHER_INSTITUTE: 'This trainee belongs to another institute; ask an organization administrator to create this admission',
+  NORMATIVE_FEE_EXCEEDED: 'A private ITI cannot charge above the applicable normative fee',
+  SUBSCRIPTION_CHANGED: 'This subscription was changed meanwhile; reload the page',
+  RESET_LINK_INVALID: 'This reset link is invalid, used or expired; ask for a new one',
   YEAR2_NOT_CONFIRMED: 'Confirm the batch course year before posting Year 2 charges',
 };
 

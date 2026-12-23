@@ -7,7 +7,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { acceptBody, loginBody } from '../src/auth/routes.js';
+import { acceptBody, forgotPasswordBody, loginBody, resetPasswordBody } from '../src/auth/routes.js';
 import { createInstitute, updateInstitute } from '../src/routes/institutes.js';
 import { admissionBody, admissionUpdate, approveBody, batchBody, documentBody, documentUpdate, enrollBody, rejectBody, returnBody, studentBody, studentUpdate, transferBody, verificationBody, withdrawBody } from '../src/routes/admissions.js';
 import { feeHeadBody, feeHeadUpdate, feeStructureBody, feeStructureCopyBody, feeStructureUpdate } from '../src/routes/fee-setup.js';
@@ -17,7 +17,7 @@ import { cashDrawerCloseBody, cashDrawerMovementBody, cashDrawerOpenBody, paymen
 import { adjustmentRequestBody, cancelBody, decisionOptional, decisionRequired, refundPayBody, refundRequestBody, reversalRequestBody, waiverRequestBody } from '../src/routes/fee-approvals.js';
 import { settlementBody } from '../src/routes/fee-settlement.js';
 import { inviteBody } from '../src/routes/members.js';
-import { createOrg, updateOrg } from '../src/routes/organizations.js';
+import { createOrg, renewSubscriptionBody, updateOrg } from '../src/routes/organizations.js';
 import { cycleBody, cycleUpdate, intakeBody, intakeUpdate, normativeCapBody, normativeCapUpdate, normativeYearlyBody, planBody, planUpdate, sessionBody, sessionUpdate, subjectBody, subjectUpdate, tradeBody, tradeUpdate } from '../src/routes/platform-masters.js';
 import { overrideBody, roleBody, roleUpdateBody } from '../src/routes/roles.js';
 import { seatMatrixBody, shiftBody, unitBody, unitUpdate } from '../src/routes/setup.js';
@@ -73,6 +73,29 @@ const paths: Json = {
         ...ok('Accepted', { type: 'object', properties: { userId: { type: 'integer' }, organizationId: { type: 'integer' } } }),
         '401': err(['INVALID_LOGIN']), '403': err(['ORGANIZATION_READ_ONLY', 'USER_NOT_ACTIVE']), '404': err(['INVITATION_INVALID']), '409': err(['INVITATION_INVALID', 'INVITATION_SUPERSEDED']), '410': err(['INVITATION_EXPIRED']), '422': err(['VALIDATION', 'WEAK_PASSWORD']), '429': err(['TOO_MANY_ATTEMPTS']),
       },
+    },
+  },
+  '/auth/password/forgot': {
+    post: {
+      tags: ['Auth'], summary: 'Send a password-reset link to the account', security: [], description: 'Always the same answer, whether or not the account exists. At most 3 links an hour.',
+      requestBody: body(forgotPasswordBody, { login: 'admin@example.in' }),
+      responses: { ...ok('Accepted', { type: 'object', properties: { ok: { type: 'boolean' } } }, '202'), '422': err(['VALIDATION']) },
+    },
+  },
+  '/auth/password/reset': {
+    post: {
+      tags: ['Auth'], summary: 'Set a new password with a reset link; signs the account out everywhere', security: [],
+      requestBody: body(resetPasswordBody, { token: '<from the message>', password: 'Strong-pass-2027' }),
+      responses: { ...ok('Changed', { type: 'object', properties: { ok: { type: 'boolean' } } }), '410': err(['RESET_LINK_INVALID']), '422': err(['VALIDATION', 'WEAK_PASSWORD']) },
+    },
+  },
+  '/platform/organizations/{orgId}/subscription/renew': {
+    parameters: [org],
+    post: {
+      tags: ['Platform'], summary: 'Start or extend the paid period of an organization (platform admins)', security: secured,
+      description: 'A paid period continues from its last day; after a trial or an ended subscription the new period starts today.',
+      requestBody: body(renewSubscriptionBody, { plan_code: 'YEARLY', expected_period_end: '2026-12-31', payment_reference: 'NEFT 123' }),
+      responses: { ...ok('Renewed'), ...authErrors, '404': err(['NOT_FOUND']), '409': err(['SUBSCRIPTION_CHANGED']), '422': err(['VALIDATION', 'UNKNOWN_PLAN', 'INVALID_STATUS']) },
     },
   },
   '/platform/organizations': {

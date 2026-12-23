@@ -58,6 +58,7 @@ try {
       await db.transaction().execute(async (tx) => {
         await tx.updateTable('users').set({ password_hash: passwordHash, password_changed_at: sql<Date>`UTC_TIMESTAMP()`, status: 'ACTIVE' }).where('id', '=', user.id).execute();
         await tx.updateTable('auth_sessions').set({ revoked_at: sql<Date>`UTC_TIMESTAMP()` }).where('user_id', '=', user.id).where('revoked_at', 'is', null).execute();
+        await tx.updateTable('password_reset_tokens').set({ used_at: sql<Date>`UTC_TIMESTAMP()` }).where('user_id', '=', user.id).where('used_at', 'is', null).execute();
         await tx.deleteFrom('login_attempts').where('user_id', '=', user.id).where('succeeded', '=', 0).execute();
         await log(tx, 'OPS_PASSWORD_RESET', 'user', user.id, null, { login });
       });

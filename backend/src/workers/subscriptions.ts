@@ -65,8 +65,8 @@ async function auditLifecycle(db: Database, organizationId: number, subscription
  * - ACTIVE whose current_period_end has passed -> PAST_DUE
  * - PAST_DUE more than SUBSCRIPTION_GRACE_DAYS past current_period_end -> EXPIRED
  *
- * Authorization already refuses writes once the dates pass; this job makes the stored status (shown
- * in platform screens and `/orgs/:orgId`) match.
+ * Authorization checks the same dates itself (trial end, or period end plus the grace days); this job
+ * makes the stored status (shown in platform screens and `/orgs/:orgId`) match.
  */
 export async function runSubscriptionLifecycle(db: Database, config: Config): Promise<SubscriptionLifecycleResult> {
   const result: SubscriptionLifecycleResult = { trialsExpired: 0, markedPastDue: 0, expired: 0, remindersQueued: 0 };

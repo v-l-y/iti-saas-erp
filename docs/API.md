@@ -21,7 +21,9 @@ Every error has the same shape:
 | 403 | `FORBIDDEN` | Signed in, but no permission or no role in that organization/institute |
 | 403 | `ORGANIZATION_READ_ONLY` | Organization suspended or cancelled; only reads allowed |
 | 403 | `NO_SUBSCRIPTION` | No live, unexpired subscription; organization writes only (reads still work) |
-| 403 | `PLAN_LIMIT` | Plan limit reached (e.g. number of institutes) |
+| 403 | `PLAN_LIMIT` | Plan limit reached (institutes, or trainees under training) |
+| 403 | `SELF_APPROVAL` | You made this request, so another person must approve it (or pay it out, if you also approved it) |
+| 403 | `STUDENT_IN_OTHER_INSTITUTE` | The trainee belongs to an institute where you have no `admission.view` |
 | 403 | `CANNOT_GRANT` | Tried to give (by role, custom role or override) a permission you do not hold yourself |
 | 403 | `USER_NOT_ACTIVE` | The invited person's account is disabled or is not a staff account |
 | 404 | `NOT_FOUND` | Record not found in this organization |
@@ -31,7 +33,9 @@ Every error has the same shape:
 | 409 | `LAST_ADMIN` | Revoking this membership would leave the organization without an active ORG_ADMIN |
 | 409 | `ROLE_IN_USE` | A custom role is assigned to staff or has pending invitations, so it cannot be deleted |
 | 409 | `INVITATION_SUPERSEDED` | The access was revoked after this invitation was sent |
+| 409 | `SUBSCRIPTION_CHANGED` | The subscription was renewed or changed after the page was loaded |
 | 410 | `INVITATION_EXPIRED` | Invitation past its expiry |
+| 410 | `RESET_LINK_INVALID` | Password-reset link unknown, used or expired |
 | 422 | `VALIDATION` | Input failed validation (including unknown fields on PATCH and impossible dates); `details` lists fields |
 | 422 | `RULE_VIOLATION` | Database CHECK refused it; `details.constraint` names the rule |
 | 422 | `INVALID_REFERENCE` | Referenced record missing in this organization |
@@ -103,6 +107,7 @@ Every error has the same shape:
 | 422 | `OUTSIDE_INTAKE_WINDOW` | Date is outside the admission window |
 | 422 | `OVER_ADJUSTMENT` | Credit adjustment exceeds the charge outstanding |
 | 422 | `OVER_ALLOCATION` | Refund allocations cannot exceed the refund amount |
+| 422 | `PAYMENT_ALREADY_REFUNDED` | A cash payment cannot be reversed for more than the money still held after refunds |
 | 422 | `PAYMENT_NOT_POSTED` | Only a posted payment can be reversed |
 | 422 | `PAYMENT_REFERENCE_REQUIRED` | Non-cash payments need a reference number |
 | 422 | `PRN_REQUIRED` | A verified trainee needs the issued PRN |
@@ -159,8 +164,8 @@ Every error has the same shape:
 The `constraint` names map to rules in [REGULATORY_COMPLIANCE.md](REGULATORY_COMPLIANCE.md) and the schema.
 
 Organization writes (anything other than `*.view`) need a live subscription that has not expired:
-`TRIALING` while `trial_ends_at` is in the future, or `ACTIVE`/`PAST_DUE` while `current_period_end`
-is today or later. Otherwise they return `403 NO_SUBSCRIPTION`. Reads stay available, and
+`TRIALING` while `trial_ends_at` is in the future, or `ACTIVE`/`PAST_DUE` until `SUBSCRIPTION_GRACE_DAYS`
+(7) after `current_period_end`. Otherwise they return `403 NO_SUBSCRIPTION`. Reads stay available, and
 platform-administrator routes are not tied to an organization subscription.
 
 ## Authentication
@@ -200,6 +205,14 @@ given; wrong passwords count towards the sign-in lock) and activates the members
 suspended or cancelled organization, a disabled account, or when the access was revoked after the
 invitation was sent. Response `{ "userId": 9, "organizationId": 2 }`.
 
+### POST /auth/password/forgot
+`{ "login": "admin@example.in" }` → `202 { "ok": true }`, whether or not the account exists. Sends a link to
+the account's email (or mobile, if it has no email) through the outbox worker; at most 3 an hour.
+
+### POST /auth/password/reset
+`{ "token": "<from the message>", "password": "…" }`. The link works once, for `PASSWORD_RESET_TTL_MINUTES`
+(60). Signs the account out everywhere and clears its sign-in lock.
+
 ## Platform (platform administrators only)
 
 ### POST /platform/organizations
@@ -218,6 +231,15 @@ invitation. Response `201 { "organizationId": 2, "invitation": { "invitationId":
 
 ### GET /platform/organizations
 All organizations with plan and subscription status.
+
+### POST /platform/organizations/:orgId/subscription/renew
+```json
+{ "plan_code": "YEARLY", "expected_period_end": "2026-12-31", "payment_reference": "NEFT 123" }
+```
+Starts or extends the paid period with the plan's current price and limits. An `ACTIVE` or `PAST_DUE` period
+continues from its last day; after a trial or an ended subscription the new period starts today. Leave
+the plan out to keep the current one. `expected_period_end` is the end date shown to the caller: if it no longer
+matches, nothing changes (`409 SUBSCRIPTION_CHANGED`). A suspension is not lifted.
 
 ### GET /platform/plans
 Active plans with billing cycle, price, limits and trial days. The onboarding form reads this list.

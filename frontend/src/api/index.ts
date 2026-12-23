@@ -121,6 +121,11 @@ export const api = {
       auth: false,
     }),
 
+  forgotPassword: (login: string) =>
+    request<{ ok: true }>('/auth/password/forgot', { method: 'POST', body: { login }, auth: false }),
+  resetPassword: (token: string, password: string) =>
+    request<{ ok: true }>('/auth/password/reset', { method: 'POST', body: { token, password }, auth: false }),
+
   // Platform administration
   listPlatformOrganizations: () =>
     request<{ organizations: PlatformOrganization[] }>('/platform/organizations'),
@@ -129,6 +134,11 @@ export const api = {
   createPlan: (body: PlanBody) => request<{ planId: number }>('/platform/plans', { method: 'POST', body }),
   updatePlan: (planId: number, body: PlanUpdateBody) =>
     request<{ ok: true }>(`/platform/plans/${planId}`, { method: 'PATCH', body }),
+  renewSubscription: (orgId: number, body: { plan_code?: string; expected_period_end: string; payment_reference?: string | null }) =>
+    request<{ ok: true; subscription: { plan_code: string; status: string; current_period_start: string; current_period_end: string } }>(
+      `/platform/organizations/${orgId}/subscription/renew`,
+      { method: 'POST', body },
+    ),
   createOrganization: (body: CreateOrgBody) =>
     request<{ organizationId: number; invitation: { invitationId: number; token?: string } }>('/platform/organizations', {
       method: 'POST',
@@ -258,8 +268,8 @@ export const api = {
     request<{ normativeFees: NormativeFeeCap[] }>(`/masters/normative-fees${queryString({ state_id: stateId })}`),
 
   // Students
-  listStudents: (orgId: number, params: { q?: string; institute_id?: number; limit?: number } = {}) =>
-    request<{ students: Student[] }>(`/orgs/${orgId}/students${queryString(params)}`),
+  listStudents: (orgId: number, params: { q?: string; institute_id?: number; limit?: number; offset?: number } = {}) =>
+    request<{ students: Student[]; total: number }>(`/orgs/${orgId}/students${queryString(params)}`),
   createStudent: (orgId: number, body: StudentBody) =>
     request<{ studentId: number; studentCode: string }>(`/orgs/${orgId}/students`, { method: 'POST', body }),
   getStudent: (orgId: number, studentId: number) =>
@@ -375,7 +385,7 @@ export const api = {
 
   // Fee accounts
   listFeeAccounts: (orgId: number, instId: number, params: Record<string, string | number | boolean | undefined> = {}) =>
-    request<{ feeAccounts: FeeAccount[] }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts${queryString(params)}`),
+    request<{ feeAccounts: FeeAccount[]; total: number }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts${queryString(params)}`),
   openFeeAccount: (orgId: number, instId: number, body: { enrollment_id: number; opening_reason?: string }) =>
     request<{ feeAccountId: number; feeStructureId: number; chargedAmount: string }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts`, { method: 'POST', body }),
   getFeeAccount: (orgId: number, instId: number, accountId: number) =>

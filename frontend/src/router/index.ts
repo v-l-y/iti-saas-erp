@@ -13,6 +13,8 @@ import FeeAccountsView from '../views/FeeAccountsView.vue';
 import FeeApprovalsView from '../views/FeeApprovalsView.vue';
 import FeeCollectionView from '../views/FeeCollectionView.vue';
 import FeeReportsView from '../views/FeeReportsView.vue';
+import ForgotPasswordView from '../views/ForgotPasswordView.vue';
+import ResetPasswordView from '../views/ResetPasswordView.vue';
 import FeeSetupView from '../views/FeeSetupView.vue';
 import StudentsView from '../views/StudentsView.vue';
 import InstituteFormView from '../views/InstituteFormView.vue';
@@ -44,6 +46,18 @@ export const router = createRouter({
       name: 'accept-invitation',
       component: AcceptInvitationView,
       meta: { public: true, title: 'Accept invitation' },
+    },
+    {
+      path: '/forgot-password',
+      name: 'forgot-password',
+      component: ForgotPasswordView,
+      meta: { public: true, title: 'Forgot password' },
+    },
+    {
+      path: '/reset-password',
+      name: 'reset-password',
+      component: ResetPasswordView,
+      meta: { public: true, title: 'Set a new password' },
     },
     {
       path: '/',

@@ -28,6 +28,12 @@ const canView = computed(() => instituteId.value !== null && auth.canInInstitute
 const canManage = computed(() => instituteId.value !== null && auth.canInInstitute('fees.manage', instituteId.value));
 const canApprove = computed(() => instituteId.value !== null && auth.canInInstitute('fees.approve', instituteId.value));
 
+type Decision = { status: string; requested_by: number; decided_by: number | null };
+/** The API refuses approval by the person who made the request. */
+const isOwnPending = (row: Decision) => row.status === 'PENDING' && canApprove.value && row.requested_by === auth.user?.id;
+/** …and a payout by someone who both requested and approved it (a settlement). */
+const decidedAlone = (row: Decision) => row.requested_by === auth.user?.id && row.decided_by === auth.user?.id;
+
 const activeTab = ref('waivers');
 const loading = ref(false);
 const error = ref<unknown>(null);
@@ -562,7 +568,8 @@ watch(
                 <Column :header="t('Actions')">
                   <template #body="{ data }">
                     <div class="flex flex-wrap gap-1">
-                      <template v-if="data.status === 'PENDING' && canApprove">
+                      <span v-if="isOwnPending(data)" class="text-sm">{{ t('Waiting for another person to approve') }}</span>
+                      <template v-else-if="data.status === 'PENDING' && canApprove">
                         <Button size="small" :label="t('Approve')" :disabled="working" @click="decideWaiver(data, 'approve')" />
                         <Button size="small" severity="danger" :label="t('Reject')" :disabled="working" @click="decideWaiver(data, 'reject')" />
                       </template>
@@ -630,7 +637,8 @@ watch(
                 <Column :header="t('Status')"><template #body="{ data }"><Tag :value="t(data.status)" :severity="statusSeverity(data.status)" /></template></Column>
                 <Column :header="t('Actions')">
                   <template #body="{ data }">
-                    <div v-if="data.status === 'PENDING' && canApprove" class="flex flex-wrap gap-1">
+                    <span v-if="isOwnPending(data)" class="text-sm">{{ t('Waiting for another person to approve') }}</span>
+                    <div v-else-if="data.status === 'PENDING' && canApprove" class="flex flex-wrap gap-1">
                       <Button size="small" :label="t('Approve')" :disabled="working" @click="decideAdjustment(data, 'approve')" />
                       <Button size="small" severity="danger" :label="t('Reject')" :disabled="working" @click="decideAdjustment(data, 'reject')" />
                     </div>
@@ -700,11 +708,12 @@ watch(
                 <Column :header="t('Actions')">
                   <template #body="{ data }">
                     <div class="flex flex-wrap gap-1">
-                      <template v-if="data.status === 'PENDING' && canApprove">
+                      <span v-if="isOwnPending(data)" class="text-sm">{{ t('Waiting for another person to approve') }}</span>
+                      <template v-else-if="data.status === 'PENDING' && canApprove">
                         <Button size="small" :label="t('Approve')" :disabled="working" @click="decideRefund(data, 'approve')" />
                         <Button size="small" severity="danger" :label="t('Reject')" :disabled="working" @click="decideRefund(data, 'reject')" />
                       </template>
-                      <Button v-if="data.status === 'APPROVED' && canManage" size="small" :label="t('Mark paid')" :disabled="working" @click="decideRefund(data, 'pay')" />
+                      <Button v-if="data.status === 'APPROVED' && canManage && !decidedAlone(data)" size="small" :label="t('Mark paid')" :disabled="working" @click="decideRefund(data, 'pay')" />
                       <Button v-if="['PENDING', 'APPROVED'].includes(data.status) && canManage" size="small" severity="secondary" :label="t('Cancel')" :disabled="working" @click="decideRefund(data, 'cancel')" />
                     </div>
                   </template>
@@ -761,11 +770,12 @@ watch(
                 <Column :header="t('Actions')">
                   <template #body="{ data }">
                     <div class="flex flex-wrap gap-1">
-                      <template v-if="data.status === 'PENDING' && canApprove">
+                      <span v-if="isOwnPending(data)" class="text-sm">{{ t('Waiting for another person to approve') }}</span>
+                      <template v-else-if="data.status === 'PENDING' && canApprove">
                         <Button size="small" :label="t('Approve')" :disabled="working" @click="decideReversal(data, 'approve')" />
                         <Button size="small" severity="danger" :label="t('Reject')" :disabled="working" @click="decideReversal(data, 'reject')" />
                       </template>
-                      <Button v-if="data.status === 'APPROVED' && canManage" size="small" :label="t('Execute')" :disabled="working" @click="decideReversal(data, 'execute')" />
+                      <Button v-if="data.status === 'APPROVED' && canManage && !decidedAlone(data)" size="small" :label="t('Execute')" :disabled="working" @click="decideReversal(data, 'execute')" />
                       <Button v-if="['PENDING', 'APPROVED'].includes(data.status) && canManage" size="small" severity="secondary" :label="t('Cancel')" :disabled="working" @click="decideReversal(data, 'cancel')" />
                     </div>
                   </template>

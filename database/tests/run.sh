@@ -77,6 +77,10 @@ reject "state registration number with special characters" "UPDATE admissions SE
 reject "ITICAT admission without counselling round" "UPDATE admissions SET admission_mode='ITICAT', iticat_roll_number='R1'"
 reject "district seat without district" "UPDATE admissions SET seat_pool='DISTRICT', counselling_round='ONLINE', admission_mode='ITICAT', iticat_roll_number='R1'"
 accept "district seat with district" "UPDATE admissions SET seat_pool='DISTRICT', seat_district_id=1, counselling_round='ONLINE', admission_mode='ITICAT', iticat_roll_number='R1'"
+reject "same ITICAT roll number twice in one institute and year" \
+  "UPDATE admissions SET seat_pool='OPEN', counselling_round='ONLINE', admission_mode='ITICAT', iticat_roll_number='R1' WHERE id=1; INSERT INTO admissions(organization_id,institute_id,student_id,batch_id,application_number,application_date,admission_mode,iticat_roll_number,seat_pool,counselling_round,seat_category_id,created_by) SELECT organization_id,institute_id,student_id,batch_id,'APP3',application_date,'ITICAT','R1','OPEN','ONLINE',seat_category_id,created_by FROM admissions WHERE id=1"
+accept "ITICAT roll number of a cancelled admission used again" \
+  "UPDATE admissions SET status='CANCELLED', seat_pool='OPEN', counselling_round='ONLINE', admission_mode='ITICAT', iticat_roll_number='R1' WHERE id=1; INSERT INTO admissions(organization_id,institute_id,student_id,batch_id,application_number,application_date,admission_mode,iticat_roll_number,seat_pool,counselling_round,seat_category_id,created_by) SELECT organization_id,institute_id,student_id,batch_id,'APP3',application_date,'ITICAT','R1','OPEN','ONLINE',seat_category_id,created_by FROM admissions WHERE id=1"
 reject "Non-Aadhaar verification without Nodal ITI" \
   "INSERT INTO trainee_verifications(organization_id,institute_id,enrollment_id,attempt_no,method,status,initiated_by,initiated_at) VALUES(1,1,1,2,'NON_AADHAAR','PENDING',1,NOW())"
 reject "verification marked VERIFIED without PRN" \

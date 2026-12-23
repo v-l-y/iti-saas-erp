@@ -2,7 +2,7 @@
 import { t } from '../i18n';
 import { safeRedirect } from '../auth/redirect';
 import { computed, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import Button from 'primevue/button';
 import Card from 'primevue/card';
 import InputText from 'primevue/inputtext';
@@ -93,6 +93,8 @@ async function onSubmit(): Promise<void> {
 
             <Button type="submit" :label="busy ? t('Signing in…') : t('Sign in')" :disabled="busy" fluid />
           </form>
+
+          <p class="m-0 text-sm"><RouterLink :to="{ name: 'forgot-password' }">{{ t('Forgot password?') }}</RouterLink></p>
 
           <p class="m-0 text-sm">
             {{ t('Received a staff invitation? Open the invitation link from your email or SMS to set your password.') }}

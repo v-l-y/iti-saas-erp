@@ -469,6 +469,42 @@ export async function postStructureYearCharges(
 }
 
 /**
+ * Charges added by hand count towards the normative fee too. A late fine is a penalty, not a training
+ * fee, so it does not. Lock the fee account before calling.
+ */
+export async function assertChargeWithinCap(tx: Tx, input: { orgId: number; instId: number; accountId: number; courseYear: number; addCents: number }): Promise<void> {
+  const structure = await tx
+    .selectFrom('student_fee_accounts as a')
+    .innerJoin('fee_structures as fs', (j) => j.onRef('fs.id', '=', 'a.fee_structure_id').onRef('fs.organization_id', '=', 'a.organization_id'))
+    .select(['fs.cts_trade_id', 'fs.effective_from'])
+    .where('a.institute_id', '=', input.instId)
+    .where('a.id', '=', input.accountId)
+    .executeTakeFirstOrThrow();
+  const charges = await tx
+    .selectFrom('student_fee_charges')
+    .select(['id', 'amount'])
+    .where('institute_id', '=', input.instId)
+    .where('student_fee_account_id', '=', input.accountId)
+    .where('course_year', '=', input.courseYear)
+    .where('charge_type', '!=', 'LATE_FINE')
+    .execute();
+  const adjustments = charges.length === 0 ? [] : await tx
+    .selectFrom('student_fee_charge_adjustments')
+    .select(['adjustment_type', 'amount'])
+    .where('institute_id', '=', input.instId)
+    .where('student_fee_charge_id', 'in', charges.map((c) => c.id))
+    .where('status', '=', 'APPROVED')
+    .execute();
+  const total = charges.reduce((sum, c) => sum + moneyToCents(c.amount), 0)
+    + adjustments.reduce((sum, a) => sum + (a.adjustment_type === 'DEBIT' ? 1 : -1) * moneyToCents(a.amount), 0)
+    + input.addCents;
+  await validateNormativeCap(tx, {
+    orgId: input.orgId, instId: input.instId, tradeId: Number(structure.cts_trade_id), effectiveFrom: structure.effective_from,
+    items: [{ course_year: input.courseYear, amount: centsToMoney(total) }],
+  });
+}
+
+/**
  * Private ITI fee structure total per course year cannot exceed the applicable DGT/State normative
  * fee. Uses the confirmed yearly amount when present, otherwise the cap's base annual fee.
  */

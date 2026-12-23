@@ -185,3 +185,12 @@ test('login → create institute', async ({ page, request }) => {
   await page.getByTestId('language-toggle').click();
   await expect(page.getByRole('heading', { name: 'Institutes' })).toBeVisible();
 });
+
+test('forgotten password: the sign-in page leads to the request form', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
+  await page.getByLabel('Email or mobile').fill('nobody@e2e.test');
+  await page.screenshot({ path: 'test-results/forgot-password.png' });
+  await page.getByRole('button', { name: 'Send link' }).click();
+  await expect(page.getByTestId('reset-sent')).toBeVisible();
+});

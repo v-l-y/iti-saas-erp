@@ -19,6 +19,12 @@ export const acceptBody = z.object({
   password: z.string().min(1).max(200),
 });
 
+export const forgotPasswordBody = z.object({ login: z.string().trim().min(3).max(191) });
+export const resetPasswordBody = z.object({ token: z.string().min(20).max(200), password: z.string().min(1).max(200) });
+
+/** Reset links one account can ask for in an hour. */
+const MAX_RESETS_PER_HOUR = 3;
+
 const invalidLogin = () => new AppError(401, 'INVALID_LOGIN', 'Wrong login or password');
 
 export function authRoutes(app: FastifyInstance, config: Config) {
@@ -82,6 +88,80 @@ export function authRoutes(app: FastifyInstance, config: Config) {
     await app.db.updateTable('users').set({ last_login_at: sql<Date>`UTC_TIMESTAMP()` }).where('id', '=', user.id).execute();
 
     return reply.status(200).send({ token, expiresInHours: config.SESSION_TTL_HOURS, user: { id: Number(user.id), name: user.name, userType: user.user_type } });
+  });
+
+  /**
+   * Send a password-reset link to the account's own email (or mobile). The answer is always the same, so
+   * it does not tell a stranger which logins exist. The token itself is only in the message.
+   */
+  app.post('/auth/password/forgot', async (request, reply) => {
+    const login = forgotPasswordBody.parse(request.body).login.toLowerCase();
+    const user = await app.db
+      .selectFrom('users')
+      .select(['id', 'email', 'mobile', 'password_hash', 'status', 'user_type'])
+      .where((eb) => eb.or([eb('email', '=', login), eb('mobile', '=', login)]))
+      .executeTakeFirst();
+    // Someone who never accepted an invitation has no password to reset.
+    if (user && user.status === 'ACTIVE' && user.user_type !== 'STUDENT' && user.password_hash) {
+      const { token, hash } = newToken();
+      await inTransaction(app.db, async (tx) => {
+        await tx.selectFrom('users').select('id').where('id', '=', user.id).forUpdate().execute();
+        const recent = await tx
+          .selectFrom('password_reset_tokens')
+          .select(({ fn }) => fn.countAll<number>().as('n'))
+          .where('user_id', '=', user.id)
+          .where('created_at', '>', sql<Date>`NOW() - INTERVAL 1 HOUR`)
+          .executeTakeFirstOrThrow();
+        if (Number(recent.n) >= MAX_RESETS_PER_HOUR) return;
+        await tx
+          .insertInto('password_reset_tokens')
+          .values({ user_id: user.id, token_hash: hash, expires_at: sql<Date>`UTC_TIMESTAMP() + INTERVAL ${config.PASSWORD_RESET_TTL_MINUTES} MINUTE` })
+          .execute();
+        await tx
+          .insertInto('notification_outbox')
+          .values({
+            channel: user.email ? 'EMAIL' : 'SMS',
+            recipient: (user.email ?? user.mobile)!,
+            template_code: 'PASSWORD_RESET',
+            payload: JSON.stringify({ token }),
+            send_after: sql<Date>`UTC_TIMESTAMP()`,
+          })
+          .execute();
+        await audit(tx, request, { action: 'PASSWORD_RESET_REQUESTED', entityType: 'user', entityId: Number(user.id) });
+      });
+    }
+    return reply.status(202).send({ ok: true });
+  });
+
+  /** Set a new password with a reset link; signs the account out everywhere and clears its lockout. */
+  app.post('/auth/password/reset', async (request) => {
+    const body = resetPasswordBody.parse(request.body);
+    const invalid = () => new AppError(410, 'RESET_LINK_INVALID', 'This reset link is invalid, used or expired; ask for a new one');
+    const row = await app.db
+      .selectFrom('password_reset_tokens as t')
+      .innerJoin('users as u', 'u.id', 't.user_id')
+      .select(['t.id', 't.user_id'])
+      .where('t.token_hash', '=', sha256(body.token))
+      .where('t.used_at', 'is', null)
+      .where('t.expires_at', '>', sql<Date>`UTC_TIMESTAMP()`)
+      .where('u.status', '=', 'ACTIVE')
+      .executeTakeFirst();
+    if (!row) throw invalid();
+    const problem = passwordProblem(body.password);
+    if (problem) throw new AppError(422, 'WEAK_PASSWORD', problem);
+    const passwordHash = await hashPassword(body.password);
+    const userId = Number(row.user_id);
+    await inTransaction(app.db, async (tx) => {
+      // Claim this link; using it also ends every other open link of the account.
+      const claimed = await tx.updateTable('password_reset_tokens').set({ used_at: sql<Date>`UTC_TIMESTAMP()` }).where('id', '=', row.id).where('used_at', 'is', null).executeTakeFirst();
+      if (Number(claimed.numUpdatedRows) !== 1) throw invalid();
+      await tx.updateTable('password_reset_tokens').set({ used_at: sql<Date>`UTC_TIMESTAMP()` }).where('user_id', '=', userId).where('used_at', 'is', null).execute();
+      await tx.updateTable('users').set({ password_hash: passwordHash, password_changed_at: sql<Date>`UTC_TIMESTAMP()` }).where('id', '=', userId).execute();
+      await tx.updateTable('auth_sessions').set({ revoked_at: sql<Date>`UTC_TIMESTAMP()` }).where('user_id', '=', userId).where('revoked_at', 'is', null).execute();
+      await tx.deleteFrom('login_attempts').where('user_id', '=', userId).where('succeeded', '=', 0).execute();
+      await audit(tx, request, { action: 'PASSWORD_RESET', entityType: 'user', entityId: userId });
+    });
+    return { ok: true };
   });
 
   app.post('/auth/logout', async (request, reply) => {

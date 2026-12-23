@@ -527,3 +527,182 @@ describe('refund when a trainee leaves or completes', () => {
     expect((await w.inject('POST', `${s.base}/fee-refunds`, s.accountant.token, refund)).statusCode).toBe(201);
   });
 });
+
+describe('review fixes of 23 December 2026', () => {
+  const code = (res: { json: () => { error?: { code: string } } }) => res.json().error?.code;
+  const openDrawer = (s: School) => ok('POST', `${s.base}/cash-drawers`, s.accountant.token, { opening_balance: 0 });
+  const payCash = async (s: School, accountId: number, amount: number) => (await pay(s, accountId, amount, { payment_method: 'CASH', reference_number: undefined })).json().paymentId as number;
+  async function refund(s: School, accountId: number, amount: number) {
+    const { feeRefundId } = await ok('POST', `${s.base}/fee-refunds`, s.accountant.token, { student_fee_account_id: accountId, amount, refund_method: 'CASH', reason: 'Paid too much' });
+    await ok('POST', `${s.base}/fee-refunds/${feeRefundId}/approve`, s.principal.token);
+    await ok('POST', `${s.base}/fee-refunds/${feeRefundId}/pay`, s.accountant.token);
+  }
+
+  it('does not hand the same cash back twice', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const [e, other] = [await enroll(s), await enroll(s)];
+    await openDrawer(s);
+    const paymentId = await payCash(s, e.accountId, 10000);
+    await payCash(s, other.accountId, 6000);
+    const reversal = async (id: number) => w.inject('POST', `${s.base}/fee-payment-reversals`, s.accountant.token, { original_payment_id: id, reason: 'Wrong entry' });
+    const { feePaymentReversalId } = (await reversal(paymentId)).json();
+    await ok('POST', `${s.base}/fee-payment-reversals/${feePaymentReversalId}/approve`, s.principal.token);
+    await refund(s, e.accountId, 4000);
+    // Approved before the refund was paid, so the check has to hold at the payout as well.
+    expect(code(await w.inject('POST', `${s.base}/fee-payment-reversals/${feePaymentReversalId}/execute`, s.accountant.token))).toBe('PAYMENT_ALREADY_REFUNDED');
+    await ok('POST', `${s.base}/fee-payment-reversals/${feePaymentReversalId}/cancel`, s.accountant.token);
+    expect(code(await reversal(paymentId))).toBe('PAYMENT_ALREADY_REFUNDED');
+    expect((await ok('GET', `${s.base}/cash-drawers/current`, s.accountant.token)).drawer.expected_closing_balance).toBe('12000.00');
+  });
+
+  it('still reverses a bounced cheque after a refund', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const [e, other] = [await enroll(s), await enroll(s)];
+    await openDrawer(s);
+    await payCash(s, other.accountId, 6000);
+    const cheque = (await pay(s, e.accountId, 7000, { payment_method: 'CHEQUE' })).json().paymentId as number;
+    await refund(s, e.accountId, 1000);
+    const { feePaymentReversalId } = await ok('POST', `${s.base}/fee-payment-reversals`, s.accountant.token, { original_payment_id: cheque, reason: 'Cheque bounced' });
+    await ok('POST', `${s.base}/fee-payment-reversals/${feePaymentReversalId}/approve`, s.principal.token);
+    await ok('POST', `${s.base}/fee-payment-reversals/${feePaymentReversalId}/execute`, s.accountant.token);
+    expect((await account(s, e.accountId)).balance.balance).toBe('7000.00');
+  });
+
+  it('needs a second person to approve a request, and to pay out a settlement', async () => {
+    const s = await makeSchool();
+    const { tuition } = await addStructure(s);
+    const e = await enroll(s);
+    const P = s.principal.token;
+    const refuse = async (path: string, id: number) => expect(code(await w.inject('POST', `${s.base}/${path}/${id}/approve`, P, {})), path).toBe('SELF_APPROVAL');
+
+    const { feeWaiverId } = await ok('POST', `${s.base}/fee-waivers`, P, { student_fee_account_id: e.accountId, waiver_type: 'OTHER', amount: 100, reason: 'Hardship' });
+    await refuse('fee-waivers', feeWaiverId);
+    await ok('POST', `${s.base}/fee-waivers/${feeWaiverId}/approve`, s.admin);
+    const chargeId = (await account(s, e.accountId)).charges[0].id;
+    await refuse('fee-adjustments', (await ok('POST', `${s.base}/fee-adjustments`, P, { student_fee_charge_id: chargeId, adjustment_type: 'CREDIT', amount: 10, reason: 'Rounding' })).feeAdjustmentId);
+    const { paymentId } = (await pay(s, e.accountId, 7000)).json();
+    await refuse('fee-refunds', (await ok('POST', `${s.base}/fee-refunds`, P, { student_fee_account_id: e.accountId, amount: 10, refund_method: 'UPI', reason: 'Extra' })).feeRefundId);
+    await refuse('fee-payment-reversals', (await ok('POST', `${s.base}/fee-payment-reversals`, P, { original_payment_id: paymentId, reason: 'Wrong entry' })).feePaymentReversalId);
+
+    const left = await enroll(s);
+    await pay(s, left.accountId, 6000);
+    await ok('POST', `${s.base}/enrollments/${left.enrollmentId}/withdraw`, P, { reason: 'Moved away' });
+    const { feeRefundId } = await ok('POST', `${s.base}/fee-accounts/${left.accountId}/settlement`, P, { refund_method: 'UPI' });
+    const payout = (token: string) => w.inject('POST', `${s.base}/fee-refunds/${feeRefundId}/pay`, token, { reference_number: 'U1' });
+    expect(code(await payout(P))).toBe('SELF_APPROVAL');
+    expect((await payout(s.accountant.token)).statusCode).toBe(200);
+    expect(tuition).toBeGreaterThan(0);
+  });
+
+  it('does not charge Year 1 to a trainee who joined in Year 2', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const first = await enroll(s);
+    const a = await addApproved(s);
+    const joined = await ok('POST', `${s.base}/enrollments`, s.admin, { admission_id: a.admissionId, current_course_year: 2 });
+    const confirm = await ok('POST', `${s.base}/batches/${s.batchId}/course-years/1/confirm`, s.accountant.token, { training_start_date: '2026-09-01', expected_end_date: '2027-08-30' });
+    expect(confirm.postedCharges).toBe(0);
+    expect((await account(s, joined.feeAccountId)).balance.balance).toBe('4000.00');
+    expect((await account(s, first.accountId)).balance.balance).toBe('6000.00');
+  });
+
+  it('frees the seat of a trainee deactivated at the PRN cut-off, keeping the date training ended', async () => {
+    const s = await makeSchool(1);
+    const e = await enroll(s);
+    const endedAt = new Date('2026-08-25T06:00:00Z');
+    await app.db.updateTable('enrollments').set({ status: 'DEACTIVATED', ended_at: endedAt, ended_by: s.clerk.userId, ended_reason: 'No PRN' }).where('id', '=', e.enrollmentId).execute();
+    await ok('POST', `${s.base}/enrollments/${e.enrollmentId}/withdraw`, s.clerk.token, { reason: 'Did not verify' });
+    const row = await app.db.selectFrom('enrollments').select(['status', 'ended_at']).where('id', '=', e.enrollmentId).executeTakeFirstOrThrow();
+    expect([row.status, new Date(row.ended_at!).toISOString()]).toEqual(['WITHDRAWN', endedAt.toISOString()]);
+    await ok('POST', `${s.base}/admissions/${await addDraft(s, await addStudent(s))}/submit`, s.clerk.token);
+  });
+
+  it("does not show another institute's trainee through a draft admission", async () => {
+    const s = await makeSchool();
+    const other = await makeInstitute(s.orgId, s.admin);
+    const clerk: Staff = await w.inviteAndAccept(s.orgId, s.admin, 'CLERK', other.instId);
+    const studentId = await addStudent(s);
+    const body = { student_id: studentId, batch_id: other.batchId, application_date: ADMISSION_DATE, admission_mode: 'MERIT', seat_category_id: categoryId };
+    expect(code(await w.inject('POST', `${other.base}/admissions`, clerk.token, body))).toBe('STUDENT_IN_OTHER_INSTITUTE');
+    await ok('POST', `${other.base}/admissions`, s.admin, body);
+  });
+
+  it('accepts the ITICAT roll number of a cancelled admission again, but not of an open one', async () => {
+    const s = await makeSchool();
+    const studentId = await addStudent(s);
+    const iticat = { admission_mode: 'ITICAT', iticat_roll_number: 'R100', counselling_round: 'ONLINE', seat_pool: 'OPEN' };
+    const first = await addDraft(s, studentId, iticat);
+    const again = () => w.inject('POST', `${s.base}/admissions`, s.clerk.token, { student_id: studentId, batch_id: s.batchId, application_date: ADMISSION_DATE, seat_category_id: categoryId, ...iticat });
+    const refused = await again();
+    expect([refused.statusCode, refused.json().error.details.key]).toEqual([409, 'uq_iticat_roll']);
+    await ok('POST', `${s.base}/admissions/${first}/cancel`, s.admin, { reason: 'Wrong trade' });
+    expect((await again()).statusCode).toBe(201);
+  });
+
+  it('opens a document whose file name is in Hindi', async () => {
+    const s = await makeSchool();
+    const studentId = await addStudent(s);
+    const name = 'जाति प्रमाण पत्र (1).pdf';
+    const { documentId } = await ok('POST', `/orgs/${s.orgId}/students/${studentId}/documents`, s.clerk.token, { doc_type: 'CASTE', original_name: name, mime_type: 'application/pdf', content_base64: PDF.toString('base64') });
+    const { url } = await ok('GET', `/orgs/${s.orgId}/students/${studentId}/documents/${documentId}/url`, s.clerk.token);
+    const file = await w.inject('GET', url, null);
+    expect(file.statusCode).toBe(200);
+    expect(decodeURIComponent(String(file.headers['content-disposition']).split("filename*=UTF-8''")[1]!)).toBe(name);
+  });
+
+  it('checks a corrected birth date and qualification against the open admission', async () => {
+    const s = await makeSchool();
+    const { studentId } = await addApproved(s);
+    const patch = (body: object) => w.inject('PATCH', `/orgs/${s.orgId}/students/${studentId}`, s.clerk.token, body);
+    expect(code(await patch({ date_of_birth: '2016-01-01' }))).toBe('NOT_ELIGIBLE_AGE');
+    expect(code(await patch({ sidh_highest_qualification: '8TH' }))).toBe('NOT_ELIGIBLE_QUALIFICATION');
+    expect((await patch({ date_of_birth: '2008-02-15', full_name: 'Corrected Name' })).statusCode).toBe(200);
+  });
+
+  it('counts charges added by hand towards the normative fee of a private ITI', async () => {
+    const { orgId, token: admin } = await w.onboard('TRIAL');
+    const s = { orgId, admin, ...(await makeInstitute(orgId, admin, 5, 'PRIVATE')) } as unknown as School;
+    const { tuition } = await addStructure(s); // 6000 of the 26000 allowed
+    const a = await addApproved(s);
+    const { feeAccountId } = await ok('POST', `${s.base}/enrollments`, admin, { admission_id: a.admissionId });
+    const charge = (amount: number, charge_type = 'MISC') => w.inject('POST', `${s.base}/fee-accounts/${feeAccountId}/charges`, admin, { fee_head_id: tuition, charge_type, amount, description: 'Development' });
+    expect(code(await charge(20000.01))).toBe('NORMATIVE_FEE_EXCEEDED');
+    const full = await charge(20000);
+    expect(full.statusCode).toBe(201);
+    expect((await charge(50, 'LATE_FINE')).statusCode).toBe(201);
+    const accountant: Staff = await w.inviteAndAccept(orgId, admin, 'ACCOUNTANT', s.instId);
+    const { feeAdjustmentId } = await ok('POST', `${s.base}/fee-adjustments`, accountant.token, { student_fee_charge_id: full.json().chargeId, adjustment_type: 'DEBIT', amount: 1, reason: 'More' });
+    expect(code(await w.inject('POST', `${s.base}/fee-adjustments/${feeAdjustmentId}/approve`, admin, {}))).toBe('NORMATIVE_FEE_EXCEEDED');
+  });
+
+  it('stops enrolling at the trainee limit of the plan', async () => {
+    const s = await makeSchool();
+    await app.db.updateTable('subscriptions').set({ max_students: 1 }).where('organization_id', '=', s.orgId).execute();
+    const first = await enroll(s);
+    const second = await addApproved(s);
+    const tryEnroll = () => w.inject('POST', `${s.base}/enrollments`, s.clerk.token, { admission_id: second.admissionId });
+    expect(code(await tryEnroll())).toBe('PLAN_LIMIT');
+    await ok('POST', `${s.base}/enrollments/${first.enrollmentId}/withdraw`, s.clerk.token, { reason: 'Moved away' });
+    expect((await tryEnroll()).statusCode).toBe(201);
+  });
+
+  it('pages through students and fee accounts with a total', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    for (let i = 0; i < 3; i++) await enroll(s);
+    for (const [url, key] of [[`/orgs/${s.orgId}/students?institute_id=${s.instId}&q=Student`, 'students'], [`${s.base}/fee-accounts?outstanding_only=true`, 'feeAccounts']] as const) {
+      const pages = [await ok('GET', `${url}&limit=2`, s.admin), await ok('GET', `${url}&limit=2&offset=2`, s.admin)];
+      expect(pages.map((p) => [p.total, p[key].length])).toEqual([[3, 2], [3, 1]]);
+      expect(new Set(pages.flatMap((p) => p[key].map((r: { id: number }) => r.id))).size).toBe(3);
+    }
+  });
+
+  it('answers 401 without a sign-in, whether or not the record exists', async () => {
+    const s = await makeSchool();
+    const studentId = await addStudent(s);
+    for (const id of [studentId, 99999999]) expect((await w.inject('GET', `/orgs/${s.orgId}/students/${id}`, null)).statusCode).toBe(401);
+    expect((await w.inject('GET', '/no-such-page', null)).statusCode).toBe(404);
+  });
+});

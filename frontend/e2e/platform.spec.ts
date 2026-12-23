@@ -39,6 +39,16 @@ test('platform admin → all organizations → onboard a new organization', asyn
   const row = page.getByRole('row').filter({ hasText: 'e2e-ui-society' });
   await expect(row).toBeVisible();
   await expect(row.getByRole('cell', { name: 'TRIAL', exact: true }).first()).toBeVisible();
+
+  // Renew it: after a trial the plan has to be chosen, and the customer becomes active.
+  await row.getByRole('button', { name: 'Renew' }).click();
+  await page.getByTestId('renew-plan').click();
+  await page.getByRole('option').first().click();
+  await page.getByLabel('Payment reference').fill('NEFT 123');
+  await page.screenshot({ path: 'test-results/platform-renew.png', fullPage: true });
+  await page.getByTestId('renew-form').getByRole('button', { name: 'Renew' }).click();
+  await expect(page.getByText(/is renewed until/)).toBeVisible();
+  await expect(row.getByRole('cell', { name: 'ACTIVE', exact: true }).first()).toBeVisible();
 });
 
 test('platform admin → masters → plans, trades, sessions and exam cycles', async ({ page }) => {

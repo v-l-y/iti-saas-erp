@@ -37,6 +37,8 @@ export async function createTestContext(
     routes: [
       { path: '/login', name: 'login', component: Stub },
       { path: '/accept-invitation', name: 'accept-invitation', component: Stub },
+      { path: '/forgot-password', name: 'forgot-password', component: Stub },
+      { path: '/reset-password', name: 'reset-password', component: Stub },
       { path: '/institutes', name: 'institutes', component: Stub },
       { path: '/institutes/new', name: 'institute-new', component: Stub },
       { path: '/institutes/:id/edit', name: 'institute-edit', component: Stub },

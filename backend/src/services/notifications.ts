@@ -55,7 +55,7 @@ export async function renderMessage(db: Database, config: Config, message: Outbo
       const end = payload.period_end ?? '';
       return {
         subject: `Subscription renewal for ${name}`,
-        text: `The subscription for ${name} ends on ${end}${days ? ` (${days} day(s) left)` : ''}.\n\nRenew from the platform administration screen, or contact the platform team.`,
+        text: `The subscription for ${name} ends on ${end}${days ? ` (${days} day(s) left)` : ''}.\n\nContact the platform team to renew it.`,
       };
     }
     case 'SUBSCRIPTION_EXPIRED': {
@@ -67,7 +67,7 @@ export async function renderMessage(db: Database, config: Config, message: Outbo
     }
     case 'PASSWORD_RESET': {
       const link = `${config.PUBLIC_APP_URL.replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(String(payload.token ?? ''))}`;
-      return { subject: 'Reset your password', text: `Open this link to choose a new password:\n${link}` };
+      return { subject: 'Reset your password', text: `Open this link to choose a new password:\n${link}\n\nThis link works once and expires in ${config.PASSWORD_RESET_TTL_MINUTES} minutes. If you did not ask for it, ignore this message.` };
     }
     default:
       return {

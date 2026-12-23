@@ -11,6 +11,12 @@ Status: onboarding implemented (Phase 1A); billing screens and invoices planned 
 3. An ORG_ADMIN invitation is queued in `notification_outbox` and sent by the message worker.
 4. The administrator accepts it, signs in, creates institutes (within `max_institutes`) and invites staff.
 
+## Renewal (implemented)
+
+A platform admin presses **Renew** in the customer list and chooses the plan. An organization that is not
+renewed becomes read-only when its trial ends, or `SUBSCRIPTION_GRACE_DAYS` (7) after its paid period ends.
+Invoices and online payment are not built yet; enter the payment reference by hand.
+
 ## Subscription states
 
 ```mermaid
@@ -30,7 +36,8 @@ organization is SUSPENDED or CANCELLED, the API allows reads only.
 
 ## Limits and features
 
-- `plans.max_institutes`, `max_students`, `max_users` (snapshotted on the subscription).
+- `plans.max_institutes` and `max_students` (snapshotted on the subscription) are enforced; `max_students`
+  counts trainees under training and is checked at enrollment. `max_users` is not enforced yet.
 - `plan_features` switch modules (e.g. EXAM, CERTIFICATE, SMS) and hold numeric limits.
 - `organization_usage_snapshots` records daily counts for limit checks and usage reports.
 

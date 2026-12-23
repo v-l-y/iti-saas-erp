@@ -660,8 +660,15 @@ describe('review fixes', () => {
 
     const paid = await onboard('ONE');
     const pastStart = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
-    const pastEnd = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    await app.db.updateTable('subscriptions').set({ current_period_start: pastStart, current_period_end: pastEnd }).where('organization_id', '=', paid.orgId).execute();
+    const endedDaysAgo = (days: number) => app.db
+      .updateTable('subscriptions')
+      .set({ current_period_start: pastStart, current_period_end: new Date(Date.now() - days * 86400000).toISOString().slice(0, 10) })
+      .where('organization_id', '=', paid.orgId)
+      .execute();
+    // The 7 grace days after the paid period still allow work; the 8th does not.
+    await endedDaysAgo(7);
+    expect((await app.inject({ method: 'PATCH', url: `/orgs/${paid.orgId}`, headers: auth(paid.token), payload: { display_name: 'Grace edit' } })).statusCode).toBe(200);
+    await endedDaysAgo(8);
     expect((await app.inject({ method: 'GET', url: `/orgs/${paid.orgId}`, headers: auth(paid.token) })).statusCode).toBe(200);
     const paidWrite = await app.inject({ method: 'PATCH', url: `/orgs/${paid.orgId}`, headers: auth(paid.token), payload: { display_name: 'Expired paid edit' } });
     expect(paidWrite.statusCode, paidWrite.body).toBe(403);

@@ -37,10 +37,12 @@ export function fileRoutes(app: FastifyInstance, config: Config) {
     } catch {
       throw notFound('File');
     }
-    const safeName = file.original_name.replace(/["\r\n]/g, '_');
+    // Header values allow only ASCII, so a Hindi name goes in filename* (RFC 5987) with a plain fallback.
+    const plainName = file.original_name.replace(/[^\x20-\x7e]|["\\]/g, '_');
+    const encodedName = encodeURIComponent(file.original_name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
     return reply
       .header('Content-Type', file.mime_type)
-      .header('Content-Disposition', `inline; filename="${safeName}"`)
+      .header('Content-Disposition', `inline; filename="${plainName}"; filename*=UTF-8''${encodedName}`)
       .header('X-Content-Type-Options', 'nosniff')
       .header('Cache-Control', 'private, no-store')
       .send(content);

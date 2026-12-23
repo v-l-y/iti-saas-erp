@@ -9,10 +9,12 @@ import { AppError, notFound } from '../errors.js';
 import {
   allocateToCharges,
   applyAdvance,
+  assertChargeWithinCap,
   chargeBalances,
   centsToMoney,
   moneyToCents,
   postLedger,
+  type Money,
 } from '../services/fees.js';
 import { docPrefix, nextDocumentNumber } from '../services/sequences.js';
 import {
@@ -97,6 +99,34 @@ export const reversalRequestBody = z.object({
   original_payment_id: id,
   reason: z.string().trim().min(2).max(2000),
 });
+
+/** Whoever asked for a waiver, adjustment, refund or reversal cannot also approve it. */
+function assertNotOwnRequest(requestedBy: number | bigint, userId: number): void {
+  if (Number(requestedBy) === userId) throw new AppError(403, 'SELF_APPROVAL', 'You made this request, so another person must approve it');
+}
+
+/** Money never leaves on one person's word: a request they made and approved alone is paid by someone else. */
+function assertNotAlone(row: { requested_by: number; decided_by: number | null }, userId: number): void {
+  if (Number(row.requested_by) === userId && Number(row.decided_by) === userId) {
+    throw new AppError(403, 'SELF_APPROVAL', 'You requested and approved this alone, so another person must pay it out');
+  }
+}
+
+/**
+ * Reversing a cash payment hands the cash back, so it cannot exceed what the trainee still has with the
+ * institute: money received less refunds already paid. A bounced cheque never brought money in, so
+ * non-cash reversals only leave the trainee owing it.
+ */
+async function assertCashStillHeld(db: Database | Tx, instId: number, payment: { student_fee_account_id: number; amount: Money; payment_method: string }): Promise<void> {
+  if (payment.payment_method !== 'CASH') return;
+  const accountId = Number(payment.student_fee_account_id);
+  const paid = await db.selectFrom('fee_payments').select('amount').where('institute_id', '=', instId).where('student_fee_account_id', '=', accountId).where('status', '=', 'POSTED').execute();
+  const refunded = await db.selectFrom('fee_refunds').select('amount').where('institute_id', '=', instId).where('student_fee_account_id', '=', accountId).where('status', '=', 'PAID').execute();
+  const held = paid.reduce((sum, p) => sum + moneyToCents(p.amount), 0) - refunded.reduce((sum, r) => sum + moneyToCents(r.amount), 0);
+  if (moneyToCents(moneyString(payment.amount)) > held) {
+    throw new AppError(422, 'PAYMENT_ALREADY_REFUNDED', 'Part of this money was already refunded, so the payment cannot be reversed in cash; refund the rest instead', { held: centsToMoney(held) });
+  }
+}
 
 const waiverParams = z.object({ orgId: id, instId: id, waiverId: id });
 const adjustmentParams = z.object({ orgId: id, instId: id, adjustmentId: id });
@@ -262,6 +292,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
       if (waiver.status !== 'PENDING') {
         throw new AppError(422, 'INVALID_STATUS', 'Only pending waivers can be approved', { status: waiver.status });
       }
+      assertNotOwnRequest(waiver.requested_by, user.id);
       const account = await loadFeeAccount(tx, orgId, instId, Number(waiver.student_fee_account_id), true);
       if (account.account_status !== 'OPEN') throw new AppError(422, 'ACCOUNT_CLOSED', 'Cannot apply a waiver to a closed fee account');
       const amount = moneyString(waiver.amount);
@@ -504,9 +535,10 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
       if (adj.status !== 'PENDING') {
         throw new AppError(422, 'INVALID_STATUS', 'Only pending adjustments can be approved', { status: adj.status });
       }
+      assertNotOwnRequest(adj.requested_by, user.id);
       const charge = await tx
         .selectFrom('student_fee_charges')
-        .select(['id', 'student_fee_account_id'])
+        .select(['id', 'student_fee_account_id', 'course_year', 'charge_type'])
         .where('institute_id', '=', instId)
         .where('id', '=', Number(adj.student_fee_charge_id))
         .executeTakeFirstOrThrow();
@@ -523,6 +555,9 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
           outstanding: centsToMoney(balance.outstandingCents),
           requested: amount,
         });
+      }
+      if (adj.adjustment_type === 'DEBIT' && charge.charge_type !== 'LATE_FINE') {
+        await assertChargeWithinCap(tx, { orgId, instId, accountId: Number(account.id), courseYear: Number(charge.course_year), addCents: amountCents });
       }
       await tx
         .updateTable('student_fee_charge_adjustments')
@@ -742,6 +777,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
       if (refund.status !== 'PENDING') {
         throw new AppError(422, 'INVALID_STATUS', 'Only pending refunds can be approved', { status: refund.status });
       }
+      assertNotOwnRequest(refund.requested_by, user.id);
       const account = await loadFeeAccount(tx, orgId, instId, Number(refund.student_fee_account_id), true);
       const creditCents = await accountCreditCents(tx, instId, Number(account.id));
       const amountCents = moneyToCents(moneyString(refund.amount));
@@ -860,6 +896,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
       if (refund.status !== 'APPROVED') {
         throw new AppError(422, 'INVALID_STATUS', 'Only approved refunds can be marked paid', { status: refund.status });
       }
+      assertNotAlone(refund, user.id);
       const account = await loadFeeAccount(tx, orgId, instId, Number(refund.student_fee_account_id), true);
       const amount = moneyString(refund.amount);
       const amountCents = moneyToCents(amount);
@@ -1048,6 +1085,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
         if (payment.status !== 'POSTED') {
           throw new AppError(422, 'PAYMENT_NOT_POSTED', 'Only a posted payment can be reversed', { status: payment.status });
         }
+        await assertCashStillHeld(tx, instId, payment);
         const inst = await getInstitute(tx, orgId, instId);
         const date = indianDate();
         const reversalNumber = await nextDocumentNumber(tx, {
@@ -1089,7 +1127,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
     await inTransaction(app.db, async (tx) => {
       const reversal = await tx
         .selectFrom('fee_payment_reversals')
-        .select(['id', 'status'])
+        .select(['id', 'status', 'requested_by'])
         .where('organization_id', '=', orgId)
         .where('institute_id', '=', instId)
         .where('id', '=', reversalId)
@@ -1099,6 +1137,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
       if (reversal.status !== 'PENDING') {
         throw new AppError(422, 'INVALID_STATUS', 'Only pending reversals can be approved', { status: reversal.status });
       }
+      assertNotOwnRequest(reversal.requested_by, user.id);
       await tx
         .updateTable('fee_payment_reversals')
         .set({
@@ -1210,6 +1249,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
       if (reversal.decided_by === null || reversal.decided_at === null) {
         throw new AppError(422, 'APPROVAL_REQUIRED', 'Reversal approval record is missing', { constraint: 'chk_rv_exec' });
       }
+      assertNotAlone(reversal, user.id);
       const payment = await tx
         .selectFrom('fee_payments')
         .selectAll()
@@ -1223,6 +1263,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
         throw new AppError(422, 'PAYMENT_NOT_POSTED', 'The original payment is no longer posted', { status: payment.status });
       }
       const account = await loadFeeAccount(tx, orgId, instId, Number(payment.student_fee_account_id), true);
+      await assertCashStillHeld(tx, instId, payment);
       const amount = moneyString(payment.amount);
       const amountCents = moneyToCents(amount);
       await postLedger(tx, {

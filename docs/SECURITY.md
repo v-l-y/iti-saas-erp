@@ -10,6 +10,8 @@ Protection Act, 2023 and its rules) reviewed by a qualified professional.
 | Area | Control |
 |---|---|
 | Passwords | Argon2id (19 MiB, t=2); minimum 10 characters with a letter and a digit |
+| Password reset | Single-use hashed token by email/SMS, 60 minutes, 3 an hour; the same answer for unknown logins; ends all sessions |
+| Two people for money | Whoever requests a waiver, adjustment, refund or reversal cannot approve it; whoever does both (settlement) cannot pay it out |
 | Sessions | 32-byte random bearer token; only SHA-256 stored; 12-hour expiry; revoked on logout |
 | Brute force | Locked for 15 minutes after 5 failures from one address or 20 from any addresses for one login; applies to sign-in and to invitation acceptance; every attempt logged (prune with the runbook) |
 | Tenant isolation | Composite foreign keys in the schema + `authorize()` on every organization route + tests |

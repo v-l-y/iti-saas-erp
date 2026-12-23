@@ -1173,8 +1173,15 @@ CREATE TABLE admissions (
   created_at             TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at             TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY uq_application_number (institute_id, application_number),
-  UNIQUE KEY uq_iticat_roll (institute_id, iticat_roll_number),
-  UNIQUE KEY uq_state_reg_number (state_reg_number),
+  -- One open admission per ITICAT roll number and year, and per state registration number; a rejected or
+  -- cancelled admission gives its numbers free, so the applicant can be entered again
+  live_iticat_roll       VARCHAR(40) GENERATED ALWAYS AS
+                         (CASE WHEN status NOT IN ('REJECTED','CANCELLED') THEN iticat_roll_number END) STORED,
+  application_year       SMALLINT UNSIGNED GENERATED ALWAYS AS (YEAR(application_date)) STORED,
+  live_state_reg_number  VARCHAR(40) GENERATED ALWAYS AS
+                         (CASE WHEN status NOT IN ('REJECTED','CANCELLED') THEN state_reg_number END) STORED,
+  UNIQUE KEY uq_iticat_roll (institute_id, application_year, live_iticat_roll),
+  UNIQUE KEY uq_state_reg_number (live_state_reg_number),
   UNIQUE KEY uq_admission_tenant (institute_id, id),
   UNIQUE KEY uq_admission_student (institute_id, id, student_id),
   KEY idx_admission_batch_status (institute_id, batch_id, status),
@@ -2214,4 +2221,5 @@ GROUP BY a.organization_id, a.institute_id, a.id, a.enrollment_id, a.academic_se
 -- Migrations already contained in this file (so a fresh install does not try to apply them)
 INSERT INTO schema_migrations (name, applied_at) VALUES
   ('0001_district_belongs_to_state', UTC_TIMESTAMP()),
-  ('0002_review_fixes', UTC_TIMESTAMP());
+  ('0002_review_fixes', UTC_TIMESTAMP()),
+  ('0003_reuse_cancelled_admission_numbers', UTC_TIMESTAMP());

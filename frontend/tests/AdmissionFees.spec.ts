@@ -697,3 +697,15 @@ describe('FeeReportsView', () => {
     expect(urls).toContain('/api/orgs/1/fee-reports/head-wise-collection?institute_id=10');
   });
 });
+
+describe('own requests', () => {
+  it('offers approval only for requests made by someone else', async () => {
+    const { pinia, router } = await orgAdminContext();
+    const waiver = (id: number, requested_by: number) => ({ id, waiver_number: `W${id}`, waiver_type: 'OTHER', amount: '10.00', reason: 'x', status: 'PENDING', requested_by, decided_by: null, student_name: 'S', student_code: 'C' });
+    stubFetch(() => mockResponse(200, { feeWaivers: [waiver(1, 1), waiver(2, 5)] }));
+    const wrapper = mount(FeeApprovalsView, { global: { plugins: [pinia, router] } });
+    await flushPromises();
+    expect(wrapper.text().match(/Waiting for another person to approve/g)).toHaveLength(1);
+    expect(wrapper.findAll('button').filter((b) => b.text() === 'Approve')).toHaveLength(1);
+  });
+});

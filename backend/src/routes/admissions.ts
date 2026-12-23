@@ -70,6 +70,7 @@ const studentQuery = z.object({
   q: z.string().trim().max(100).optional(),
   institute_id: id.optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
 });
 const studentParams = z.object({ orgId: id, studentId: id });
 
@@ -289,6 +290,7 @@ type StudentEligibilityRow = {
   sidh_highest_qualification: string;
 };
 
+/** Admission date inside the intake window, and the student old and qualified enough. */
 async function assertEligibility(
   db: Database | Tx,
   batch: BatchContext,
@@ -301,6 +303,10 @@ async function assertEligibility(
   if (onDate > batch.admissionEndDate) {
     throw new AppError(422, 'OUTSIDE_INTAKE_WINDOW', 'Date is after the admission window closes', { admission_start_date: batch.admissionStartDate, admission_end_date: batch.admissionEndDate });
   }
+  await assertAgeAndQualification(db, batch, student, onDate);
+}
+
+async function assertAgeAndQualification(db: Database | Tx, batch: BatchContext, student: StudentEligibilityRow, onDate: string): Promise<void> {
   const override = await db
     .selectFrom('state_trade_eligibility')
     .selectAll()
@@ -395,10 +401,39 @@ async function addEnrollmentHistory(
     .execute();
 }
 
-async function loadStudent(db: Database | Tx, orgId: number, studentId: number) {
-  const student = await db.selectFrom('students').selectAll().where('id', '=', studentId).where('organization_id', '=', orgId).executeTakeFirst();
+async function loadStudent(db: Database | Tx, orgId: number, studentId: number, lock = false) {
+  let q = db.selectFrom('students').selectAll().where('id', '=', studentId).where('organization_id', '=', orgId);
+  if (lock) q = q.forUpdate();
+  const student = await q.executeTakeFirst();
   if (!student) throw notFound('Student');
   return student;
+}
+
+/**
+ * Another institute's trainee can be admitted here (a transfer, or a new course) only by someone who may
+ * also see that trainee there; the admission shows the trainee's personal details.
+ */
+async function assertCanUseStudent(db: Database, userId: number, orgId: number, instId: number, homeInstituteId: number): Promise<void> {
+  if (homeInstituteId === instId) return;
+  const access = await loadAccess(db, userId, orgId, null);
+  const reachable = access.orgWide || access.instituteIds!.includes(homeInstituteId);
+  if (reachable && (await loadAccess(db, userId, orgId, homeInstituteId)).permissions.has('admission.view')) return;
+  throw new AppError(403, 'STUDENT_IN_OTHER_INSTITUTE', 'This trainee belongs to another institute; ask an organization administrator to create this admission');
+}
+
+/** A corrected birth date or qualification must still fit every open admission of the student. */
+async function assertStillEligible(tx: Tx, orgId: number, studentId: number, student: StudentEligibilityRow): Promise<void> {
+  const open = await tx
+    .selectFrom('admissions')
+    .select(['id', 'institute_id', 'batch_id', 'application_date', 'admission_date'])
+    .where('organization_id', '=', orgId)
+    .where('student_id', '=', studentId)
+    .where('status', 'in', ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'])
+    .execute();
+  for (const a of open) {
+    const batch = await getBatchContext(tx, orgId, Number(a.institute_id), Number(a.batch_id));
+    await assertAgeAndQualification(tx, batch, student, a.admission_date ?? a.application_date);
+  }
 }
 
 export function admissionRoutes(app: FastifyInstance, config: Config) {
@@ -425,9 +460,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
         's.created_at', 's.updated_at',
         'e.id as enrollment_id', 'e.status as enrollment_status', 'e.institute_id as enrollment_institute_id',
       ])
-      .where('s.organization_id', '=', orgId)
-      .orderBy('s.full_name')
-      .limit(query.limit ?? 50);
+      .where('s.organization_id', '=', orgId);
     if (scope !== null) q = q.where('s.home_institute_id', 'in', scope);
     if (query.q) {
       const term = `%${query.q.replace(/[%_]/g, '\\$&')}%`;
@@ -440,7 +473,9 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
         ]),
       );
     }
-    return { students: await q.execute() };
+    const { total } = await q.clearSelect().select(({ fn }) => fn.countAll<number>().as('total')).executeTakeFirstOrThrow();
+    const students = await q.orderBy('s.full_name').orderBy('s.id').limit(query.limit ?? 50).offset(query.offset ?? 0).execute();
+    return { students, total: Number(total) };
   });
 
   app.post('/orgs/:orgId/students', async (request, reply) => {
@@ -523,6 +558,15 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     if (changes.is_pwd !== undefined) patch.is_pwd = Number(changes.is_pwd);
     if (changes.apaar_consent_at !== undefined) patch.apaar_consent_at = toDateTime(changes.apaar_consent_at);
     await inTransaction(app.db, async (tx) => {
+      // Submitting and approving lock the same row, so neither can work with the old values meanwhile.
+      const current = await loadStudent(tx, orgId, studentId, true);
+      const next = {
+        date_of_birth: changes.date_of_birth ?? current.date_of_birth,
+        sidh_highest_qualification: changes.sidh_highest_qualification ?? current.sidh_highest_qualification,
+      };
+      if (next.date_of_birth !== current.date_of_birth || next.sidh_highest_qualification !== current.sidh_highest_qualification) {
+        await assertStillEligible(tx, orgId, studentId, next);
+      }
       await tx.updateTable('students').set(patch as never).where('id', '=', studentId).where('organization_id', '=', orgId).execute();
       await audit(tx, request, { organizationId: orgId, instituteId: Number(before.home_institute_id), action: 'STUDENT_UPDATED', entityType: 'student', entityId: studentId, oldData: studentView(before), newData: { ...changes, aadhaar_vault_ref: changes.aadhaar_vault_ref ? '[vault]' : changes.aadhaar_vault_ref } });
     });
@@ -780,6 +824,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     const { user } = await authorize(request, orgId, instId, 'admission.manage');
     const body = admissionBody.parse(request.body);
     const student = await loadStudent(app.db, orgId, body.student_id);
+    await assertCanUseStudent(app.db, user.id, orgId, instId, Number(student.home_institute_id));
     const batch = await getBatchContext(app.db, orgId, instId, body.batch_id);
     const applicationDate = body.application_date ?? indianDate();
     const seatPool = body.seat_pool ?? 'NOT_APPLICABLE';
@@ -897,7 +942,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       if (!['DRAFT', 'RETURNED'].includes(admission.status)) {
         throw new AppError(422, 'INVALID_STATUS', 'Only draft or returned admissions can be submitted', { status: admission.status });
       }
-      const student = await loadStudent(tx, orgId, Number(admission.student_id));
+      const student = await loadStudent(tx, orgId, Number(admission.student_id), true);
       const batch = await getBatchContext(tx, orgId, instId, Number(admission.batch_id));
       await assertEligibility(tx, batch, student, admission.application_date);
       await assertSeatAvailable(tx, batch, true, true);
@@ -935,7 +980,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       const admissionDate = body.admission_date ?? indianDate();
       const medicalFitOn = body.medical_fit_on === undefined ? admission.medical_fit_on : body.medical_fit_on;
       const medicalFileId = body.medical_certificate_file_id === undefined ? admission.medical_certificate_file_id : body.medical_certificate_file_id;
-      const student = await loadStudent(tx, orgId, Number(admission.student_id));
+      const student = await loadStudent(tx, orgId, Number(admission.student_id), true);
       const batch = await getBatchContext(tx, orgId, instId, Number(admission.batch_id), true);
       await assertEligibility(tx, batch, student, admissionDate);
       // Bihar Govt ITIs admit only after medical fitness.
@@ -1080,6 +1125,21 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     return { enrollmentId, feeAccountId: account?.accountId ?? null };
   }
 
+  /** Plan limit on trainees under training, checked under a lock so two enrollments cannot both pass. */
+  async function assertStudentLimit(tx: Tx, orgId: number): Promise<void> {
+    const sub = await tx.selectFrom('subscriptions').select('max_students').where('live_org_id', '=', orgId).forUpdate().executeTakeFirst();
+    if (!sub || sub.max_students === null) return;
+    const { n } = await tx
+      .selectFrom('enrollments')
+      .select(({ fn }) => fn.countAll<number>().as('n'))
+      .where('organization_id', '=', orgId)
+      .where('live_student_id', 'is not', null)
+      .executeTakeFirstOrThrow();
+    if (Number(n) >= sub.max_students) {
+      throw new AppError(403, 'PLAN_LIMIT', `Your plan allows ${sub.max_students} trainees under training`, { max_students: sub.max_students });
+    }
+  }
+
   app.get('/orgs/:orgId/institutes/:instId/enrollments', async (request) => {
     const { orgId, instId } = instParams.parse(request.params);
     await authorize(request, orgId, instId, 'admission.view');
@@ -1129,6 +1189,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
         .where('admission_id', '=', admission.id)
         .executeTakeFirst();
       if (existing) throw new AppError(409, 'DUPLICATE', 'An enrollment already exists for this admission', { key: 'uq_enrollment_admission' });
+      await assertStudentLimit(tx, orgId);
       const result = await createEnrollmentFromAdmission(tx, {
         orgId, instId, admission, userId: user.id, courseYear: body.current_course_year ?? 1,
       });
@@ -1268,14 +1329,16 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
         .forUpdate()
         .executeTakeFirst();
       if (!enrollment) throw notFound('Enrollment');
-      if (!['PROVISIONAL', 'ACTIVE'].includes(enrollment.status)) {
-        throw new AppError(422, 'INVALID_STATUS', 'Only provisional or active enrollments can be withdrawn', { status: enrollment.status });
+      // A trainee deactivated at the PRN cut-off still holds the seat until withdrawn.
+      if (!['PROVISIONAL', 'ACTIVE', 'DEACTIVATED'].includes(enrollment.status)) {
+        throw new AppError(422, 'INVALID_STATUS', 'Only provisional, active or deactivated enrollments can be withdrawn', { status: enrollment.status });
       }
       await tx
         .updateTable('enrollments')
         .set({
           status: 'WITHDRAWN',
-          ended_at: sql<Date>`UTC_TIMESTAMP()`,
+          // Training of a deactivated trainee ended at the cut-off; the refund rule uses that date.
+          ended_at: enrollment.ended_at ?? sql<Date>`UTC_TIMESTAMP()`,
           ended_by: user.id,
           ended_reason: body.reason,
           seat_released: release ? 1 : 0,

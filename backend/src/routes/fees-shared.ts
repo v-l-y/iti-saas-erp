@@ -226,7 +226,7 @@ export async function authorizeFlexible(
     if (access.readOnly && !permission.endsWith('.view')) {
       throw new AppError(403, 'ORGANIZATION_READ_ONLY', 'This organization is suspended; changes are not allowed');
     }
-    if (!permission.endsWith('.view') && !(await hasLiveSubscription(db, orgId))) {
+    if (!permission.endsWith('.view') && !(await hasLiveSubscription(db, orgId, request.server.subscriptionGraceDays))) {
       throw new AppError(403, 'NO_SUBSCRIPTION', 'This organization has no active subscription');
     }
     return { user, instituteId: scope };

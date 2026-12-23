@@ -29,6 +29,7 @@ export async function buildApp(config: Config, db: Database = createDatabase(con
     bodyLimit: 1024 * 1024,
   });
   app.decorate('db', db);
+  app.decorate('subscriptionGraceDays', config.SUBSCRIPTION_GRACE_DAYS);
   app.addHook('onClose', async () => db.destroy());
 
   const origins = config.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);

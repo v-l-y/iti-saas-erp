@@ -15,12 +15,16 @@ import { api } from '../api';
 import { API_BASE_URL } from '../api/client';
 import type { District, DocType, Gender, PwdCategory, Qualification, ReservationCategory, State, Student, StudentBody, StudentDocument } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
+import ListPager from '../components/ListPager.vue';
 import { useAuthStore } from '../stores/auth';
 import { formatDate } from '../format';
 
 const auth = useAuthStore();
 
+const PAGE_SIZE = 200;
 const students = ref<Student[]>([]);
+const total = ref(0);
+const offset = ref(0);
 const loading = ref(false);
 const error = ref<unknown>(null);
 const success = ref('');
@@ -88,7 +92,7 @@ const docUploading = ref(false);
 const docTypes: DocType[] = ['PHOTO', 'SIGNATURE', 'AADHAAR', 'CASTE', 'INCOME', 'RESIDENCE', 'EWS', 'PWD', 'MARKSHEET', 'TC', 'MIGRATION', 'OTHER'];
 const docTypeOptions = docTypes.map((value) => ({ value, label: value }));
 
-async function load(): Promise<void> {
+async function load(from = offset.value): Promise<void> {
   error.value = null;
   if (!auth.activeOrgId || !canView.value) {
     students.value = [];
@@ -99,9 +103,14 @@ async function load(): Promise<void> {
     const result = await api.listStudents(auth.activeOrgId, {
       q: search.value.trim() || undefined,
       institute_id: instituteId.value ?? undefined,
-      limit: 200,
+      limit: PAGE_SIZE,
+      offset: from || undefined,
     });
     students.value = result.students;
+    // The last row of the last page is gone (paid, or closed): show the page before it.
+    if (from > 0 && result.students.length === 0) return await load(Math.max(0, from - PAGE_SIZE));
+    total.value = result.total;
+    offset.value = from;
   } catch (err) {
     error.value = err;
   } finally {
@@ -376,7 +385,7 @@ watch(
     selected.value = null;
     detail.value = null;
     showForm.value = false;
-    void load();
+    void load(0);
   },
 );
 </script>
@@ -501,7 +510,7 @@ watch(
         <template #title>{{ t('Students') }}</template>
         <template #content>
           <div class="flex flex-column gap-3">
-            <form class="flex flex-wrap align-items-end gap-2" @submit.prevent="load">
+            <form class="flex flex-wrap align-items-end gap-2" @submit.prevent="load(0)">
               <div class="field m-0">
                 <label for="stu-search" class="text-sm">{{ t('Search') }}</label>
                 <InputText id="stu-search" v-model="search" :placeholder="t('Name, father, mobile or code')" />
@@ -523,6 +532,7 @@ watch(
                 </template>
               </Column>
             </DataTable>
+            <ListPager v-if="students.length > 0" :offset="offset" :count="students.length" :total="total" :page-size="PAGE_SIZE" :disabled="loading" @go="load" />
           </div>
         </template>
       </Card>

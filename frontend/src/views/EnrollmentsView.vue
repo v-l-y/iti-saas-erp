@@ -442,7 +442,7 @@ watch(
                 </form>
               </template>
 
-              <template v-if="canManage && ['PROVISIONAL', 'ACTIVE'].includes(detail.status)">
+              <template v-if="canManage && ['PROVISIONAL', 'ACTIVE', 'DEACTIVATED'].includes(detail.status)">
                 <h3 class="m-0">{{ t('Withdraw enrollment') }}</h3>
                 <form class="grid formgrid" novalidate @submit.prevent="withdraw">
                   <div class="field col-12 md:col-6">
@@ -457,7 +457,9 @@ watch(
                     <Button type="submit" severity="danger" :label="t('Withdraw')" :disabled="working" />
                   </div>
                 </form>
+              </template>
 
+              <template v-if="canManage && ['PROVISIONAL', 'ACTIVE'].includes(detail.status)">
                 <h3 class="m-0">{{ t('Transfer enrollment') }}</h3>
                 <p v-if="transferTargets.length === 0" class="m-0">{{ t('No approved admission in another institute for this student.') }}</p>
                 <form v-else class="flex flex-wrap align-items-end gap-2" novalidate @submit.prevent="transfer">

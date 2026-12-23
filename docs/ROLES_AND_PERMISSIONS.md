@@ -59,7 +59,8 @@ memberships, so it has no effect for an institute principal.
 - Nobody can revoke their own membership or change their own permission overrides.
 - Suspended or cancelled organizations keep `*.view` permissions only.
 - Separation of duties: `fees.approve` (approve waivers, refunds, reversals) is not given to
-  ACCOUNTANT, who collects money.
+  ACCOUNTANT, who collects money. Nobody can approve their own request, whatever their role
+  (`SELF_APPROVAL`), so every institute needs at least two people for these.
 
 ## Custom roles and per-person overrides
 

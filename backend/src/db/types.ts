@@ -65,6 +65,7 @@ export interface Admissions {
   allotment_reference: Generated<string | null>;
   application_date: string;
   application_number: string;
+  application_year: Generated<number | null>;
   batch_id: number;
   counselling_round: Generated<"MOP_UP" | "NOT_APPLICABLE" | "ONLINE" | "SPOT">;
   created_at: Generated<Date>;
@@ -73,6 +74,8 @@ export interface Admissions {
   id: Generated<number>;
   institute_id: number;
   iticat_roll_number: Generated<string | null>;
+  live_iticat_roll: Generated<string | null>;
+  live_state_reg_number: Generated<string | null>;
   medical_certificate_file_id: Generated<number | null>;
   medical_fit_on: Generated<string | null>;
   merit_rank: Generated<number | null>;
@@ -1060,6 +1063,8 @@ export interface StateReservationRules {
   id: Generated<number>;
   percentage: Decimal;
   reservation_category_id: Generated<number | null>;
+  scope_category_id: Generated<number | null>;
+  scope_quota_id: Generated<number | null>;
   source_reference: string;
   state_id: number;
 }

@@ -922,6 +922,8 @@ export interface FeeWaiver {
   status: ApprovalStatus;
   student_code?: string;
   student_name?: string;
+  requested_by: number;
+  decided_by: number | null;
   requested_by_name?: string;
   decided_by_name?: string | null;
   decision_reason?: string | null;
@@ -942,6 +944,8 @@ export interface FeeAdjustment {
   head_code?: string;
   head_name?: string;
   charge_description?: string;
+  requested_by: number;
+  decided_by: number | null;
   requested_by_name?: string;
   decided_by_name?: string | null;
   decision_reason?: string | null;
@@ -959,6 +963,8 @@ export interface FeeRefund {
   status: ApprovalStatus;
   student_code?: string;
   student_name?: string;
+  requested_by: number;
+  decided_by: number | null;
   requested_by_name?: string;
   decided_by_name?: string | null;
   paid_by_name?: string | null;
@@ -978,6 +984,8 @@ export interface FeePaymentReversal {
   payment_amount?: string;
   student_code?: string;
   student_name?: string;
+  requested_by: number;
+  decided_by: number | null;
   requested_by_name?: string;
   decided_by_name?: string | null;
   executed_by_name?: string | null;

@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-23 (second review)
+
+Existing databases: apply `database/migrations/0003_reuse_cancelled_admission_numbers.sql`.
+
+### Added
+- Renew a subscription from the customer list. Before this, a customer stayed read-only after the trial.
+- Forgot password: a single-use link by email or SMS.
+- Pages with totals in the lists of students and fee accounts, which silently stopped at 200 rows.
+
+### Fixed
+- Reversing a cash payment after part of it was refunded paid the refunded part a second time.
+- The person who requested a waiver, adjustment, refund or reversal could approve it alone.
+- Confirming Year 1 again charged Year 1 fees to trainees who had joined in Year 2.
+- A trainee deactivated at the PRN cut-off kept the seat for ever; they can now be withdrawn.
+- A cancelled or rejected admission blocked its ITICAT roll number and state registration number.
+- Documents with a Hindi file name could not be opened.
+- Birth date and qualification could be changed after approval to values that are not eligible.
+- Miscellaneous charges and debit adjustments could go above the normative fee of a private ITI.
+- The 7 grace days after a paid period had no effect, and the plan's trainee limit was not checked.
+
+### Security
+- Staff of one ITI could read a trainee of another ITI of the same society through a draft admission.
+- Every route except sign-in, invitation, password reset, health and signed files answers 401 without a session.
+
 ## 2026-12-23 (review fixes, attendance, backups)
 
 ### Added
@@ -124,7 +148,7 @@ findings and test gaps. Each was checked against the code and sources; fixes bel
 - `check_docs.py` read files in the system encoding (cp1252 on Windows, garbling ✓): now UTF-8.
 
 ### Tests
-- Backend 24 tests (was 17), database 58 rule tests (was 50).
+- Backend 24 tests (was 17), database rule tests: 58 at that time (was 50).
 
 
 ## 2026-12-20 (OpenAPI and runbook)

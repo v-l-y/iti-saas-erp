@@ -62,7 +62,7 @@ FROM information_schema.tables WHERE table_schema = 'iti_erp' ORDER BY mb DESC L
 | Symptom | Action |
 |---|---|
 | "Too many failed attempts" (429) | `ops unlock-login --login user@example.in` (or wait 15 minutes). Many failures from many addresses can mean an attack: check `login_attempts` first |
-| Forgot password | Confirm identity out of band (phone call to the principal / org admin), then `OPS_NEW_PASSWORD='…' ops reset-password --login user@example.in`; tell them the password by phone, ask them to change it once self-service exists. Signs out their sessions. |
+| Forgot password | They use **Forgot password?** on the sign-in page (needs `SMTP_URL` or `SMS_WEBHOOK_URL`). Without it: confirm identity out of band (phone call to the principal / org admin), then `OPS_NEW_PASSWORD='…' ops reset-password --login user@example.in`; tell them the password by phone and ask them to change it with that link later. Signs out their sessions. |
 | "Not a member" (403) | Their membership was revoked or never accepted: check below; a manager re-invites from the app (`POST /orgs/:orgId/invitations`). |
 | Invitation expired (410) | Re-invite; invitations last 72 hours. |
 

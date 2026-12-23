@@ -14,6 +14,7 @@ import { api } from '../api';
 import { CODE_MESSAGES } from '../api/errors';
 import type { Batch, Enrollment, FeeAccount, FeeAccountDetail, FeeHead, FeeSettlement } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
+import ListPager from '../components/ListPager.vue';
 import { useAuthStore } from '../stores/auth';
 import { formatDate } from '../format';
 
@@ -25,7 +26,10 @@ const canManage = computed(() => instituteId.value !== null && auth.canInInstitu
 
 const canApprove = computed(() => instituteId.value !== null && auth.canInInstitute('fees.approve', instituteId.value));
 
+const PAGE_SIZE = 200;
 const accounts = ref<FeeAccount[]>([]);
+const total = ref(0);
+const offset = ref(0);
 const loading = ref(false);
 const error = ref<unknown>(null);
 const success = ref('');
@@ -90,7 +94,7 @@ const enrollmentOptions = computed(() =>
 );
 const batchOptions = computed(() => batches.value.map((b) => ({ value: String(b.id), label: `${b.batch_code} — ${b.trade_name}` })));
 
-async function load(): Promise<void> {
+async function load(from = offset.value): Promise<void> {
   error.value = null;
   if (!auth.activeOrgId || !canView.value || instituteId.value === null) {
     accounts.value = [];
@@ -102,8 +106,13 @@ async function load(): Promise<void> {
       q: search.value.trim() || undefined,
       account_status: statusFilter.value || undefined,
       outstanding_only: outstandingOnly.value ? 'true' : undefined,
+      offset: from || undefined,
     });
     accounts.value = result.feeAccounts;
+    // The last row of the last page is gone (paid, or closed): show the page before it.
+    if (from > 0 && result.feeAccounts.length === 0) return await load(Math.max(0, from - PAGE_SIZE));
+    total.value = result.total;
+    offset.value = from;
   } catch (err) {
     error.value = err;
   } finally {
@@ -331,7 +340,7 @@ watch(
     detail.value = null;
     showOpen.value = false;
     showConfirm.value = false;
-    void load();
+    void load(0);
   },
 );
 </script>
@@ -425,7 +434,7 @@ watch(
         <template #title>{{ t('Fee accounts') }}</template>
         <template #content>
           <div class="flex flex-column gap-3">
-            <form class="flex flex-wrap align-items-end gap-2" @submit.prevent="load">
+            <form class="flex flex-wrap align-items-end gap-2" @submit.prevent="load(0)">
               <div class="field m-0">
                 <label for="fa-search" class="text-sm">{{ t('Search') }}</label>
                 <InputText id="fa-search" v-model="search" :placeholder="t('Student, code, mobile or batch')" />
@@ -452,6 +461,7 @@ watch(
               <Column :header="t('Next due')"><template #body="{ data }">{{ formatDate(data.next_due_date) }}</template></Column>
               <Column :header="t('Status')"><template #body="{ data }"><Tag :value="t(data.account_status)" :severity="data.account_status === 'OPEN' ? 'success' : 'secondary'" /></template></Column>
             </DataTable>
+            <ListPager v-if="accounts.length > 0" :offset="offset" :count="accounts.length" :total="total" :page-size="PAGE_SIZE" :disabled="loading" @go="load" />
           </div>
         </template>
       </Card>

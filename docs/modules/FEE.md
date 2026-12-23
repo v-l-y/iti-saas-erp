@@ -46,7 +46,10 @@ flowchart TD
 | One open and one executed reversal per payment | DB generated unique keys |
 | Ledger entry is one-sided | DB `chk_led_side` |
 | Cash drawer closing: expected = opening + in − out ± adjustments; difference needs a note | DB `chk_cds_close` + API |
-| Private ITI total per course year ≤ normative fee (organization templates: checked when an account opens) | API |
+| Private ITI total per course year ≤ normative fee, including charges added by hand and debit adjustments, not late fines (organization templates: checked when an account opens) | API |
+| The person who made a request cannot approve it; a settlement is paid out by someone else | API |
+| A cash payment is reversed only while its money is still held; after a partial refund, refund the rest | API |
+| Confirming a course year charges only trainees who are in that year | API |
 | Money paid in advance is allocated to charges posted later | API |
 | Fee dues do not block exams or NTC | Project decision (carried over from the earlier ERP; confirm before go-live) |
 

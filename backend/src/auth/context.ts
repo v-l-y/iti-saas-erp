@@ -18,17 +18,28 @@ declare module 'fastify' {
   }
   interface FastifyInstance {
     db: Database;
+    subscriptionGraceDays: number;
   }
 }
 
-/** Reads "Authorization: Bearer <token>" and attaches the signed-in user, if the session is live. */
+/** Routes that work without signing in. Every other route answers 401 before it looks anything up. */
+const PUBLIC_ROUTES = new Set([
+  '/health', '/auth/login', '/auth/invitations/accept', '/auth/password/forgot', '/auth/password/reset', '/files/:fileId',
+]);
+
+/** Reads "Authorization: Bearer <token>" and attaches the signed-in user; refuses the call if there is none. */
 export function registerAuth(app: FastifyInstance, config: Config) {
   app.decorateRequest('user', null);
   app.addHook('onRequest', async (request) => {
+    request.user = await signedInUser(request);
+    if (!request.user && !request.is404 && request.method !== 'OPTIONS' && !PUBLIC_ROUTES.has(request.routeOptions.url ?? '')) throw unauthorized();
+  });
+
+  async function signedInUser(request: FastifyRequest): Promise<AuthUser | null> {
     const header = request.headers.authorization;
-    if (!header?.startsWith('Bearer ')) return;
+    if (!header?.startsWith('Bearer ')) return null;
     const token = header.slice(7).trim();
-    if (!token) return;
+    if (!token) return null;
     const row = await app.db
       .selectFrom('auth_sessions as s')
       .innerJoin('users as u', 'u.id', 's.user_id')
@@ -37,8 +48,7 @@ export function registerAuth(app: FastifyInstance, config: Config) {
       .where('s.revoked_at', 'is', null)
       .where('s.expires_at', '>', sql<Date>`UTC_TIMESTAMP()`)
       .executeTakeFirst();
-    if (!row || row.status !== 'ACTIVE') return;
-    request.user = { id: Number(row.userId), name: row.name, userType: row.user_type, sessionId: Number(row.sessionId) };
+    if (!row || row.status !== 'ACTIVE') return null;
     // Touch last_seen_at at most every SESSION_TOUCH_SECONDS, so reads do not turn into writes.
     await app.db
       .updateTable('auth_sessions')
@@ -49,7 +59,8 @@ export function registerAuth(app: FastifyInstance, config: Config) {
         eb('last_seen_at', '<', sql<Date>`UTC_TIMESTAMP() - INTERVAL ${config.SESSION_TOUCH_SECONDS} SECOND`),
       ]))
       .execute();
-  });
+    return { id: Number(row.userId), name: row.name, userType: row.user_type, sessionId: Number(row.sessionId) };
+  }
 }
 
 export function requireUser(request: FastifyRequest): AuthUser {
@@ -64,11 +75,11 @@ export function requirePlatformAdmin(request: FastifyRequest): AuthUser {
 }
 
 /**
- * A subscription counts as live only while its status is live AND its paid/trial period has not
- * ended. The generated live_org_id only checks the status, and no background job changes the dates,
- * so authorization must check the dates itself.
+ * A subscription counts as live only while its status is live AND its trial, or its paid period plus
+ * the grace days, has not ended. The generated live_org_id only checks the status, and the worker may
+ * be late, so authorization must check the dates itself.
  */
-export async function hasLiveSubscription(db: Database, organizationId: number): Promise<boolean> {
+export async function hasLiveSubscription(db: Database, organizationId: number, graceDays: number): Promise<boolean> {
   const subscription = await db
     .selectFrom('subscriptions')
     .select('id')
@@ -82,7 +93,7 @@ export async function hasLiveSubscription(db: Database, organizationId: number):
         ]),
         eb.and([
           eb('status', 'in', ['ACTIVE', 'PAST_DUE']),
-          eb('current_period_end', '>=', sql<string>`UTC_DATE()`),
+          eb('current_period_end', '>=', sql<string>`UTC_DATE() - INTERVAL ${graceDays} DAY`),
         ]),
       ]),
     )
@@ -196,7 +207,7 @@ export async function authorize(
   if (access.readOnly && !permission.endsWith('.view')) {
     throw new AppError(403, 'ORGANIZATION_READ_ONLY', 'This organization is suspended; changes are not allowed');
   }
-  if (!permission.endsWith('.view') && !(await hasLiveSubscription(request.server.db, organizationId))) {
+  if (!permission.endsWith('.view') && !(await hasLiveSubscription(request.server.db, organizationId, request.server.subscriptionGraceDays))) {
     throw new AppError(403, 'NO_SUBSCRIPTION', 'This organization has no active subscription');
   }
   return { user, access };

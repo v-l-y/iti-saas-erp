@@ -41,6 +41,33 @@ describe('PlatformOrganizationsView', () => {
     expect(table.text()).toContain('2026-12-31');
   });
 
+  it('renews a trial customer on a paid plan', async () => {
+    const { pinia, router } = await createTestContext('/platform/organizations', platformAdmin());
+    const org = { id: 9, code: 'shiksha', display_name: 'Shiksha Society', status: 'TRIAL', created_at: '2026-12-01', plan_code: 'TRIAL', subscription_status: 'EXPIRED', current_period_end: '2026-12-20' };
+    const sent: unknown[] = [];
+    stubFetch((url, init) => {
+      if (url === '/api/platform/organizations') return mockResponse(200, { organizations: [org] });
+      if (url === '/api/platform/plans') return mockResponse(200, { plans });
+      if (url === '/api/platform/organizations/9/subscription/renew') {
+        sent.push(JSON.parse(String(init?.body)));
+        return mockResponse(200, { ok: true, subscription: { plan_code: 'ONE', status: 'ACTIVE', current_period_start: '2026-12-23', current_period_end: '2027-12-22' } });
+      }
+      throw new Error(`Unexpected ${url}`);
+    });
+    const wrapper = mount(PlatformOrganizationsView, { global: { plugins: [pinia, router] } });
+    await flushPromises();
+    await wrapper.findAll('button').find((b) => b.text() === 'Renew')!.trigger('click');
+    await flushPromises();
+    await wrapper.find('[data-testid="renew-form"]').trigger('submit');
+    await flushPromises();
+    expect(sent).toEqual([]); // the trial plan is not chosen by itself
+    await chooseSelect(wrapper, '[data-testid="renew-plan"]', 'ONE');
+    await wrapper.find('[data-testid="renew-form"]').trigger('submit');
+    await flushPromises();
+    expect(sent).toEqual([{ plan_code: 'ONE', expected_period_end: '2026-12-20', payment_reference: null }]);
+    expect(wrapper.find('[role="status"]').text()).toContain('2027-12-22');
+  });
+
   it('hides the list from people who are not platform administrators', async () => {
     const { pinia, router } = await createTestContext('/platform/organizations', (auth) => {
       auth.user = { id: 2, name: 'Staff', userType: 'STAFF' };

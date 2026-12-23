@@ -26,7 +26,9 @@ settings that change per circular belong to the API, inside a transaction.
 - Private ITI annual total per course year ≤ applicable normative fee (`normative_fee_yearly`, else the cap).
 - Year 2 charges posted when the batch's course year 2 is confirmed (bulk operation).
 - Allocations never exceed the payment, waiver or refund amount, or a charge's outstanding amount.
-- Refunds bounded by verified account credit; one executed reversal per payment.
+- Refunds bounded by verified account credit; one executed reversal per payment. A cash reversal is bounded by
+  the money still held (payments less refunds paid).
+- The person who requests a waiver, adjustment, refund or reversal cannot approve it.
 - Gap-free numbers from `document_sequences` with `SELECT ... FOR UPDATE` in the posting transaction.
 - Balances come only from `student_fee_ledger_entries` (view `v_fee_account_balances`).
 - Cash drawer: expected closing = opening + cash in − cash out ± adjustments; no outflow beyond cash held.

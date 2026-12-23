@@ -7,8 +7,10 @@ import { inTransaction, insertedId, type Database, type Tx } from '../db/index.j
 import { AppError, notFound } from '../errors.js';
 import {
   applyAdvance,
+  assertChargeWithinCap,
   centsToMoney,
   chargeBalances,
+  moneyToCents,
   openFeeAccount,
   postLedger,
   postStructureYearCharges,
@@ -55,6 +57,7 @@ const accountQuery = z.object({
   q: z.string().trim().max(100).optional(),
   outstanding_only: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(1000).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
 });
 
 interface EnrollmentContext {
@@ -152,9 +155,7 @@ export function registerFeeAccountRoutes(app: FastifyInstance): void {
         'v.total_debit', 'v.total_credit', 'v.balance',
       ])
       .where('a.organization_id', '=', orgId)
-      .where('a.institute_id', '=', instId)
-      .orderBy('a.created_at', 'desc')
-      .limit(query.limit ?? 200);
+      .where('a.institute_id', '=', instId);
     if (query.session_id) q = q.where('a.academic_session_id', '=', query.session_id);
     if (query.batch_id) q = q.where('a.batch_id', '=', query.batch_id);
     if (query.account_status) q = q.where('a.account_status', '=', query.account_status);
@@ -170,7 +171,9 @@ export function registerFeeAccountRoutes(app: FastifyInstance): void {
         eb('b.batch_code', 'like', term),
       ]));
     }
-    return { feeAccounts: await q.execute() };
+    const { total } = await q.clearSelect().select(({ fn }) => fn.countAll<number>().as('total')).executeTakeFirstOrThrow();
+    const feeAccounts = await q.orderBy('a.created_at', 'desc').orderBy('a.id', 'desc').limit(query.limit ?? 200).offset(query.offset ?? 0).execute();
+    return { feeAccounts, total: Number(total) };
   });
 
   app.post('/orgs/:orgId/institutes/:instId/fee-accounts', async (request, reply) => {
@@ -391,6 +394,8 @@ export function registerFeeAccountRoutes(app: FastifyInstance): void {
       if (!head) throw new AppError(422, 'UNKNOWN_FEE_HEAD', 'Fee head not found in this organization');
       if (head.status !== 'ACTIVE') throw new AppError(422, 'FEE_HEAD_INACTIVE', 'Fee head is inactive');
       const amount = moneyString(body.amount);
+      const courseYear = body.course_year ?? 1;
+      if (body.charge_type === 'MISC') await assertChargeWithinCap(tx, { orgId, instId, accountId, courseYear, addCents: moneyToCents(amount) });
       const chargedAt = toDateTime(body.charged_at) ?? new Date();
       const newId = insertedId(
         await tx
@@ -402,7 +407,7 @@ export function registerFeeAccountRoutes(app: FastifyInstance): void {
             fee_head_id: body.fee_head_id,
             source_structure_item_id: null,
             batch_course_year_id: null,
-            course_year: body.course_year ?? 1,
+            course_year: courseYear,
             charge_type: body.charge_type,
             description: body.description,
             amount,
@@ -560,6 +565,8 @@ export function registerFeeAccountRoutes(app: FastifyInstance): void {
         .where('a.batch_id', '=', batchId)
         .where('a.account_status', '=', 'OPEN')
         .where('e.status', 'in', ['PROVISIONAL', 'ACTIVE'])
+        // Someone who joined in Year 2 never owes Year 1.
+        .where('e.current_course_year', '=', courseYear)
         .orderBy('a.id')
         .execute();
 
