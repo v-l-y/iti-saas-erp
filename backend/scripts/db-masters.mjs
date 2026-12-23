@@ -1,4 +1,5 @@
-// Load the official DGT masters into a database that exists: trades, exam subjects, sessions, intakes, exam cycles.
+// Load the official masters into a database that exists: trades, exam subjects, sessions, intakes, exam cycles, the districts
+// of all States, and the State rules.
 //   npm run db:masters              (safe to run again: it adds what is missing and changes nothing)
 import 'dotenv/config';
 import { createConnection } from 'mysql2/promise';

@@ -122,6 +122,16 @@ accept "deactivated enrollment (no PRN by cut-off) with end details" \
   "UPDATE enrollments SET status = 'DEACTIVATED', ended_at = NOW(), ended_by = 1, ended_reason = 'No PRN by cut-off' WHERE id = 1"
 reject "deactivated enrollment without end details" "UPDATE enrollments SET status = 'DEACTIVATED' WHERE id = 1"
 
+echo "== Admission rules of the States"
+accept "counselling round of another State" "UPDATE admissions SET admission_mode='COUNSELLING', counselling_round='ROUND_4', seat_pool='OTHER_STATE' WHERE id=1"
+reject "counselling admission without a round" "UPDATE admissions SET admission_mode='COUNSELLING', counselling_round='NOT_APPLICABLE', seat_pool='STATE' WHERE id=1"
+reject "ITICAT admission outside the district and open seats" \
+  "UPDATE admissions SET admission_mode='ITICAT', iticat_roll_number='R1', counselling_round='ONLINE', seat_pool='STATE' WHERE id=1"
+reject "second policy row for one State" \
+  "INSERT INTO state_admission_policies(state_id,source_reference) SELECT state_id,'x' FROM state_admission_policies LIMIT 1"
+reject "same LGD code for two districts" \
+  "UPDATE districts SET lgd_code=64000 WHERE id=1; INSERT INTO districts(state_id,name,lgd_code) SELECT state_id,'Another',64000 FROM districts WHERE id=1"
+
 echo "== Attendance, formative assessment, eligibility"
 reject "attendance on a non-working day" \
   "INSERT INTO trainee_attendance(organization_id,institute_id,enrollment_id,batch_course_year_id,attendance_date,status,marked_by) VALUES(1,1,1,1,'2026-08-10','PRESENT',1)"

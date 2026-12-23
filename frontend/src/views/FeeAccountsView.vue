@@ -539,7 +539,7 @@ watch(
                 <div v-if="!settlement"><Button severity="secondary" :label="t('Check refund')" :disabled="working" @click="loadSettlement" /></div>
                 <p v-else-if="settlement.blocked_code" class="m-0" role="status">{{ t(CODE_MESSAGES[settlement.blocked_code]!) }}</p>
                 <template v-else>
-                  <p class="m-0">{{ settlement.rule === 'FULL' ? t('Left on {left}, before training started on {start}: full refund.', { left: formatDate(settlement.ended_on), start: formatDate(settlement.training_start_date) }) : t('Training had started: only refundable fee heads are returned.') }}</p>
+                  <p class="m-0">{{ settlement.rule === 'FULL' ? t('Left on {left}, before training started on {start}: full refund.', { left: formatDate(settlement.ended_on), start: formatDate(settlement.training_start_date) }) : settlement.rule === 'NOT_REFUNDABLE' ? t('This state returns the caution money of government ITIs only after completion of the training; only money above the dues is returned.') : t('Training had started: only refundable fee heads are returned.') }}</p>
                   <DataTable v-if="settlement.lines.length > 0" :value="settlement.lines">
                     <Column :header="t('Head')"><template #body="{ data }">{{ data.head_code }} — {{ data.head_name }}</template></Column>
                     <Column :header="t('Year')"><template #body="{ data }">{{ data.course_year }}</template></Column>

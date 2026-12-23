@@ -19,5 +19,6 @@ See ../../CONTRIBUTING.md.
 | `0009_two_step_sign_in.sql` | Two-step sign-in; audit rows can only name an institute of the same organization. **Apply before starting the new API** |
 | `0010_fee_limit_and_practical_fee.sql` | The normative fee grows by 5% of the base amount a year from 2024; a practical exam fee of 0 can be recorded. **Apply before starting the new API** |
 | `0011_nsqf_half_levels.sql` | NSQF levels in halves (2.5, 3.5, 4.5), as in DGT's trade list |
+| `0012_all_india.sql` | Admission rules per State, LGD codes of districts, seats and counselling rounds of other States. **Apply before starting the new API**, then run `npm run db:masters` |
 
 `npm run db:migrate` in `backend/` applies the missing files, except those whose header asks for a check first.

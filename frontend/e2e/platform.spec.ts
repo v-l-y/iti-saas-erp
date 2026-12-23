@@ -135,6 +135,8 @@ test('platform admin → masters → plans, trades, sessions and exam cycles', a
   // Percentages of a new admission year.
   await page.getByTestId('tab-reservation').click();
   const rules = page.getByTestId('reservation-rules');
+  await rules.getByRole('combobox').first().click();
+  await page.getByRole('option', { name: /Bihar/ }).click();
   await rules.getByLabel('Admission year').fill('2030');
   await rules.getByLabel('Source order reference *').fill('E2E prospectus 2030');
   await rules.getByLabel(/\(UR\)/).fill('90');
@@ -145,4 +147,25 @@ test('platform admin → masters → plans, trades, sessions and exam cycles', a
   await expect(rules.getByText('Saved.')).toBeVisible();
   await page.screenshot({ path: 'test-results/platform-reservation.png', fullPage: true });
   await page.screenshot({ path: 'test-results/platform-masters.png', fullPage: true });
+
+  // Rules of a State that has none yet: how it admits, and one more seat category.
+  await page.getByTestId('tab-states').click();
+  await expect(page.getByTestId('state-list').locator('tbody tr')).toHaveCount(36);
+  await page.getByRole('button', { name: 'Open Kerala', exact: true }).click();
+  await expect(page.getByTestId('state-policy')).toContainText('Not entered');
+  await page.screenshot({ path: 'test-results/platform-state.png', fullPage: true });
+  await page.getByTestId('edit-policy').click();
+  await page.getByTestId('mf-medical_rule').click();
+  await page.getByRole('option', { name: 'All ITIs', exact: true }).click();
+  await page.getByTestId('mf-source_reference').fill('E2E prospectus');
+  await page.screenshot({ path: 'test-results/platform-state-form.png', fullPage: true });
+  await page.getByTestId('master-form').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByTestId('state-policy')).toContainText('All ITIs');
+  await page.getByRole('button', { name: 'Add seat category' }).click();
+  await page.getByTestId('mf-code').fill('E2E-CAT');
+  await page.getByTestId('mf-name').fill('E2E category');
+  await page.getByTestId('mf-sidh_category').click();
+  await page.getByRole('option', { name: 'OBC', exact: true }).click();
+  await page.getByTestId('master-form').getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByTestId('state-categories')).toContainText('E2E-CAT');
 });

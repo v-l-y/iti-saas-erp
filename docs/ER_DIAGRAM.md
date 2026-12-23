@@ -25,6 +25,7 @@ erDiagram
   districts {
     int id PK
     smallint state_id FK
+    smallint lgd_code
   }
   organizations {
     bigint id PK
@@ -85,6 +86,9 @@ erDiagram
     varchar dgt_trade_code
     enum status
   }
+  state_admission_policies {
+    smallint state_id FK
+  }
   state_trade_eligibility {
     smallint state_id FK
     bigint cts_trade_id FK
@@ -141,6 +145,7 @@ erDiagram
     bigint id PK
     smallint state_id FK
   }
+  states ||--o{ state_admission_policies : "state_id"
   states ||--o{ state_trade_eligibility : "state_id"
   cts_trades ||--o{ state_trade_eligibility : "cts_trade_id"
   cts_trades ||--o{ trade_subjects : "cts_trade_id"

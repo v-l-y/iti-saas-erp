@@ -56,13 +56,14 @@ flowchart TD
 ## Refund when a trainee leaves or completes
 
 Project decision (2026-12-22, kept on 2026-12-23 at the project owner's request to decide). No Bihar DET rule for this
-was found; if DET names one, it wins. Some states are stricter: Delhi government ITIs return caution money only after successful
-completion ([fee page](https://itijaffarpur.delhi.gov.in/itijaffarpur/fee-structure)).
+was found; if DET names one, it wins. A State can be stricter: government ITIs of Delhi return caution money only after successful
+completion ([fee page](https://itijaffarpur.delhi.gov.in/itijaffarpur/fee-structure)). This is `caution_money_rule` in Platform masters > States.
 
 | When the enrollment ended | What goes back |
 |---|---|
 | Before the Year 1 training start date (Indian date) | Everything paid |
 | On or after that date, on transfer or PRN deactivation, or when the training period is over | Fee heads marked refundable (caution money), less unpaid dues |
+| Before completion, in a government ITI of a State with `AFTER_COMPLETION` | Only money above the dues |
 
 - Waived amounts are never refunded. Money paid above the dues always goes back.
 - **Settle and refund** on the fee account shows the amounts first. A person with `fees.approve`

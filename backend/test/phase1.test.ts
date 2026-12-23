@@ -507,8 +507,8 @@ describe('reference seeds', () => {
       .select(({ fn }) => fn.countAll<number>().as('n')).where('s.code', '=', 'BR').executeTakeFirstOrThrow();
     expect(Number(districts.n)).toBe(38);
     const split = await app.db
-      .selectFrom('state_reservation_rules').select(({ fn }) => fn.sum<string>('percentage').as('total'))
-      .where('admission_year', '=', 2026).where('reservation_category_id', 'is not', null).executeTakeFirstOrThrow();
+      .selectFrom('state_reservation_rules as r').innerJoin('states as s', 's.id', 'r.state_id').select(({ fn }) => fn.sum<string>('r.percentage').as('total'))
+      .where('s.code', '=', 'BR').where('r.admission_year', '=', 2026).where('r.reservation_category_id', 'is not', null).executeTakeFirstOrThrow();
     expect(Number(split.total)).toBe(100);
   });
 });

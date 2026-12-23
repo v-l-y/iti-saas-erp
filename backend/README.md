@@ -9,7 +9,7 @@ Node.js 22 + TypeScript, Fastify 5, Kysely on MySQL 8. The database schema in
 cp .env.example .env              # set DATABASE_URL
 npm install
 npm run db:setup                  # creates the database from schema.sql + seeds + DGT masters (refuses a non-empty DB)
-                                  # seeds: roles, states, Bihar districts and reservation, TRIAL plan
+                                  # seeds: roles, states, Bihar districts and reservation, TRIAL plan; masters: all other districts and State rules
 npm run db:masters                # DGT masters into a database that exists; adds only what is missing
 npm run demo                      # trial only: one made-up ITI with trainees, fees, marks and results
 PLATFORM_ADMIN_PASSWORD='...' npm run create-platform-admin -- --email you@example.in
@@ -97,6 +97,8 @@ specification is [docs/openapi.json](../docs/openapi.json).
 | Masters | GET | `/masters/intakes` | signed in |
 | Masters | GET | `/masters/exam-cycles` | signed in |
 | Masters | GET | `/masters/reservation-categories` | signed in |
+| Masters | GET | `/masters/horizontal-quotas` | signed in |
+| Masters | GET | `/masters/admission-policy` | signed in |
 | Masters | GET | `/masters/normative-fees` | signed in |
 
 Built-in roles (`database/seeds/001_permissions_roles.sql`): ORG_ADMIN, ORG_VIEWER (organization-wide);

@@ -57,6 +57,30 @@ All modules are built. What is still **Planned** waits for an answer listed in [
 | Admitted only after being declared medically fit | [S4] | API (government ITIs) | `admissions.medical_fit_on` |
 | Govt ITI fee varies by category (SC/ST ₹20/month; others ₹70–₹50/month), ₹500 refundable caution deposit — undated DET page; confirm current amounts | [S4] | API (fee structure per category); confirm the current amounts with DET | `fee_structures.reservation_category_id` |
 
+## Admission in the other States and Union Territories
+
+DGT sets the trades, age, qualification, dates, attendance, marks and exams for all of India. Reservation, counselling,
+residence, medical fitness and caution money are decided by each State. They are data (`state_admission_policies`,
+`state_reservation_rules`, `horizontal_quotas`, `state_trade_eligibility`; editor in Platform masters > States). A rule is
+entered only with an official source and is **never copied from Bihar**. Where nothing is entered, the API refuses nothing
+on that point and the admission form says so.
+
+| State | Loaded with `npm run db:masters` | Not loaded | Source |
+|---|---|---|---|
+| Bihar | All (section above) | — | [S4], [S7] |
+| Delhi | Percentages of 2026 (SC 15, ST 7.5, OBC 27, EWS 10; UR 40.5 is what remains), quotas, no residence rule, medical fitness for government ITIs, age 18 in DST units, caution money only after completion | — | [S34] |
+| Goa | Residence certificate, medical fitness for government ITIs, age 16 for Drone Technician | Percentages (cut off in the file). Caution money: returned after completion or on leaving within one month; the software has no such rule, so the usual refund rule applies | [S35] |
+| Telangana, Odisha | Seat categories and quotas; percentages of 2024 as a note only | Percentages and rules of 2026 | [S36], [S37] |
+| West Bengal | Authority and portal | Percentages and rules | [S38] |
+| The other 30 | Districts and the categories UR, EWS, OBC, SC, ST | Percentages and rules | — |
+
+| Rule | Status | Where |
+|---|---|---|
+| ITICAT only for ITIs in Bihar | API | `assertCounselling` in `admissions.ts` |
+| Counselling needs a round (rounds 1 to 6, online, mop-up, spot) | DB | `chk_adm_counselling` |
+| Residence, medical fitness and DST age as the State says | API | `state_admission_policies` |
+| 791 districts with LGD codes. They come from an open table built on the LGD, not from the LGD site itself | Data (`database/masters/003`) | `districts.lgd_code` |
+
 ## Affiliation (Affiliation Norms 2025, [S8])
 
 | Rule | Clause | Status | Where |
@@ -170,5 +194,10 @@ All accessed 18–20 December 2026.
 | S31 | DGT, Detailed Guidelines regarding AITT April 2026 (6-month trades) | https://dgt.gov.in/sites/default/files/2026-04/Detailed-Guidelines-Regarding-AITT-April-2026-(6-month)_0.pdf |
 | S32 | DGT, CTS 2026 Training Calendar with Annexures (08.05.2026) | https://dgt.gov.in/sites/default/files/2026-05/CTS-2026%20Training%20Calendar%20with%20Annexures_08_05_2026_Revised.pdf |
 | S33 | DGT, CTS Mains Schedule 2026, Revision 2.0 | https://dgt.gov.in/sites/default/files/2026-05/CTS-Mains-Schedule-2026-Rev-2.pdf |
+| S34 | DTTE Delhi, online admission 2026 and fee structure 2026-27 | https://itijaffarpur.delhi.gov.in/sites/default/files/inline-files/202606052129558876.pdf |
+| S35 | DSDE Goa, ITI Prospectus 2026-27 | https://dsde.goa.gov.in/wp-content/uploads/2026/06/iti-prospectus-26-27-compressed.pdf |
+| S36 | Telangana, ITI Prospectus 2024 | https://iti.telangana.gov.in/pdf2024/Prospectus-2024.pdf |
+| S37 | Odisha (SAMS), ITI Common Prospectus 2024 | https://skill.samsodisha.gov.in/CP/ITICP_2024.pdf |
+| S38 | DVET West Bengal, admission notice of 12.06.2026 | https://dvet.wb.gov.in/notice/notice_download/36a16a2505369e0c922b6ea7a23a56d2 |
 
-S21 to S33 were accessed on 23 December 2026. S23, S32 and S33 are the source of the official masters in `database/masters/`.
+S21 to S38 were accessed on 23 December 2026. S23, S32 and S33 are the source of the official masters in `database/masters/`.

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-23 (all India)
+
+Existing databases: `npm run backup`, then `npm run db:migrate` (migration `0012`) and `npm run db:masters` in `backend/`.
+
+### Added
+- ITIs of every State and Union Territory: 791 districts with LGD codes, and seat categories for each State.
+- Platform masters > States: how a State admits, its seat categories, quotas, districts and entry rules of trades.
+- Official rules of Delhi (2026) and part of Goa's. A State without an official source has no rule, and nothing is refused.
+- Counselling rounds 1 to 6, seats for the State and for other States, and the quota in the admission form.
+
+### Changed
+- Residence, medical fitness, DST age and caution money follow the State of the ITI. Bihar works as before.
+- ITICAT can be chosen only for an ITI in Bihar.
+- The Reservation screen no longer opens with Bihar; choose the State first.
+- A quota can be used in an admission even if the State has not published its percentage.
+
 ## 2026-12-23 (official masters, trial data, review)
 
 Existing databases: `npm run backup`, then `npm run db:migrate` (migration `0011`) and `npm run db:masters` in `backend/`.
@@ -338,7 +354,7 @@ findings and test gaps. Each was checked against the code and sources; fixes bel
 ## 2026-12-20
 
 ### Added
-- Multi-institute SaaS schema (94 tables) for MySQL 8, checked against DGT AITT 2026 guidelines,
+- Multi-institute SaaS schema (95 tables) for MySQL 8, checked against DGT AITT 2026 guidelines,
   SIDH trainee upload rules, NIMS orders, Affiliation Norms 2025, DGT normative fee order
   (06.04.2022) and Bihar ITICAT/DET rules.
 - Database rule tests (49) with sample data; CI workflows for MySQL 8.0 and MariaDB 10.11.

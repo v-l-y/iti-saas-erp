@@ -115,16 +115,16 @@ async function assertCategoryAndQuota(
   }
   const rules = await db
     .selectFrom('state_reservation_rules')
-    .select(['reservation_category_id', 'horizontal_quota_id'])
+    .select('reservation_category_id')
     .where('state_id', '=', stateId)
     .where('admission_year', '=', admissionYear)
     .execute();
-  if (rules.length === 0) return; // state has not published rules for this year in the masters
-  const matches = quotaId !== null
-    ? rules.some((r) => r.horizontal_quota_id !== null && Number(r.horizontal_quota_id) === quotaId)
-    : rules.some((r) => r.horizontal_quota_id === null && r.reservation_category_id !== null && Number(r.reservation_category_id) === categoryId);
+  const categories = rules.filter((r) => r.reservation_category_id !== null);
+  if (categories.length === 0) return; // the prospectus of this year is not entered yet
+  // The percentage of a quota is often not published, so a quota only has to be one of the state (checked above).
+  const matches = categories.some((r) => Number(r.reservation_category_id) === categoryId);
   if (!matches) {
-    throw new AppError(422, 'RESERVATION_RULE_MISMATCH', 'Seat category / horizontal quota is not in the state reservation rules for this admission year');
+    throw new AppError(422, 'RESERVATION_RULE_MISMATCH', 'The seat category is not in the state reservation rules for this admission year');
   }
 }
 
@@ -164,8 +164,8 @@ const admissionFields = {
   merit_rank: z.number().int().min(1).max(10_000_000).nullish(),
   seat_category_id: id,
   horizontal_quota_id: id.nullish(),
-  seat_pool: z.enum(['DISTRICT', 'OPEN', 'DIRECT', 'MANAGEMENT', 'NOT_APPLICABLE']).optional(),
-  counselling_round: z.enum(['ONLINE', 'MOP_UP', 'SPOT', 'NOT_APPLICABLE']).optional(),
+  seat_pool: z.enum(['DISTRICT', 'OPEN', 'DIRECT', 'MANAGEMENT', 'NOT_APPLICABLE', 'STATE', 'OTHER_STATE']).optional(),
+  counselling_round: z.enum(['ONLINE', 'MOP_UP', 'SPOT', 'NOT_APPLICABLE', 'ROUND_1', 'ROUND_2', 'ROUND_3', 'ROUND_4', 'ROUND_5', 'ROUND_6']).optional(),
   allotment_reference: z.string().trim().max(80).nullish(),
   seat_district_id: id.nullish(),
   medical_fit_on: isoDate.nullish(),
@@ -239,6 +239,11 @@ interface BatchContext {
   instituteStateId: number;
   instituteOwnership: 'GOVT' | 'PRIVATE';
   stateCode: string;
+  trainingMode: 'REGULAR' | 'DST';
+  /** From state_admission_policies; null: no rule of this State is known. */
+  domicileRule: 'NOT_SET' | 'NOT_REQUIRED' | 'CERTIFICATE' | 'COUNSELLING_SEATS' | null;
+  medicalRule: 'NOT_SET' | 'NOT_REQUIRED' | 'GOVT_ITI' | 'ALL_ITI' | null;
+  dstMinAgeYears: number | null;
   misCode: string;
 }
 
@@ -251,6 +256,7 @@ async function getBatchContext(db: Database | Tx, orgId: number, instId: number,
     .innerJoin('academic_sessions as s', 's.id', 'i.academic_session_id')
     .innerJoin('institutes as inst', (j) => j.onRef('inst.id', '=', 'b.institute_id').onRef('inst.organization_id', '=', 'b.organization_id'))
     .innerJoin('states as st', 'st.id', 'inst.state_id')
+    .leftJoin('state_admission_policies as pol', 'pol.state_id', 'inst.state_id')
     .select([
       'b.id as batchId', 'b.institute_id as instituteId', 'b.trade_unit_id as tradeUnitId', 'b.seat_capacity as batchCapacity',
       't.id as tradeId', 't.name as tradeName', 't.trade_type as tradeType', 't.duration_months as durationMonths',
@@ -258,7 +264,8 @@ async function getBatchContext(db: Database | Tx, orgId: number, instId: number,
       'i.id as intakeId', 'i.academic_session_id as sessionId', 'i.admission_start_date as admissionStartDate',
       'i.admission_end_date as admissionEndDate', 'i.age_cutoff_date as ageCutoffDate', 'i.prn_cutoff_date as prnCutoffDate',
       's.session_year as sessionYear', 'inst.state_id as instituteStateId', 'inst.ownership as instituteOwnership',
-      'inst.mis_code as misCode', 'st.code as stateCode',
+      'inst.mis_code as misCode', 'st.code as stateCode', 'u.training_mode as trainingMode',
+      'pol.domicile_rule as domicileRule', 'pol.medical_rule as medicalRule', 'pol.dst_min_age_years as dstMinAgeYears',
     ])
     .where('b.id', '=', batchId)
     .where('b.institute_id', '=', instId)
@@ -325,7 +332,8 @@ async function assertAgeAndQualification(db: Database | Tx, batch: BatchContext,
     .where('state_id', '=', batch.instituteStateId)
     .where('cts_trade_id', '=', batch.tradeId)
     .executeTakeFirst();
-  const minAge = override?.min_age_years === null || override?.min_age_years === undefined ? batch.minAgeYears : Number(override.min_age_years);
+  let minAge = override?.min_age_years === null || override?.min_age_years === undefined ? batch.minAgeYears : Number(override.min_age_years);
+  if (batch.trainingMode === 'DST' && batch.dstMinAgeYears !== null) minAge = Math.max(minAge, Number(batch.dstMinAgeYears));
   const minQual = override?.min_qualification ?? batch.minQualification;
   const cutoff = batch.ageCutoffDate ?? onDate;
   const age = ageOn(student.date_of_birth, cutoff);
@@ -350,15 +358,32 @@ async function assertTenthSubjects(db: Database | Tx, batch: BatchContext, subje
   throw new AppError(422, 'NOT_ELIGIBLE_SCIENCE', `${batch.tradeName} needs class 10 with Science and Mathematics${rule === 'SCIENCE_MATHS' ? '' : ', or a vocational subject of the same sector'}`, { rule });
 }
 
-/** Seats filled through Bihar's ITICAT counselling are for permanent residents of Bihar (prospectus 2026, section 5). */
-function isBiharCounselling(batch: BatchContext, admissionMode: string): boolean {
-  return batch.stateCode === 'BR' && (admissionMode === 'ITICAT' || admissionMode === 'COUNSELLING');
+/** Seats of the State's counselling are for its residents where the State says so (Bihar: ITICAT prospectus 2026, section 5). */
+function isResidentsSeat(batch: BatchContext, admissionMode: string): boolean {
+  return batch.domicileRule === 'COUNSELLING_SEATS' && (admissionMode === 'ITICAT' || admissionMode === 'COUNSELLING');
+}
+
+/** ITICAT is the entrance test of Bihar. Its counselling has district and open seats; other States name their own pools. */
+function assertCounselling(stateCode: string, a: { admission_mode: string; iticat_roll_number?: string | null; counselling_round: string; seat_pool: string }): void {
+  if (a.admission_mode === 'ITICAT' && stateCode !== 'BR') {
+    throw new AppError(422, 'ITICAT_ONLY_BIHAR', 'ITICAT is the entrance test of Bihar; choose Counselling or Merit for an ITI of another state');
+  }
+  if (a.admission_mode === 'ITICAT' && !a.iticat_roll_number) {
+    throw new AppError(422, 'ITICAT_ROLL_REQUIRED', 'ITICAT admissions need the ITICAT roll number', { constraint: 'chk_adm_iticat' });
+  }
+  if (a.admission_mode !== 'ITICAT' && a.admission_mode !== 'COUNSELLING') return;
+  if (a.counselling_round === 'NOT_APPLICABLE') {
+    throw new AppError(422, 'COUNSELLING_DETAILS_REQUIRED', 'Counselling admissions need the counselling round', { constraint: 'chk_adm_counselling' });
+  }
+  if (stateCode === 'BR' && !['DISTRICT', 'OPEN'].includes(a.seat_pool)) {
+    throw new AppError(422, 'COUNSELLING_DETAILS_REQUIRED', 'ITICAT / counselling admissions need a counselling round and a DISTRICT or OPEN seat pool', { constraint: 'chk_adm_counselling' });
+  }
 }
 
 function assertDomicile(batch: BatchContext, admissionMode: string, domicileStateId: number | null): void {
-  if (!isBiharCounselling(batch, admissionMode)) return;
-  if (domicileStateId === null) throw new AppError(422, 'DOMICILE_REQUIRED', 'Enter the domicile state of the student first; ITICAT seats are for permanent residents of Bihar');
-  if (Number(domicileStateId) !== batch.instituteStateId) throw new AppError(422, 'NOT_DOMICILED', 'ITICAT seats are for permanent residents of Bihar');
+  if (!isResidentsSeat(batch, admissionMode)) return;
+  if (domicileStateId === null) throw new AppError(422, 'DOMICILE_REQUIRED', 'Enter the domicile state of the student first; these seats are for permanent residents of the state of the ITI');
+  if (Number(domicileStateId) !== batch.instituteStateId) throw new AppError(422, 'NOT_DOMICILED', 'These seats are for permanent residents of the state of the ITI');
 }
 
 interface ChecklistRow {
@@ -378,13 +403,13 @@ async function documentChecklist(
 ): Promise<ChecklistRow[]> {
   const student = await db.selectFrom('students').select('is_pwd').where('id', '=', admission.student_id).executeTakeFirstOrThrow();
   const category = await db.selectFrom('reservation_categories').select(['code', 'sidh_category']).where('id', '=', admission.seat_category_id).executeTakeFirstOrThrow();
-  const quota = admission.horizontal_quota_id === null ? undefined : await db.selectFrom('horizontal_quotas').select('code').where('id', '=', admission.horizontal_quota_id).executeTakeFirst();
+  const quota = admission.horizontal_quota_id === null ? undefined : await db.selectFrom('horizontal_quotas').select('is_disability').where('id', '=', admission.horizontal_quota_id).executeTakeFirst();
   const needed: [string, boolean][] = [
     ['MARKSHEET', true],
     ['CASTE', ['SC', 'ST', 'OBC'].includes(category.sidh_category)],
     ['EWS', category.code === 'EWS'],
-    ['PWD', Boolean(student.is_pwd) || quota?.code === 'DQ'],
-    ['RESIDENCE', isBiharCounselling(batch, admission.admission_mode)],
+    ['PWD', Boolean(student.is_pwd) || Boolean(quota?.is_disability)],
+    ['RESIDENCE', batch.domicileRule === 'CERTIFICATE' || isResidentsSeat(batch, admission.admission_mode)],
   ];
   const documents = await db.selectFrom('student_documents').select(['doc_type', 'status']).where('student_id', '=', admission.student_id).execute();
   const statusOf = (type: string): ChecklistRow['status'] => {
@@ -895,13 +920,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     const applicationDate = body.application_date ?? indianDate();
     const seatPool = body.seat_pool ?? 'NOT_APPLICABLE';
     const counsellingRound = body.counselling_round ?? 'NOT_APPLICABLE';
-    if (body.admission_mode === 'ITICAT' && !body.iticat_roll_number) {
-      throw new AppError(422, 'ITICAT_ROLL_REQUIRED', 'ITICAT admissions need the ITICAT roll number', { constraint: 'chk_adm_iticat' });
-    }
-    if ((body.admission_mode === 'ITICAT' || body.admission_mode === 'COUNSELLING') &&
-      (counsellingRound === 'NOT_APPLICABLE' || !['DISTRICT', 'OPEN'].includes(seatPool))) {
-      throw new AppError(422, 'COUNSELLING_DETAILS_REQUIRED', 'ITICAT / counselling admissions need a counselling round and a DISTRICT or OPEN seat pool', { constraint: 'chk_adm_counselling' });
-    }
+    assertCounselling(batch.stateCode, { ...body, seat_pool: seatPool, counselling_round: counsellingRound });
     if (seatPool === 'DISTRICT' && !body.seat_district_id) {
       throw new AppError(422, 'SEAT_DISTRICT_REQUIRED', 'District seat pool needs the seat district', { constraint: 'chk_adm_district_pool' });
     }
@@ -994,6 +1013,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
         changes.horizontal_quota_id === undefined ? (before.horizontal_quota_id === null ? null : Number(before.horizontal_quota_id)) : changes.horizontal_quota_id,
         nextBatch.sessionYear,
       );
+      assertCounselling(nextBatch.stateCode, { ...before, ...changes });
       await tx.updateTable('admissions').set(changes).where('id', '=', admissionId).execute();
       await audit(tx, request, { organizationId: orgId, instituteId: instId, action: 'ADMISSION_UPDATED', entityType: 'admission', entityId: admissionId, oldData: before, newData: changes });
     });
@@ -1059,9 +1079,9 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       if (admission.trainee_type !== 'PRIVATE') await assertNotCertified(tx, orgId, Number(admission.student_id), batch.tradeId);
       if (admission.trainee_type === 'PRIVATE') await assertPrivateCandidate(tx, instId, batch.instituteOwnership);
       await assertDstMou(tx, instId, batch.tradeUnitId, admissionDate);
-      // Bihar Govt ITIs admit only after medical fitness.
-      if (batch.instituteOwnership === 'GOVT' && batch.stateCode === 'BR' && !medicalFitOn) {
-        throw new AppError(422, 'MEDICAL_FITNESS_REQUIRED', 'Bihar government ITIs need a medical fitness date before approval');
+      const needsMedical = batch.medicalRule === 'ALL_ITI' || (batch.medicalRule === 'GOVT_ITI' && batch.instituteOwnership === 'GOVT');
+      if (needsMedical && !medicalFitOn) {
+        throw new AppError(422, 'MEDICAL_FITNESS_REQUIRED', 'This state needs a medical fitness date before approval');
       }
       const pending = (await documentChecklist(tx, batch, admission)).filter((d) => d.required && d.status !== 'VERIFIED').map((d) => d.doc_type);
       if (pending.length > 0 && !body.missing_documents_reason) {
