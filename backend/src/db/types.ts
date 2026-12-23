@@ -1443,6 +1443,8 @@ export interface Users {
   email_verified_at: Generated<Date | null>;
   id: Generated<number>;
   last_login_at: Generated<Date | null>;
+  mfa_enabled_at: Generated<Date | null>;
+  mfa_last_step: Generated<number | null>;
   mfa_secret_enc: Generated<Buffer | null>;
   mobile: Generated<string | null>;
   name: string;

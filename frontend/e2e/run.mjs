@@ -149,6 +149,8 @@ async function main() {
         env: {
           ...process.env,
           NODE_ENV: 'test',
+          RATE_LIMIT_PER_MINUTE: '0',
+          MFA_SECRET_KEY: 'only-for-the-throwaway-e2e-database',
           PORT: String(backendPort),
           DATABASE_URL: databaseUrl,
           OUTBOX_DRY_RUN: 'true',

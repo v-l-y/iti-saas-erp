@@ -141,6 +141,10 @@ export const api = {
   login: (body: LoginBody) => request<LoginResult>('/auth/login', { method: 'POST', body, auth: false }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
   me: () => request<MeResponse>('/auth/me'),
+  stepUp: (body: { password: string; code?: string }) => request<{ ok: true; minutes: number }>('/auth/step-up', { method: 'POST', body }),
+  setupMfa: (password: string) => request<{ secret: string; uri: string }>('/auth/mfa/setup', { method: 'POST', body: { password } }),
+  enableMfa: (code: string) => request<{ ok: true }>('/auth/mfa/enable', { method: 'POST', body: { code } }),
+  disableMfa: (body: { password: string; code: string }) => request<{ ok: true }>('/auth/mfa/disable', { method: 'POST', body }),
   acceptInvitation: (body: AcceptInvitationBody) =>
     request<{ userId: number; organizationId: number }>('/auth/invitations/accept', {
       method: 'POST',
@@ -324,6 +328,9 @@ export const api = {
     request<{ studentId: number; studentCode: string }>(`/orgs/${orgId}/students`, { method: 'POST', body }),
   getStudent: (orgId: number, studentId: number) =>
     request<{ student: Student; documents: StudentDocument[] }>(`/orgs/${orgId}/students/${studentId}`),
+  exportStudent: (orgId: number, studentId: number) => request<Record<string, unknown>>(`/orgs/${orgId}/students/${studentId}/export`),
+  eraseStudent: (orgId: number, studentId: number, reason: string) =>
+    request<{ ok: true }>(`/orgs/${orgId}/students/${studentId}/erase`, { method: 'POST', body: { reason } }),
   updateStudent: (orgId: number, studentId: number, body: Partial<StudentBody>) =>
     request<{ ok: true }>(`/orgs/${orgId}/students/${studentId}`, { method: 'PATCH', body }),
   uploadStudentDocument: (orgId: number, studentId: number, body: StudentDocumentBody) =>

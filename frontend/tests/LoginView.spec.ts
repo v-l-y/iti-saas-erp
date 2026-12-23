@@ -85,4 +85,29 @@ describe('LoginView', () => {
     expect(wrapper.find('[data-testid="form-error"]').text()).toContain('Enter your email or mobile number');
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('asks for the code of the app when two-step sign-in is on', async () => {
+    const { pinia, router } = await createTestContext('/login');
+    const sent: unknown[] = [];
+    stubFetch((url, init) => {
+      if (url === '/api/auth/login') {
+        const body = JSON.parse(String(init?.body)) as { code?: string };
+        sent.push(body);
+        return body.code ? mockResponse(200, { token: 'session-token' }) : mockResponse(401, { error: { code: 'MFA_REQUIRED', message: 'x' } });
+      }
+      if (url === '/api/auth/me') return mockResponse(200, meBody);
+      return mockResponse(200, { institutes: [] });
+    });
+    const wrapper = mount(LoginView, { global: { plugins: [pinia, router] } });
+    await wrapper.find('#login-id').setValue('admin@example.in');
+    await wrapper.find('#login-password').setValue('Strong-pass-2026');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="form-error"]').exists()).toBe(false);
+    await wrapper.find('#login-code').setValue('123456');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(sent.at(-1)).toEqual({ login: 'admin@example.in', password: 'Strong-pass-2026', code: '123456' });
+    expect(router.currentRoute.value.path).toBe('/institutes');
+  });
 });

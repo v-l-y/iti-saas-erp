@@ -10,6 +10,7 @@ import Tag from 'primevue/tag';
 import Toolbar from 'primevue/toolbar';
 import { useAuthStore } from '../stores/auth';
 import LanguageToggle from './LanguageToggle.vue';
+import StepUpDialog from './StepUpDialog.vue';
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -193,7 +194,7 @@ async function onLogout(): Promise<void> {
             </div>
 
             <div class="flex flex-column text-sm">
-              <span class="font-semibold">{{ auth.user?.name }}</span>
+              <RouterLink :to="{ name: 'account' }" class="font-semibold" :title="t('My account')">{{ auth.user?.name }}</RouterLink>
               <span v-if="roleSummary" class="text-sm">{{ roleSummary }}</span>
             </div>
 
@@ -204,8 +205,10 @@ async function onLogout(): Promise<void> {
       </Toolbar>
     </header>
 
+    <StepUpDialog />
+
     <main class="w-full px-3 py-4 md:px-5">
-      <Card v-if="auth.memberships.length === 0 && !showPlatform">
+      <Card v-if="auth.memberships.length === 0 && !showPlatform && route.name !== 'account'">
         <template #content>
           <div class="flex flex-column gap-3 align-items-start">
             <h1 class="m-0">{{ t('No organization access') }}</h1>

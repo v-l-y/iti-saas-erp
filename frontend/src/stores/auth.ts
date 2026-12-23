@@ -103,6 +103,7 @@ export const useAuthStore = defineStore('auth', () => {
       id: me.user.id,
       name: me.user.name,
       userType: me.user.userType as UserType,
+      mfaEnabled: me.user.mfaEnabled,
     };
     memberships.value = me.memberships;
     initialized.value = true;
@@ -159,11 +160,16 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function login(loginId: string, password: string): Promise<void> {
-    const result = await api.login({ login: loginId, password });
+  async function login(loginId: string, password: string, code?: string): Promise<void> {
+    const result = await api.login({ login: loginId, password, ...(code ? { code } : {}) });
     if (!result.token) throw new Error('The server did not return a session token');
     applySession(result.token);
     await applyMe();
+  }
+
+  /** After two-step sign-in was turned on or off. */
+  function setMfaEnabled(enabled: boolean): void {
+    if (user.value) user.value.mfaEnabled = enabled;
   }
 
   async function logout(): Promise<void> {
@@ -222,6 +228,7 @@ export const useAuthStore = defineStore('auth', () => {
     restore,
     login,
     logout,
+    setMfaEnabled,
     selectOrganization,
     selectInstitute,
     clearSession,

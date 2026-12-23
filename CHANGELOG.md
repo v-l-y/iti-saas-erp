@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-23 (security)
+
+Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` (migration `0009`).
+
+### Added
+- Two-step sign-in with an authenticator app, under **My account**. Set `MFA_SECRET_KEY` on the server first.
+- The password is asked again for approvals, refunds, reversals, settlement, roles and permissions, a customer's status,
+  and a person's data, when it was entered more than 15 minutes ago (`STEP_UP_MINUTES`).
+- Limits on requests per address (`RATE_LIMIT_PER_MINUTE`), and an optional virus scan of uploads (`CLAMAV_ADDRESS`).
+- A copy of everything stored about a person, and erasure of a person who was never enrolled.
+- `ops disable-mfa` for a lost phone.
+
+### Changed
+- The worker deletes sign-in records, ended sessions and sent messages after 400 days (`LOG_RETENTION_DAYS`).
+
 ## 2026-12-23 (admission rules)
 
 Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` (migration `0008`).

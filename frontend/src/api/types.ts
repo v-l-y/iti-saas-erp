@@ -34,6 +34,7 @@ export interface User {
   id: number;
   name: string;
   userType: UserType;
+  mfaEnabled?: boolean;
 }
 
 export interface LoginResult {

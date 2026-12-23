@@ -8,6 +8,7 @@ import Card from 'primevue/card';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
 import Tag from 'primevue/tag';
+import { ApiError } from '../api/errors';
 import FormAlert from '../components/FormAlert.vue';
 import LanguageToggle from '../components/LanguageToggle.vue';
 import { useAuthStore } from '../stores/auth';
@@ -18,6 +19,9 @@ const router = useRouter();
 
 const loginId = ref('');
 const password = ref('');
+const code = ref('');
+/** The account has two-step sign-in: the password was right, now the code of the app is needed. */
+const needsCode = ref(false);
 const busy = ref(false);
 const error = ref<unknown>(null);
 
@@ -31,11 +35,20 @@ async function onSubmit(): Promise<void> {
     error.value = new Error(t('Enter your email or mobile number and your password.'));
     return;
   }
+  if (needsCode.value && !/^\d{6}$/.test(code.value.trim())) {
+    error.value = new Error(t('Enter the 6-digit code of your authenticator app'));
+    return;
+  }
   busy.value = true;
   try {
-    await auth.login(loginId.value.trim(), password.value);
+    await auth.login(loginId.value.trim(), password.value, needsCode.value ? code.value.trim() : undefined);
     await router.replace(redirectTarget.value);
   } catch (err) {
+    code.value = '';
+    if (err instanceof ApiError && err.code === 'MFA_REQUIRED') {
+      needsCode.value = true;
+      return;
+    }
     error.value = err;
   } finally {
     busy.value = false;
@@ -89,6 +102,12 @@ async function onSubmit(): Promise<void> {
                 autocomplete="current-password"
                 fluid
               />
+            </div>
+
+            <div v-if="needsCode" class="field m-0">
+              <label for="login-code">{{ t('Code of your authenticator app') }}</label>
+              <InputText id="login-code" v-model="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" autofocus fluid />
+              <small>{{ t('Two-step sign-in is on for this account. Lost the phone? Ask your administrator.') }}</small>
             </div>
 
             <Button type="submit" :label="busy ? t('Signing in…') : t('Sign in')" :disabled="busy" fluid />

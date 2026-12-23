@@ -10,8 +10,12 @@ export function toCsv(rows: Cell[][]): string {
 }
 
 export function downloadCsv(name: string, rows: Cell[][]): void {
+  downloadText(name, toCsv(rows), 'text/csv');
+}
+
+export function downloadText(name: string, text: string, type: string): void {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }));
+  link.href = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
   link.download = name;
   link.click();
   URL.revokeObjectURL(link.href);

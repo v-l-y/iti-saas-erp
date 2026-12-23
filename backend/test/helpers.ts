@@ -13,6 +13,8 @@ export function testConfig(): Config {
     NODE_ENV: 'test',
     DATABASE_URL: `${base.replace(/\/$/, '')}/${TEST_DB}`,
     LOGIN_MAX_FAILURES: '5',
+    RATE_LIMIT_PER_MINUTE: '0',
+    MFA_SECRET_KEY: 'test-secret-key-of-two-step-sign-in',
     OUTBOX_DRY_RUN: 'true',
     UPLOAD_DIR: join(tmpdir(), 'iti-erp-test-uploads'),
   });

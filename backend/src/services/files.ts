@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { connect } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
 import type { Config } from '../config.js';
 import { AppError } from '../errors.js';
@@ -15,6 +16,31 @@ export function detectFileType(content: Buffer): 'application/pdf' | 'image/jpeg
   if (content.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
   if (content.subarray(0, 4).toString('latin1') === 'RIFF' && content.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
   return null;
+}
+
+const SCAN_TIMEOUT_MS = 30_000;
+
+/**
+ * Ask clamd (ClamAV) about a file: its INSTREAM command over a Unix socket path or host:port. Without an answer
+ * the upload is refused, so a stopped scanner does not let files through unseen.
+ */
+async function findVirus(address: string, content: Buffer): Promise<boolean> {
+  const unavailable = () => new AppError(503, 'SCANNER_UNAVAILABLE', 'The virus scanner does not answer; try again later');
+  const answer = await new Promise<string>((resolveAnswer, reject) => {
+    const [host, port] = address.split(':');
+    const socket = address.startsWith('/') ? connect(address) : connect(Number(port), host!);
+    let text = '';
+    socket.setTimeout(SCAN_TIMEOUT_MS, () => socket.destroy(new Error('timeout')));
+    socket.on('data', (chunk) => { text += chunk.toString('latin1'); });
+    socket.on('error', reject);
+    socket.on('close', () => resolveAnswer(text));
+    const size = Buffer.alloc(4);
+    size.writeUInt32BE(content.length);
+    socket.write(Buffer.concat([Buffer.from('zINSTREAM\0'), size, content, Buffer.alloc(4)]));
+  }).catch(() => { throw unavailable(); });
+  if (/ FOUND/.test(answer)) return true;
+  if (/ OK/.test(answer)) return false;
+  throw unavailable();
 }
 
 export function isInside(root: string, path: string): boolean {
@@ -34,6 +60,7 @@ export async function storeUpload(config: Config, folder: string, originalName: 
   if (content.length > config.MAX_UPLOAD_BYTES) throw new AppError(422, 'FILE_TOO_LARGE', `Files are limited to ${config.MAX_UPLOAD_BYTES} bytes`);
   const mimeType = detectFileType(content);
   if (!mimeType) throw new AppError(422, 'UNSUPPORTED_FILE_TYPE', 'Upload a PDF, JPEG, PNG or WEBP file');
+  if (config.CLAMAV_ADDRESS && (await findVirus(config.CLAMAV_ADDRESS, content))) throw new AppError(422, 'VIRUS_FOUND', 'The virus scanner refused this file');
   const sha256 = createHash('sha256').update(content).digest('hex');
   const safeExt = extname(originalName).replace(/[^.A-Za-z0-9]/g, '').slice(0, 12);
   const storageKey = `${folder}/${sha256}-${randomUUID()}${safeExt}`;

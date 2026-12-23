@@ -5,6 +5,7 @@
  *   npm run ops -- revoke-sessions --login user@example.in
  *   npm run ops -- revoke-sessions --all                           (signs everyone out)
  *   npm run ops -- unlock-login --login user@example.in
+ *   npm run ops -- disable-mfa --login user@example.in            (lost phone: check who is asking first)
  *   npm run ops -- set-org-status --org shiksha-society --status SUSPENDED --reason "Unpaid invoice"
  *
  * Every command writes an audit_logs row with action OPS_*.
@@ -97,6 +98,16 @@ try {
       console.log(`Cleared ${cleared} failed attempts for ${login}.`);
       break;
     }
+    case 'disable-mfa': {
+      const user = await findUser(db, opt('login') ?? fail('--login is required'));
+      await db.transaction().execute(async (tx) => {
+        await tx.updateTable('users').set({ mfa_secret_enc: null, mfa_enabled_at: null, mfa_last_step: null }).where('id', '=', user.id).execute();
+        await tx.updateTable('auth_sessions').set({ revoked_at: sql<Date>`UTC_TIMESTAMP()` }).where('user_id', '=', user.id).where('revoked_at', 'is', null).execute();
+        await log(tx, 'OPS_MFA_DISABLED', 'user', user.id, null, {});
+      });
+      console.log(`Two-step sign-in is off for ${user.name}; their sessions were signed out.`);
+      break;
+    }
     case 'set-org-status': {
       const code = opt('org') ?? fail('--org <code> is required');
       const status = opt('status') as 'TRIAL' | 'ACTIVE' | 'SUSPENDED' | 'CANCELLED' | undefined;
@@ -113,7 +124,7 @@ try {
       break;
     }
     default:
-      fail('Commands: reset-password, revoke-sessions, unlock-login, set-org-status (see the comment at the top of src/cli/ops.ts)');
+      fail('Commands: reset-password, revoke-sessions, unlock-login, disable-mfa, set-org-status (see the comment at the top of src/cli/ops.ts)');
   }
 } finally {
   await db.destroy();

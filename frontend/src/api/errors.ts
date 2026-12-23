@@ -247,6 +247,17 @@ export const CODE_MESSAGES: Record<string, string> = {
   TRANSFER_NOT_ALLOWED: 'DGT allows no change of ITI for admissions of the extended period; an exception needs an order',
   TRANSFER_TOO_LATE: 'A transfer is possible only up to the 25th week of the training year; an exception needs an order',
   TRANSFER_NEEDED: 'This admission is dated after the closing date; it can be used only for the transfer of a trainee',
+  MFA_REQUIRED: 'Enter the 6-digit code of your authenticator app',
+  STEP_UP_REQUIRED: 'Enter your password again for this action',
+  ADMISSION_OPEN: 'Reject or cancel the open application of this person first',
+  MFA_CODE_WRONG: 'The code is wrong or was used already; wait for the next one',
+  WRONG_PASSWORD: 'The password is wrong',
+  SCANNER_UNAVAILABLE: 'The virus scanner does not answer; try again later',
+  VIRUS_FOUND: 'The virus scanner refused this file',
+  RECORDS_MUST_BE_KEPT: 'This person was enrolled; training, exam and fee records must be kept',
+  RATE_LIMITED: 'Too many requests. Wait a minute and try again.',
+  MFA_NOT_CONFIGURED: 'Two-step sign-in is not set up on this server',
+  MFA_ALREADY_ON: 'Two-step sign-in is on already; turn it off first to change the phone',
 };
 
 export interface DescribedError {

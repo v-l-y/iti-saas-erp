@@ -7,10 +7,13 @@ import { inTransaction, insertedId } from '../db/index.js';
 import { AppError } from '../errors.js';
 import { requireUser } from './context.js';
 import { hashPassword, newToken, passwordProblem, sha256, verifyPassword } from './crypto.js';
+import { assertNotLocked, recordAttempt } from './lockout.js';
+import { authenticatorCode, checkCode, codeError } from './second-step.js';
 
 export const loginBody = z.object({
   login: z.string().trim().min(3).max(191), // email or 10-digit mobile
   password: z.string().min(1).max(200),
+  code: authenticatorCode.optional(), // two-step sign-in
 });
 
 export const acceptBody = z.object({
@@ -25,54 +28,32 @@ export const resetPasswordBody = z.object({ token: z.string().min(20).max(200), 
 /** Reset links one account can ask for in an hour. */
 const MAX_RESETS_PER_HOUR = 3;
 
+/** Checking a password costs much more than other calls, so one address gets fewer of them. */
+const signInLimit = (config: Config) => ({ rateLimit: { max: Math.max(1, Math.ceil(config.RATE_LIMIT_PER_MINUTE / 20)) } });
+
 const invalidLogin = () => new AppError(401, 'INVALID_LOGIN', 'Wrong login or password');
 
 export function authRoutes(app: FastifyInstance, config: Config) {
-  /**
-   * Lock a login after too many recent failures. Counting per identifier + IP stops one source from
-   * guessing; the higher per-identifier ceiling stops guessing spread over many IPs. A stranger can
-   * therefore no longer lock someone out with 5 requests from one address.
-   */
-  async function assertNotLocked(login: string, ip: string) {
-    const window = sql<Date>`UTC_TIMESTAMP() - INTERVAL ${config.LOGIN_WINDOW_MINUTES} MINUTE`;
-    const row = await app.db
-      .selectFrom('login_attempts')
-      .select(({ fn }) => [
-        fn.countAll<number>().as('total'),
-        fn.sum<number>(sql`CASE WHEN ip_address = ${ip} THEN 1 ELSE 0 END`).as('fromIp'),
-      ])
-      .where('login_identifier', '=', login)
-      .where('succeeded', '=', 0)
-      .where('attempted_at', '>', window)
-      .executeTakeFirstOrThrow();
-    if (Number(row.fromIp ?? 0) >= config.LOGIN_MAX_FAILURES || Number(row.total) >= config.LOGIN_MAX_FAILURES_PER_LOGIN) {
-      throw new AppError(429, 'TOO_MANY_ATTEMPTS', `Too many failed attempts. Try again in ${config.LOGIN_WINDOW_MINUTES} minutes.`);
-    }
-  }
-
-  async function recordAttempt(login: string, userId: number | bigint | null, ip: string, ok: boolean, reason: string | null) {
-    await app.db
-      .insertInto('login_attempts')
-      .values({ login_identifier: login, user_id: userId === null ? null : Number(userId), ip_address: ip, succeeded: ok ? 1 : 0, failure_reason: ok ? null : reason })
-      .execute();
-  }
-
-  app.post('/auth/login', async (request, reply) => {
+  app.post('/auth/login', { config: signInLimit(config) }, async (request, reply) => {
     const body = loginBody.parse(request.body);
     const login = body.login.toLowerCase();
 
     const ip = request.ip.slice(0, 45);
-    await assertNotLocked(login, ip);
+    await assertNotLocked(app.db, config, login, ip);
 
     const user = await app.db
       .selectFrom('users')
-      .select(['id', 'name', 'password_hash', 'status', 'user_type'])
+      .select(['id', 'name', 'password_hash', 'status', 'user_type', 'mfa_secret_enc', 'mfa_enabled_at'])
       .where((eb) => eb.or([eb('email', '=', login), eb('mobile', '=', login)]))
       .executeTakeFirst();
 
     const ok = !!user && user.status === 'ACTIVE' && (await verifyPassword(user.password_hash, body.password));
-    await recordAttempt(login, user ? user.id : null, ip, ok, !user ? 'UNKNOWN_USER' : user.status !== 'ACTIVE' ? 'USER_NOT_ACTIVE' : 'WRONG_PASSWORD');
+    const problem = ok ? await checkCode(app.db, config, user, body.code) : null;
+    // Asking for the code is not a failure of the person who signs in.
+    if (problem === 'MISSING') throw codeError(problem);
+    await recordAttempt(app.db, login, user ? user.id : null, ip, ok && !problem, !user ? 'UNKNOWN_USER' : user.status !== 'ACTIVE' ? 'USER_NOT_ACTIVE' : problem ? 'WRONG_CODE' : 'WRONG_PASSWORD');
     if (!ok || !user) throw invalidLogin();
+    if (problem) throw codeError(problem);
 
     const { token, hash } = newToken();
     await app.db
@@ -83,6 +64,7 @@ export function authRoutes(app: FastifyInstance, config: Config) {
         ip_address: ip,
         user_agent: request.headers['user-agent']?.slice(0, 255) ?? null,
         expires_at: sql<Date>`UTC_TIMESTAMP() + INTERVAL ${config.SESSION_TTL_HOURS} HOUR`,
+        step_up_until: sql<Date>`UTC_TIMESTAMP() + INTERVAL ${config.STEP_UP_MINUTES} MINUTE`,
       })
       .execute();
     await app.db.updateTable('users').set({ last_login_at: sql<Date>`UTC_TIMESTAMP()` }).where('id', '=', user.id).execute();
@@ -94,7 +76,7 @@ export function authRoutes(app: FastifyInstance, config: Config) {
    * Send a password-reset link to the account's own email (or mobile). The answer is always the same, so
    * it does not tell a stranger which logins exist. The token itself is only in the message.
    */
-  app.post('/auth/password/forgot', async (request, reply) => {
+  app.post('/auth/password/forgot', { config: signInLimit(config) }, async (request, reply) => {
     const login = forgotPasswordBody.parse(request.body).login.toLowerCase();
     const user = await app.db
       .selectFrom('users')
@@ -134,7 +116,7 @@ export function authRoutes(app: FastifyInstance, config: Config) {
   });
 
   /** Set a new password with a reset link; signs the account out everywhere and clears its lockout. */
-  app.post('/auth/password/reset', async (request) => {
+  app.post('/auth/password/reset', { config: signInLimit(config) }, async (request) => {
     const body = resetPasswordBody.parse(request.body);
     const invalid = () => new AppError(410, 'RESET_LINK_INVALID', 'This reset link is invalid, used or expired; ask for a new one');
     const row = await app.db
@@ -222,7 +204,7 @@ export function authRoutes(app: FastifyInstance, config: Config) {
     }
 
     return {
-      user: { id: user.id, name: user.name, userType: user.userType },
+      user: { id: user.id, name: user.name, userType: user.userType, mfaEnabled: user.mfaEnabled },
       memberships: rows.map((r) => ({
         membershipId: Number(r.membershipId),
         organization: { id: Number(r.organizationId), name: r.organizationName, status: r.organizationStatus },
@@ -237,7 +219,7 @@ export function authRoutes(app: FastifyInstance, config: Config) {
    * Accept an invitation: creates the user (or reuses an existing one with the same email/mobile,
    * in which case the existing password must be given), and activates the membership.
    */
-  app.post('/auth/invitations/accept', async (request, reply) => {
+  app.post('/auth/invitations/accept', { config: signInLimit(config) }, async (request, reply) => {
     const body = acceptBody.parse(request.body);
     const invite = await app.db
       .selectFrom('invitations')
@@ -270,9 +252,9 @@ export function authRoutes(app: FastifyInstance, config: Config) {
       // Same throttling as /auth/login, so the invitation cannot be used to guess the account's password.
       const loginId = (invite.email ?? invite.mobile)!;
       const ip = request.ip.slice(0, 45);
-      await assertNotLocked(loginId, ip);
+      await assertNotLocked(app.db, config, loginId, ip);
       if (!(await verifyPassword(existing.password_hash, body.password))) {
-        await recordAttempt(loginId, existing.id, ip, false, 'INVITE_WRONG_PASSWORD');
+        await recordAttempt(app.db, loginId, existing.id, ip, false, 'INVITE_WRONG_PASSWORD');
         throw new AppError(401, 'INVALID_LOGIN', 'You already have an account; enter its current password to accept');
       }
     }

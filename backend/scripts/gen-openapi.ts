@@ -8,6 +8,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { acceptBody, forgotPasswordBody, loginBody, resetPasswordBody } from '../src/auth/routes.js';
+import { confirmBody, mfaEnableBody, mfaSetupBody } from '../src/auth/second-step.js';
 import { createInstitute, updateInstitute } from '../src/routes/institutes.js';
 import { admissionBody, admissionUpdate, approveBody, batchBody, completeBody, documentBody, documentUpdate, enrollBody, rejectBody, returnBody, studentBody, studentUpdate, transferBody, verificationBody, withdrawBody } from '../src/routes/admissions.js';
 import { feeHeadBody, feeHeadUpdate, feeStructureBody, feeStructureCopyBody, feeStructureUpdate } from '../src/routes/fee-setup.js';
@@ -28,6 +29,7 @@ import { certificateBody, certificateCancelBody, certificateHandOverBody, certif
 import { affiliationEventBody, affiliationEventStatusBody, assignmentBody, assignmentUpdate, complianceRecordBody, complianceRemoveBody, gradingBody, mouBody, mouFileBody, mouStatusBody, mouUpdate, nimsBody, relieveBody, staffMemberBody, staffMemberUpdate } from '../src/routes/compliance.js';
 import { billingReasonBody, invoiceBody, invoicePaymentBody, orgStatusBody } from '../src/routes/billing.js';
 import { notificationRuleBody } from '../src/routes/notifications.js';
+import { eraseBody } from '../src/routes/privacy.js';
 
 type Json = Record<string, unknown>;
 
@@ -63,7 +65,7 @@ const paths: Json = {
       tags: ['Auth'], summary: 'Sign in with email or 10-digit mobile', security: [],
       requestBody: body(loginBody, { login: 'admin@example.in', password: 'Strong-pass-2026' }),
       description: 'Locked for 15 minutes after 5 failures from one address or 20 from any addresses.',
-      responses: { ...ok('Session created', { $ref: '#/components/schemas/LoginResponse' }), '401': err(['INVALID_LOGIN']), '429': err(['TOO_MANY_ATTEMPTS']), '422': err(['VALIDATION']) },
+      responses: { ...ok('Session created', { $ref: '#/components/schemas/LoginResponse' }), '401': err(['INVALID_LOGIN', 'MFA_REQUIRED', 'MFA_CODE_WRONG']), '429': err(['TOO_MANY_ATTEMPTS', 'RATE_LIMITED']), '422': err(['VALIDATION']) },
     },
   },
   '/auth/logout': {
@@ -94,6 +96,34 @@ const paths: Json = {
       tags: ['Auth'], summary: 'Set a new password with a reset link; signs the account out everywhere', security: [],
       requestBody: body(resetPasswordBody, { token: '<from the message>', password: 'Strong-pass-2027' }),
       responses: { ...ok('Changed', { type: 'object', properties: { ok: { type: 'boolean' } } }), '410': err(['RESET_LINK_INVALID']), '422': err(['VALIDATION', 'WEAK_PASSWORD']) },
+    },
+  },
+  '/auth/mfa/setup': {
+    post: {
+      tags: ['Auth'], summary: 'Start two-step sign-in: a new key for the authenticator app', security: secured,
+      requestBody: body(mfaSetupBody, { password: 'Strong-pass-2026' }),
+      responses: { ...ok('Key', { type: 'object', properties: { secret: { type: 'string' }, uri: { type: 'string' } } }), '409': err(['MFA_ALREADY_ON']), '422': err(['VALIDATION', 'WRONG_PASSWORD']), '503': err(['MFA_NOT_CONFIGURED']) },
+    },
+  },
+  '/auth/mfa/enable': {
+    post: {
+      tags: ['Auth'], summary: 'Turn two-step sign-in on with the first code', security: secured,
+      requestBody: body(mfaEnableBody, { code: '123456' }),
+      responses: { ...ok('On', { type: 'object', properties: { ok: { type: 'boolean' } } }), '409': err(['MFA_ALREADY_ON']), '422': err(['VALIDATION', 'MFA_CODE_WRONG']) },
+    },
+  },
+  '/auth/mfa/disable': {
+    post: {
+      tags: ['Auth'], summary: 'Turn two-step sign-in off', security: secured,
+      requestBody: body(confirmBody, { password: 'Strong-pass-2026', code: '123456' }),
+      responses: { ...ok('Off', { type: 'object', properties: { ok: { type: 'boolean' } } }), '422': err(['VALIDATION', 'WRONG_PASSWORD', 'MFA_REQUIRED', 'MFA_CODE_WRONG']) },
+    },
+  },
+  '/auth/step-up': {
+    post: {
+      tags: ['Auth'], summary: 'Password again, before sensitive actions', security: secured,
+      requestBody: body(confirmBody, { password: 'Strong-pass-2026' }),
+      responses: { ...ok('Open', { type: 'object', properties: { ok: { type: 'boolean' }, minutes: { type: 'integer' } } }), '422': err(['VALIDATION', 'WRONG_PASSWORD', 'MFA_REQUIRED', 'MFA_CODE_WRONG']) },
     },
   },
   '/platform/organizations/{orgId}/subscription/renew': {
@@ -313,6 +343,8 @@ const routes: [string, string, string, string, z.ZodType?][] = [
   ['post', '/orgs/:orgId/students', 'Admissions', "Add a trainee; the student code is numbered automatically", studentBody],
   ['get', '/orgs/:orgId/students/:studentId', 'Admissions', "One student with details"],
   ['patch', '/orgs/:orgId/students/:studentId', 'Admissions', "Change the student", studentUpdate],
+  ['get', '/orgs/:orgId/students/:studentId/export', 'Admissions', 'Everything stored about one person as JSON, for a request of the person. Needs the password again'],
+  ['post', '/orgs/:orgId/students/:studentId/erase', 'Admissions', 'Erase the personal data of a person who was never enrolled (reason). Needs the password again', eraseBody],
   ['post', '/orgs/:orgId/students/:studentId/documents', 'Admissions', "Upload a document (base64)", documentBody],
   ['get', '/orgs/:orgId/students/:studentId/documents', 'Admissions', "List documents"],
   ['patch', '/orgs/:orgId/students/:studentId/documents/:docId', 'Admissions', "Change the document", documentUpdate],
@@ -499,7 +531,7 @@ const spec = {
       Me: {
         type: 'object',
         properties: {
-          user: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' }, userType: { type: 'string' } } },
+          user: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' }, userType: { type: 'string' }, mfaEnabled: { type: 'boolean' } } },
           memberships: {
             type: 'array',
             items: {

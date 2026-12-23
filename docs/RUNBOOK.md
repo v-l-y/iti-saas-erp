@@ -63,6 +63,7 @@ FROM information_schema.tables WHERE table_schema = 'iti_erp' ORDER BY mb DESC L
 |---|---|
 | "Too many failed attempts" (429) | `ops unlock-login --login user@example.in` (or wait 15 minutes). Many failures from many addresses can mean an attack: check `login_attempts` first |
 | Forgot password | They use **Forgot password?** on the sign-in page (needs `SMTP_URL` or `SMS_WEBHOOK_URL`). Without it: confirm identity out of band (phone call to the principal / org admin), then `OPS_NEW_PASSWORD='…' ops reset-password --login user@example.in`; tell them the password by phone and ask them to change it with that link later. Signs out their sessions. |
+| Lost phone with two-step sign-in | Be sure who is asking (call the number you know, not the one that called), then `ops disable-mfa --login user@example.in`. They turn it on again under **My account** |
 | "Not a member" (403) | Their membership was revoked or never accepted: check below; a manager re-invites from the app (`POST /orgs/:orgId/invitations`). |
 | Invitation expired (410) | Re-invite; invitations last 72 hours. |
 
@@ -170,8 +171,12 @@ WHERE attempted_at > UTC_TIMESTAMP() - INTERVAL 1 DAY ORDER BY id DESC LIMIT 200
 SELECT created_at, user_id, action, entity_type, entity_id, ip_address FROM audit_logs
 WHERE created_at > UTC_TIMESTAMP() - INTERVAL 1 DAY ORDER BY id DESC LIMIT 200;
 ```
-4. Assess whose personal data was exposed and follow your legal notification duties (see
-   [SECURITY.md](SECURITY.md)).
+4. Report. Assess whose personal data was exposed and get legal advice the same day; the sources are in
+   [SECURITY.md](SECURITY.md). Times run from when you notice the incident:
+   - CERT-In: within 6 hours (`incident@cert-in.org.in`, form on cert-in.org.in).
+   - Data Protection Board and every affected person: without delay, in plain words: what happened, what it can lead
+     to, what you did, what they should do, whom to call.
+   - The ITIs whose data it is: at the same time. The trainees are theirs.
 5. Write an incident note: timeline, cause, data affected, fix, follow-ups.
 
 ## 11. HTTPS certificate
@@ -185,5 +190,5 @@ Certbot renews automatically; check with `sudo certbot certificates` and test wi
 |---|---|
 | Daily | Health endpoint, backup file created and copied off-site, `notification_outbox` FAILED rows |
 | Weekly | Disk and database size, failed-login spikes, `journalctl` errors |
-| Monthly | Test restore into a scratch database; `npm audit` for the backend; OS updates; prune old sign-in records: `DELETE FROM login_attempts WHERE attempted_at < UTC_TIMESTAMP() - INTERVAL 90 DAY` |
+| Monthly | Test restore into a scratch database; `npm audit` for the backend; OS updates; the worker prunes old sign-in records itself (`LOG_RETENTION_DAYS`) |
 | Each new circular (DGT/SIDH/State) | Update values and `docs/REGULATORY_COMPLIANCE.md` (see CONTRIBUTING) |

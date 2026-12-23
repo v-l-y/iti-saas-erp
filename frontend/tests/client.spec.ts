@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { request, setUnauthorizedHandler } from '../src/api/client';
+import { request, setStepUpHandler, setUnauthorizedHandler } from '../src/api/client';
 import { ApiError } from '../src/api/errors';
 import { clearToken, getToken, setToken } from '../src/auth/token';
 import { mockResponse } from './helpers';
@@ -9,6 +9,7 @@ afterEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   setUnauthorizedHandler(null);
+  setStepUpHandler(null);
   vi.unstubAllGlobals();
 });
 
@@ -84,5 +85,23 @@ describe('API client', () => {
     const error = await request('/auth/login', { method: 'POST', auth: false }).catch((e) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
+  });
+
+  it('asks for the password once for calls refused together, then sends them again', async () => {
+    setToken('token-abc');
+    let confirmed = false;
+    const ask = vi.fn(async () => { confirmed = true; return true; });
+    setStepUpHandler(ask);
+    vi.stubGlobal('fetch', vi.fn(async () => (confirmed ? mockResponse(200, { ok: true }) : mockResponse(403, { error: { code: 'STEP_UP_REQUIRED', message: 'x' } }))));
+    await expect(Promise.all([request('/a', { method: 'POST' }), request('/b', { method: 'POST' })])).resolves.toEqual([{ ok: true }, { ok: true }]);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the refusal back when the person cancels', async () => {
+    setToken('token-abc');
+    setStepUpHandler(async () => false);
+    vi.stubGlobal('fetch', vi.fn(async () => mockResponse(403, { error: { code: 'STEP_UP_REQUIRED', message: 'x' } })));
+    await expect(request('/a')).rejects.toMatchObject({ code: 'STEP_UP_REQUIRED' });
+    expect(getToken()).toBe('token-abc');
   });
 });

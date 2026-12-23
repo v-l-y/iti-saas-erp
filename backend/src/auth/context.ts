@@ -11,6 +11,9 @@ export interface AuthUser {
   name: string;
   userType: 'STAFF' | 'STUDENT' | 'PLATFORM';
   sessionId: number;
+  mfaEnabled: boolean;
+  /** The password was entered recently enough for a sensitive action. */
+  steppedUp: boolean;
 }
 
 declare module 'fastify' {
@@ -28,12 +31,35 @@ const PUBLIC_ROUTES = new Set([
   '/health', '/auth/login', '/auth/invitations/accept', '/auth/password/forgot', '/auth/password/reset', '/files/:fileId',
 ]);
 
+/**
+ * Sensitive actions: money that leaves or is written off, who may do what, a customer's status, and the full
+ * record of a trainee. They need the password again when it was entered more than STEP_UP_MINUTES ago.
+ */
+export const STEP_UP_ROUTES = new Set([
+  'POST /orgs/:orgId/institutes/:instId/fee-waivers/:waiverId/approve',
+  'POST /orgs/:orgId/institutes/:instId/fee-adjustments/:adjustmentId/approve',
+  'POST /orgs/:orgId/institutes/:instId/fee-refunds/:refundId/approve',
+  'POST /orgs/:orgId/institutes/:instId/fee-refunds/:refundId/pay',
+  'POST /orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId/approve',
+  'POST /orgs/:orgId/institutes/:instId/fee-payment-reversals/:reversalId/execute',
+  'POST /orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement',
+  'POST /orgs/:orgId/roles',
+  'PATCH /orgs/:orgId/roles/:roleId',
+  'PUT /orgs/:orgId/members/:membershipId/permissions',
+  'GET /orgs/:orgId/students/:studentId/export',
+  'POST /orgs/:orgId/students/:studentId/erase',
+  'POST /platform/organizations/:orgId/status',
+]);
+
 /** Reads "Authorization: Bearer <token>" and attaches the signed-in user; refuses the call if there is none. */
 export function registerAuth(app: FastifyInstance, config: Config) {
   app.decorateRequest('user', null);
   app.addHook('onRequest', async (request) => {
     request.user = await signedInUser(request);
     if (!request.user && !request.is404 && request.method !== 'OPTIONS' && !PUBLIC_ROUTES.has(request.routeOptions.url ?? '')) throw unauthorized();
+    if (config.STEP_UP_MINUTES > 0 && request.user && !request.user.steppedUp && STEP_UP_ROUTES.has(`${request.method} ${request.routeOptions.url}`)) {
+      throw new AppError(403, 'STEP_UP_REQUIRED', 'Enter your password again for this action');
+    }
   });
 
   async function signedInUser(request: FastifyRequest): Promise<AuthUser | null> {
@@ -44,7 +70,7 @@ export function registerAuth(app: FastifyInstance, config: Config) {
     const row = await app.db
       .selectFrom('auth_sessions as s')
       .innerJoin('users as u', 'u.id', 's.user_id')
-      .select(['s.id as sessionId', 'u.id as userId', 'u.name', 'u.user_type', 'u.status'])
+      .select(['s.id as sessionId', 'u.id as userId', 'u.name', 'u.user_type', 'u.status', 'u.mfa_enabled_at', sql<number>`COALESCE(s.step_up_until > UTC_TIMESTAMP(), 0)`.as('steppedUp')])
       .where('s.token_hash', '=', sha256(token))
       .where('s.revoked_at', 'is', null)
       .where('s.expires_at', '>', sql<Date>`UTC_TIMESTAMP()`)
@@ -60,7 +86,7 @@ export function registerAuth(app: FastifyInstance, config: Config) {
         eb('last_seen_at', '<', sql<Date>`UTC_TIMESTAMP() - INTERVAL ${config.SESSION_TOUCH_SECONDS} SECOND`),
       ]))
       .execute();
-    return { id: Number(row.userId), name: row.name, userType: row.user_type, sessionId: Number(row.sessionId) };
+    return { id: Number(row.userId), name: row.name, userType: row.user_type, sessionId: Number(row.sessionId), mfaEnabled: row.mfa_enabled_at !== null, steppedUp: Boolean(Number(row.steppedUp)) };
   }
 }
 

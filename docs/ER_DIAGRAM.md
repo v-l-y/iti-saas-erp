@@ -948,6 +948,7 @@ erDiagram
   audit_logs {
     bigint id PK
     bigint organization_id FK
+    bigint institute_id FK
     bigint user_id FK
     bigint impersonated_by FK
   }
@@ -960,4 +961,5 @@ erDiagram
   bulk_operations ||--o{ bulk_operation_items : "institute_id,bulk_operation_id"
   institutes ||--o{ sidh_sync_log : "organization_id,institute_id"
   organizations ||--o{ audit_logs : "organization_id"
+  institutes ||--o{ audit_logs : "organization_id,institute_id"
 ```

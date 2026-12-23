@@ -2,9 +2,9 @@ name: Backend
 
 on:
   push:
-    paths: ["backend/**", "database/**", "docs/openapi.json", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "database/**", "docs/openapi.json", "frontend/package-lock.json", ".github/workflows/backend.yml"]
   pull_request:
-    paths: ["backend/**", "database/**", "docs/openapi.json", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "database/**", "docs/openapi.json", "frontend/package-lock.json", ".github/workflows/backend.yml"]
   workflow_dispatch:
 
 jobs:
@@ -31,6 +31,8 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      - name: Known vulnerabilities in packages
+        run: npm audit --audit-level=high && npm audit --audit-level=high --package-lock-only --prefix ../frontend
       - run: npm run typecheck
       - name: OpenAPI spec is valid and up to date
         run: npm run docs:openapi:check && git diff --exit-code ../docs/openapi.json

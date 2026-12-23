@@ -16,6 +16,14 @@ const schema = z.object({
   LOGIN_MAX_FAILURES: z.coerce.number().int().positive().default(5),          // per login + IP
   LOGIN_MAX_FAILURES_PER_LOGIN: z.coerce.number().int().positive().default(20), // per login, any IP
   LOGIN_WINDOW_MINUTES: z.coerce.number().int().positive().default(15),
+  // Calls one address may make in a minute; sign-in and similar calls get a twentieth of it. Everybody in one ITI
+  // usually shares an address. 0 = no limit.
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(0).default(1200),
+  // Sensitive actions (STEP_UP_ROUTES) need the password again after this many minutes. 0 = never.
+  STEP_UP_MINUTES: z.coerce.number().int().min(0).max(720).default(15),
+  // Encrypts the secrets of two-step sign-in. Without it nobody can turn two-step sign-in on. Changing it makes
+  // every existing secret useless (npm run ops -- disable-mfa).
+  MFA_SECRET_KEY: z.string().min(16).optional(),
   INVITATION_TTL_HOURS: z.coerce.number().int().positive().default(72),
   // Proxy addresses whose X-Forwarded-For is trusted (Fastify trustProxy). 'loopback' fits Nginx on the
   // same server; never trust every hop, or client-supplied IPs end up in audit and lockout records.
@@ -74,6 +82,11 @@ const schema = z.object({
   // HMAC secret for short-lived signed document URLs.
   FILE_SIGNING_SECRET: z.string().min(16).default(DEV_FILE_SECRET),
   FILE_URL_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+  // clamd of ClamAV: a socket path (/var/run/clamav/clamd.ctl) or host:port. Set: every upload is scanned first.
+  CLAMAV_ADDRESS: z.string().regex(/^(\/.+|[^:/]+:\d+)$/).optional(),
+  // Days that sign-in records, ended sessions and sent messages are kept. 0 = for ever. The Indian rules ask for at
+  // least a year of logs (docs/SECURITY.md), and the reminders look back 90 days.
+  LOG_RETENTION_DAYS: z.coerce.number().int().refine((days) => days === 0 || days >= 180, 'Use 0 or at least 180').default(400),
   // Maximum uploaded document size in bytes.
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
 });

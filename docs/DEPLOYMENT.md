@@ -75,6 +75,7 @@ DATABASE_SOCKET=/var/run/mysqld/mysqld.sock
 CORS_ORIGINS=https://app.yourdomain.in
 SESSION_TTL_HOURS=12
 FILE_SIGNING_SECRET=<32+ random characters, e.g. from: openssl rand -hex 32>
+MFA_SECRET_KEY=<another one; keep a copy outside the server: without it nobody with two-step sign-in can sign in>
 PUBLIC_APP_URL=https://app.yourdomain.in
 UPLOAD_DIR=/srv/iti/uploads         # outside the code folder
 BACKUP_DIR=/srv/iti/backups
@@ -83,6 +84,15 @@ SMTP_URL=smtp://user:password@smtp.example.in:587
 MAIL_FROM=no-reply@yourdomain.in
 TRUST_PROXY=loopback               # Nginx on the same server; set its address if it runs elsewhere
 ```
+
+### Virus scan of uploads (optional)
+
+ClamAV needs about 1.5 GB of memory of its own, so take a server with 8 GB for it.
+```bash
+sudo apt install -y clamav-daemon && sudo systemctl enable --now clamav-freshclam clamav-daemon
+# backend/.env:  CLAMAV_ADDRESS=/var/run/clamav/clamd.ctl
+```
+While the scanner does not answer, uploads are refused; everything else goes on.
 
 ### Reference data
 

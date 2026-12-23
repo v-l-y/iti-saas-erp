@@ -153,6 +153,17 @@ Every error has the same shape:
 | 422 | `EXAM_FEE_TOO_LOW` | The amount is less than the fee of this exam cycle |
 | 422 | `EXAM_FEE_ALREADY_PAID` | This fee is already recorded for the trainee in this exam cycle |
 | 422 | `ELIGIBILITY_NOT_FINALISED` | Finalise the eligibility of this trainee first |
+| 429 | `RATE_LIMITED` | Too many requests. Wait a minute and try again. |
+| 403 | `STEP_UP_REQUIRED` | Enter your password again for this action |
+| 401 | `MFA_REQUIRED` | Enter the 6-digit code of your authenticator app |
+| 401 | `MFA_CODE_WRONG` | The code is wrong or was used already; wait for the next one |
+| 422 | `WRONG_PASSWORD` | The password is wrong |
+| 503 | `MFA_NOT_CONFIGURED` | Two-step sign-in is not set up on this server |
+| 409 | `MFA_ALREADY_ON` | Two-step sign-in is on already; turn it off first to change the phone |
+| 503 | `SCANNER_UNAVAILABLE` | The virus scanner does not answer; try again later |
+| 422 | `VIRUS_FOUND` | The virus scanner refused this file |
+| 422 | `RECORDS_MUST_BE_KEPT` | This person was enrolled; training, exam and fee records must be kept |
+| 422 | `ADMISSION_OPEN` | Reject or cancel the open application of this person first |
 | 422 | `TRADE_ALREADY_CERTIFIED` | This person already holds the NTC of this trade; admission is possible only in another trade |
 | 422 | `DUES_PENDING` | The trainee still owes fees; a transfer needs all dues paid |
 | 422 | `TRANSFER_NOT_ALLOWED` | DGT allows no change of ITI for admissions of the extended period; an exception needs an order |
@@ -251,9 +262,9 @@ platform-administrator routes are not tied to an organization subscription.
 
 ### POST /auth/login
 ```json
-{ "login": "admin@example.in", "password": "..." }
+{ "login": "admin@example.in", "password": "...", "code": "123456" }
 ```
-`login` is an email or a 10-digit mobile. Response:
+`login` is an email or a 10-digit mobile. `code` is needed only with two-step sign-in (`MFA_REQUIRED`). Response:
 ```json
 { "token": "…", "expiresInHours": 12, "user": { "id": 7, "name": "Org Admin", "userType": "STAFF" } }
 ```
@@ -264,7 +275,7 @@ Ends the current session. `204`.
 ### GET /auth/me
 ```json
 {
-  "user": { "id": 7, "name": "Org Admin", "userType": "STAFF" },
+  "user": { "id": 7, "name": "Org Admin", "userType": "STAFF", "mfaEnabled": false },
   "memberships": [
     { "membershipId": 3, "organization": { "id": 2, "name": "Shiksha Society", "status": "ACTIVE" },
       "institute": null, "role": { "code": "ORG_ADMIN", "name": "Organization administrator" },
@@ -291,6 +302,21 @@ the account's email (or mobile, if it has no email) through the outbox worker; a
 ### POST /auth/password/reset
 `{ "token": "<from the message>", "password": "…" }`. The link works once, for `PASSWORD_RESET_TTL_MINUTES`
 (60). Signs the account out everywhere and clears its sign-in lock.
+
+### POST /auth/mfa/setup
+Starts two-step sign-in: `{ "password": "…" }` → `{ "secret": "…", "uri": "otpauth://…" }`. Not on yet. Codes are the usual 6-digit ones (TOTP, RFC 6238), and each works once. Needs `MFA_SECRET_KEY` on the server.
+
+### POST /auth/mfa/enable
+`{ "code": "123456" }`: the first code of the app turns it on.
+
+### POST /auth/mfa/disable
+`{ "password": "…", "code": "123456" }` turns it off.
+
+### POST /auth/step-up
+`{ "password": "…", "code": "123456" }` (`code` only with two-step sign-in). Sensitive actions answer
+`403 STEP_UP_REQUIRED` when the password was entered more than `STEP_UP_MINUTES` (15) ago: approving a waiver,
+adjustment, refund or reversal, paying a refund, executing a reversal, settling an account, changing roles or permissions,
+the status of an organization, and the export or erasure of a person's data. Call this, then send the request again.
 
 ## Platform (platform administrators only)
 
@@ -474,6 +500,8 @@ the wrong order (`chk_ec_exam`), a makeup limit above the minimum attendance (`c
 | POST | `/orgs/:orgId/students` | `admission.manage` | Add a trainee; the student code is numbered automatically |
 | GET | `/orgs/:orgId/students/:studentId` | `admission.view` | One student with details |
 | PATCH | `/orgs/:orgId/students/:studentId` | `admission.manage` | Change the student |
+| GET | `/orgs/:orgId/students/:studentId/export` | `org.manage` | Everything stored about one person as JSON, for a request of the person. Needs the password again |
+| POST | `/orgs/:orgId/students/:studentId/erase` | `org.manage` | Erase the personal data of a person who was never enrolled (`reason`). Needs the password again |
 | POST | `/orgs/:orgId/students/:studentId/documents` | `admission.manage` | Upload a PDF, JPEG, PNG or WEBP (base64, up to `MAX_UPLOAD_BYTES`) |
 | GET | `/orgs/:orgId/students/:studentId/documents` | `admission.view` | List documents |
 | PATCH | `/orgs/:orgId/students/:studentId/documents/:docId` | `admission.manage` | Change the document |

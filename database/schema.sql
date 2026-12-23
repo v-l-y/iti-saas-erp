@@ -493,7 +493,9 @@ CREATE TABLE users (
   mobile             VARCHAR(15)  NULL,
   password_hash      VARCHAR(255) NULL,                   -- NULL until invitation accepted
   user_type          ENUM('STAFF','STUDENT','PLATFORM') NOT NULL DEFAULT 'STAFF',
-  mfa_secret_enc     VARBINARY(255) NULL,
+  mfa_secret_enc     VARBINARY(255) NULL,                 -- authenticator app, encrypted with MFA_SECRET_KEY
+  mfa_enabled_at     DATETIME NULL,
+  mfa_last_step      BIGINT UNSIGNED NULL,                -- time step of the last code, so a code works once
   email_verified_at  DATETIME NULL,
   last_login_at      DATETIME NULL,
   password_changed_at DATETIME NULL,
@@ -2237,6 +2239,7 @@ CREATE TABLE audit_logs (
   KEY idx_audit_entity (entity_type, entity_id),
   KEY idx_audit_user (user_id, created_at),
   CONSTRAINT fk_audit_org  FOREIGN KEY (organization_id) REFERENCES organizations(id),
+  CONSTRAINT fk_audit_inst FOREIGN KEY (organization_id, institute_id) REFERENCES institutes(organization_id, id),
   CONSTRAINT fk_audit_user FOREIGN KEY (user_id) REFERENCES users(id),
   CONSTRAINT fk_audit_imp  FOREIGN KEY (impersonated_by) REFERENCES users(id)
 );
@@ -2277,4 +2280,5 @@ INSERT INTO schema_migrations (name, applied_at) VALUES
   ('0005_reuse_cancelled_certificate_numbers', UTC_TIMESTAMP()),
   ('0006_subscription_billing', UTC_TIMESTAMP()),
   ('0007_notification_rules', UTC_TIMESTAMP()),
-  ('0008_transfer_rules', UTC_TIMESTAMP());
+  ('0008_transfer_rules', UTC_TIMESTAMP()),
+  ('0009_two_step_sign_in', UTC_TIMESTAMP());

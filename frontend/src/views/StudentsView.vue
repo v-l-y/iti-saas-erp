@@ -6,6 +6,7 @@ import Card from 'primevue/card';
 import Checkbox from 'primevue/checkbox';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
+import Dialog from 'primevue/dialog';
 import FileUpload from 'primevue/fileupload';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
@@ -18,6 +19,7 @@ import { readAsBase64 } from '../api/upload';
 import FormAlert from '../components/FormAlert.vue';
 import ListPager from '../components/ListPager.vue';
 import { useAuthStore } from '../stores/auth';
+import { downloadText } from '../csv';
 import { formatDate } from '../format';
 
 const auth = useAuthStore();
@@ -322,6 +324,51 @@ async function openStudent(student: Student): Promise<void> {
   }
 }
 
+/** A person asks for a copy of their data: one file with every record about them. */
+async function exportData(): Promise<void> {
+  if (!auth.activeOrgId || !selected.value) return;
+  detailError.value = null;
+  try {
+    const data = await api.exportStudent(auth.activeOrgId, selected.value.id);
+    downloadText(`${selected.value.student_code}.json`, JSON.stringify(data, null, 2), 'application/json');
+  } catch (err) {
+    detailError.value = err;
+  }
+}
+
+const canErase = computed(() => auth.canOrg('org.manage'));
+const eraseOpen = ref(false);
+const eraseReason = ref('');
+const eraseError = ref<unknown>(null);
+const erasing = ref(false);
+
+function askErase(): void {
+  eraseReason.value = '';
+  eraseError.value = null;
+  eraseOpen.value = true;
+}
+
+async function eraseData(): Promise<void> {
+  if (!auth.activeOrgId || !selected.value) return;
+  if (eraseReason.value.trim().length < 5) {
+    eraseError.value = new Error(t('Write the reason (at least 5 letters).'));
+    return;
+  }
+  erasing.value = true;
+  eraseError.value = null;
+  try {
+    await api.eraseStudent(auth.activeOrgId, selected.value.id, eraseReason.value.trim());
+    eraseOpen.value = false;
+    success.value = t('The personal data was erased.');
+    selected.value = null;
+    await load();
+  } catch (err) {
+    eraseError.value = err;
+  } finally {
+    erasing.value = false;
+  }
+}
+
 function onFileSelect(event: { files: File[] }): void {
   docFile.value = event.files?.[0] ?? null;
 }
@@ -560,6 +607,8 @@ watch(
             <span>{{ detail?.full_name ?? selected.full_name }} ({{ detail?.student_code ?? selected.student_code }})</span>
             <div class="flex gap-2">
               <Button v-if="canManage" size="small" severity="secondary" data-testid="edit-student" :label="t('Edit student')" @click="openEdit" />
+              <Button v-if="canErase" size="small" severity="secondary" :label="t('Download all data')" @click="exportData" />
+              <Button v-if="canErase" size="small" severity="danger" variant="outlined" :label="t('Erase data')" @click="askErase" />
               <Button size="small" severity="secondary" :label="t('Close')" @click="selected = null" />
             </div>
           </div>
@@ -618,6 +667,20 @@ watch(
           </div>
         </template>
       </Card>
+      <Dialog v-model:visible="eraseOpen" modal :header="t('Erase the data of {name}', { name: selected?.full_name ?? '' })" class="w-full max-w-30rem">
+        <form class="flex flex-column gap-3" novalidate @submit.prevent="eraseData">
+          <p class="m-0">{{ t('Name, contact, documents and qualifications are deleted for ever. This works only for a person who was never enrolled and has no open application; records of a trainee must be kept.') }}</p>
+          <FormAlert :error="eraseError" />
+          <div class="field m-0">
+            <label for="erase-reason">{{ t('Reason') }}</label>
+            <InputText id="erase-reason" v-model="eraseReason" maxlength="255" fluid />
+          </div>
+          <div class="flex justify-content-end gap-2">
+            <Button type="button" severity="secondary" :label="t('Cancel')" @click="eraseOpen = false" />
+            <Button type="submit" severity="danger" :label="t('Erase for ever')" :disabled="erasing" />
+          </div>
+        </form>
+      </Dialog>
     </template>
   </section>
 </template>

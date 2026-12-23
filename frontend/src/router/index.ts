@@ -4,6 +4,7 @@ import { getToken } from '../auth/token';
 import type { Permission } from '../auth/permissions';
 import { useAuthStore } from '../stores/auth';
 import AppLayout from '../components/AppLayout.vue';
+import AccountView from '../views/AccountView.vue';
 import AcceptInvitationView from '../views/AcceptInvitationView.vue';
 import AdmissionsView from '../views/AdmissionsView.vue';
 import AssessmentView from '../views/AssessmentView.vue';
@@ -77,6 +78,12 @@ export const router = createRouter({
           name: 'dashboard',
           component: DashboardView,
           meta: { title: 'Dashboard' },
+        },
+        {
+          path: 'account',
+          name: 'account',
+          component: AccountView,
+          meta: { title: 'My account' },
         },
         {
           path: 'messages',

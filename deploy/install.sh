@@ -61,6 +61,7 @@ DATABASE_SOCKET=/var/run/mysqld/mysqld.sock
 CORS_ORIGINS=https://$DOMAIN
 PUBLIC_APP_URL=https://$DOMAIN
 FILE_SIGNING_SECRET=$(openssl rand -hex 32)
+MFA_SECRET_KEY=$(openssl rand -hex 32)
 UPLOAD_DIR=$HOME_DIR/uploads
 BACKUP_DIR=$HOME_DIR/backups
 TRUST_PROXY=loopback

@@ -10,6 +10,20 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
   onUnauthorized = handler;
 }
 
+let onStepUp: (() => Promise<boolean>) | null = null;
+let steppingUp: Promise<boolean> | null = null;
+
+/** Asks for the password again. Resolves true when it was right, so the refused call can be sent once more. */
+export function setStepUpHandler(handler: (() => Promise<boolean>) | null): void {
+  onStepUp = handler;
+}
+
+/** One question also when several calls were refused together. */
+function askAgain(): Promise<boolean> {
+  steppingUp ??= (onStepUp?.() ?? Promise.resolve(false)).finally(() => { steppingUp = null; });
+  return steppingUp;
+}
+
 export const API_BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api').replace(/\/$/, '');
 
 export interface RequestOptions {
@@ -20,6 +34,16 @@ export interface RequestOptions {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  try {
+    return await send<T>(path, options);
+  } catch (error) {
+    // Refused before anything was done, so sending the same call again is safe.
+    if (error instanceof ApiError && error.code === 'STEP_UP_REQUIRED' && (await askAgain())) return send<T>(path, options);
+    throw error;
+  }
+}
+
+async function send<T>(path: string, options: RequestOptions): Promise<T> {
   const { method = 'GET', body, auth = true } = options;
   const token = auth ? getToken() : null;
   const headers: Record<string, string> = { Accept: 'application/json' };

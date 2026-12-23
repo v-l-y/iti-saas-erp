@@ -1,11 +1,11 @@
 # Security and data protection
 
 The ERP holds personal data of trainees (including minors), staff and payment records. This
-document lists the controls in place and the ones still to build. It is not legal advice; have the
+document lists the controls in place and what is still open. It is not legal advice; have the
 data-protection obligations that apply to you (for example India's Digital Personal Data
 Protection Act, 2023 and its rules) reviewed by a qualified professional.
 
-## In place (Phase 1A)
+## In place
 
 | Area | Control |
 |---|---|
@@ -13,7 +13,7 @@ Protection Act, 2023 and its rules) reviewed by a qualified professional.
 | Password reset | Single-use hashed token by email/SMS, 60 minutes, 3 an hour; the same answer for unknown logins; ends all sessions |
 | Two people for money | Whoever requests a waiver, adjustment, refund or reversal cannot approve it; whoever does both (settlement) cannot pay it out |
 | Sessions | 32-byte random bearer token; only SHA-256 stored; 12-hour expiry; revoked on logout |
-| Brute force | Locked for 15 minutes after 5 failures from one address or 20 from any addresses for one login; applies to sign-in and to invitation acceptance; every attempt logged (prune with the runbook) |
+| Brute force | Locked for 15 minutes after 5 failures from one address or 20 from any addresses for one login; applies to sign-in and to invitation acceptance; every attempt logged (pruned by the worker) |
 | Tenant isolation | Composite foreign keys in the schema + `authorize()` on every organization route + tests |
 | Least privilege | Role-based permissions; institute roles limited to their institute; DENY overrides |
 | Invitations | Single-use, hashed token, 72-hour expiry, claimed atomically; refused for suspended organizations and disabled accounts; cannot undo a later revocation (pending invitations expire on revoke) |
@@ -23,28 +23,58 @@ Protection Act, 2023 and its rules) reviewed by a qualified professional.
 | Input | Every body and parameter validated with Zod; SQL built with Kysely (parameterised) |
 | Logs | Authorization header and passwords redacted |
 | Money | DECIMAL only; posted rows immutable; idempotency keys on payments |
+| Two-step sign-in | Optional for everyone (**My account**): 6-digit code of an authenticator app, each works once, wrong ones count towards the lock. Keys encrypted with `MFA_SECRET_KEY` (AES-256-GCM) |
+| Password again | Approving and paying out money, reversals, settlement, roles and permissions, status of a customer, export and erasure of a person: needed when the password is older than 15 minutes |
+| Request limits | Nginx: 20 a second per address; API: 1200 a minute, 60 for sign-in and reset |
+| Uploads | Only PDF and images, checked by content; signed links that expire; scan with ClamAV when `CLAMAV_ADDRESS` is set |
+| Browser | HSTS, Content-Security-Policy, no framing (`deploy/nginx.conf`) |
+| Backups | Second copy encrypted by the rclone "crypt" remote ([DEPLOYMENT.md](DEPLOYMENT.md) section 6); restore checked every week |
+| Dependencies | `npm audit` for both parts in CI, failing on high and critical |
 
 ## Aadhaar and identity numbers
 
-- Raw Aadhaar is never stored in ERP tables: only `aadhaar_vault_ref` and the last 4 digits.
-- The vault (to build) keeps Aadhaar encrypted with a key outside the database, with access
-  logged; it is used only for SIDH verification.
-- Aadhaar must never appear in logs, `audit_logs`, `sidh_sync_log` payloads, exports or URLs.
+- Raw Aadhaar is never stored: the ERP asks only for the last 4 digits. So no Aadhaar vault is needed. If SIDH ever
+  needs the full number from the ERP, build the vault first (encrypted, key outside the database, access logged);
+  `students.aadhaar_vault_ref` is reserved for it.
+- An uploaded Aadhaar card is a document like others. Ask for a masked copy (first 8 digits hidden).
+- Aadhaar must never appear in logs, `audit_logs`, `sidh_sync_log` payloads or URLs.
 - Consent before Aadhaar e-KYC is recorded (`trainee_verifications.consent_collected_at`); refusing
   Aadhaar/APAAR must not block verification (Non-Aadhaar path).
 
-## To build (before going live)
+## Requests of a person about their data
 
-- Aadhaar vault service and key management.
-- Optional TOTP two-factor for ORG_ADMIN, PRINCIPAL and platform admins (`users.mfa_secret_enc` exists).
-- Step-up re-authentication for sensitive actions (approvals, refunds) — `auth_sessions.step_up_until` exists.
-- General request rate limiting at Nginx and in the API (only sign-in attempts are limited today).
-- Integrity of `audit_logs.institute_id` (no foreign key yet; only the API writes it).
-- Virus scanning of uploads. (Built: signed, short-lived file links; only PDF and image files, checked by content.)
-- Data export and deletion workflows for data-principal requests; retention rules per record type.
-- Encryption of the off-site copy of the backups; the backup and restore check are scripted ([DEPLOYMENT.md](DEPLOYMENT.md)).
-- Security headers (HSTS, CSP) at Nginx; dependency vulnerability scanning in CI.
-- Incident response contact and breach-notification procedure.
+Students screen, organization administrator only:
+
+- **Download all data**: one JSON file with every record of the person. The file of each document can be opened there too.
+- **Erase data**: for a person who was never enrolled and has no open application. Name, contact, documents and
+  qualifications go; the application number stays without a person. Database backups made before go after `BACKUP_KEEP_DAYS`, the second
+  copy as the storage provider's rule says. Copied documents are never removed by the backup, so delete the folder
+  `BACKUP_DIR/uploads/<organization id>/<student id>` by hand, here and in the second copy.
+- For a trainee, erasure is refused: admission, training, exam and fee records must be kept.
+- Corrections: edit the student.
+
+| Record | Kept |
+|---|---|
+| Admission, training, exam, certificate, fee and audit records | Not deleted by the system. The period needs a decision with DET and a legal adviser |
+| Sign-in attempts, ended sessions, sent messages | `LOG_RETENTION_DAYS` (400), then deleted by the worker |
+| Backups | `BACKUP_KEEP_DAYS` (30) |
+
+## Rules to know (checked on 23.12.2026; take legal advice)
+
+- DPDP Rules, 2025: notified on 14.11.2025 with 18 months for most duties; inform affected persons of a breach without
+  delay; answer requests of persons within 90 days; consent of a parent for children, with exemptions for education
+  ([PIB](https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf)).
+- CERT-In directions of 28.04.2022: report cyber incidents within 6 hours
+  ([summary](https://www.mondaq.com/india/it-and-internet/1270332/6-hours-to-report-cyber-incidents-to-cert-in)).
+
+The steps for an incident are in [RUNBOOK.md](RUNBOOK.md) section 10.
+
+## Still open (needs people, not code)
+
+- Name and phone of the person who answers for incidents and data requests; put them in the runbook and the notice to trainees.
+- Legal review of retention, the notice to trainees and parents, and the contract between you and each ITI.
+- An outside security test before real data of many ITIs.
+- Everyone who approves money or manages roles turns on two-step sign-in.
 
 ## Reporting a vulnerability
 
