@@ -170,6 +170,9 @@ Default rule for negative security cases: an API call from a wrong-scope user mu
 
 | File | Journey |
 |---|---|
+| `setup.spec.ts`, `office.spec.ts`, `money.spec.ts`, `class.spec.ts`, `register.spec.ts` | Every action of each role, with refusals, returns, cancellations and corrections: society administrator; clerk and Principal; accountant; instructor and exams; compliance |
+| `masters.spec.ts`, `account.spec.ts` | Every master of the platform team added and corrected; forgotten password, two-step sign-in, invoice cancelled, data erased |
+| `india.spec.ts` | One society with ITIs in Bihar, Delhi and Kerala |
 | `journey.spec.ts` | Admission → PRN → Year 1 with makeup → transfer to another ITI → Year 2 → NTC; PRN cut-off and a late PRN |
 | `fees.spec.ts` | Bounced cheque, waiver, Year 2 fee |
 | `admission.spec.ts` | Missing documents at approval; seats by reservation category |

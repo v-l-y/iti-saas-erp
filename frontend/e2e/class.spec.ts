@@ -4,8 +4,8 @@ import { button, open, pdf, pick, row, says, signIn } from './screen';
 
 test('class: calendar, monthly totals, exam fee, eligibility, result and certificate, each with its correction', async ({ page, request, browser }) => {
   test.setTimeout(120_000);
-  const { call, platform, admin, enroll, verify } = await makeSchool(request, 'class', 'GR10002401', ['INSTRUCTOR', 'PRINCIPAL'], 'FITT');
-  const trade = (await call('GET', '/masters/trades', admin)).trades.find((t: { dgt_trade_code: string }) => t.dgt_trade_code === 'FITT');
+  const { call, platform, admin, enroll, verify } = await makeSchool(request, 'class', 'GR10002401', ['INSTRUCTOR', 'PRINCIPAL'], 'WELD');
+  const trade = (await call('GET', '/masters/trades', admin)).trades.find((t: { dgt_trade_code: string }) => t.dgt_trade_code === 'WELD');
   for (const [subject_code, name, assessment_type, max_marks, pass_marks] of [['TT', 'Trade Theory', 'TRADE_THEORY', 150, 50], ['TP', 'Trade Practical', 'TRADE_PRACTICAL', 250, 150]]) {
     await call('POST', '/platform/trade-subjects', platform, { cts_trade_id: trade.id, course_year: 1, subject_code, name, assessment_type, max_marks, pass_marks });
   }

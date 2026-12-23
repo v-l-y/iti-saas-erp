@@ -52,7 +52,7 @@ flowchart TD
 | The person who made a request cannot approve it; a settlement is paid out by someone else | API |
 | A cash payment is reversed only while its money is still held; after a partial refund, refund the rest | API |
 | Confirming a course year charges only trainees who are in that year | API |
-| Money paid in advance is allocated to charges posted later | API |
+| Money paid in advance is allocated to charges posted later; the collection page asks to confirm a payment above the dues | API + web app |
 | Fee dues do not block exams or NTC: the hall ticket depends on attendance, marks, exam fees and the PRN only (DGT exam guidelines); an ITI collects dues in other ways | Project decision (23.12.2026) |
 
 ## Refund when a trainee leaves or completes

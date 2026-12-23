@@ -57,7 +57,8 @@ async function prepareDatabase() {
        VALUES ('ELEC', 'Electrician', 'ENGINEERING', 24, '10TH', 20),
               ('SEW6', 'Sewing Technology', 'NON_ENGINEERING', 6, '8TH', 20),
               ('COPA', 'Computer Operator and Programming Assistant', 'ENGINEERING', 12, '10TH', 24),
-              ('FITT', 'Fitter', 'ENGINEERING', 24, '10TH', 20)`,
+              ('FITT', 'Fitter', 'ENGINEERING', 24, '10TH', 20),
+              ('WELD', 'Welder', 'ENGINEERING', 12, '8TH', 20)`,
     );
   } finally {
     await conn.end();
