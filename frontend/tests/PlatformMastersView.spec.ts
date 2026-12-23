@@ -11,7 +11,7 @@ const plans = [
 ];
 
 const trades = [
-  { id: 1, dgt_trade_code: 'ELEC', name: 'Electrician', name_hi: null, sector: 'Electrical', trade_type: 'ENGINEERING', duration_months: 24, course_years: 2, min_qualification: '10TH', min_age_years: 14, seats_per_unit: 20, curriculum_version: null, nsqf_level: 4 },
+  { id: 1, dgt_trade_code: 'ELEC', name: 'Electrician', name_hi: null, sector: 'Electrical', trade_type: 'ENGINEERING', duration_months: 24, course_years: 2, min_qualification: '10TH', tenth_subject_rule: 'SCIENCE_MATHS_OR_VOCATIONAL', min_age_years: 14, seats_per_unit: 20, curriculum_version: null, nsqf_level: 4 },
 ];
 
 const sessions = [{ id: 5, session_year: 2026, session_code: 'S26', label: '2026-27' }];
@@ -157,6 +157,7 @@ describe('PlatformMastersView', () => {
     await chooseSelect(wrapper, '[data-testid="mf-trade_type"]', 'ENGINEERING');
     await chooseSelect(wrapper, '[data-testid="mf-duration_months"]', '24');
     await chooseSelect(wrapper, '[data-testid="mf-min_qualification"]', '10TH');
+    await chooseSelect(wrapper, '[data-testid="mf-tenth_subject_rule"]', 'SCIENCE_MATHS_OR_VOCATIONAL');
     await wrapper.find('[data-testid="mf-seats_per_unit"]').setValue('20');
     await wrapper.find('[data-testid="master-form"] form').trigger('submit');
     await flushPromises();
@@ -164,7 +165,7 @@ describe('PlatformMastersView', () => {
     expect(writes).toHaveLength(1);
     expect(writes[0]!.body).toMatchObject({
       dgt_trade_code: 'FIT', name: 'Fitter', trade_type: 'ENGINEERING', duration_months: 24,
-      min_qualification: '10TH', min_age_years: 14, seats_per_unit: 20, nsqf_level: null, sector: null,
+      min_qualification: '10TH', tenth_subject_rule: 'SCIENCE_MATHS_OR_VOCATIONAL', min_age_years: 14, seats_per_unit: 20, nsqf_level: null, sector: null,
     });
     expect(wrapper.text()).toContain('Saved.');
     expect(wrapper.find('[data-testid="master-form"]').exists()).toBe(false);

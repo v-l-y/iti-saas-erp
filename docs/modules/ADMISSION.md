@@ -31,13 +31,17 @@ flowchart TD
    names under 100 characters. Aadhaar only as vault reference + last 4 digits.
 2. **Eligibility (API)** — age on `academic_intakes.age_cutoff_date` (2026: 17-08-2026) above the
    trade minimum, or the state override in `state_trade_eligibility` (Bihar: 17 for MMV and Mechanic
-   Tractor); minimum qualification; admission date within the intake window; seat available in
-   `trade_unit_seat_matrix`.
+   Tractor); minimum qualification; class 10 subjects where the trade needs them
+   (`cts_trades.tenth_subject_rule`, `students.tenth_subjects`); admission date within the intake window; seat
+   available in `trade_unit_seat_matrix` (a unit without a row there cannot admit). For ITICAT and counselling
+   admissions in Bihar the student's domicile must be Bihar.
 3. **Admission** (`admissions`) — mode: MERIT, ITICAT, COUNSELLING, DIRECTORATE_ENROLLMENT (Bihar
    private ITIs), DIRECT, MANAGEMENT. ITICAT/counselling admissions need the counselling round and
    seat pool (DISTRICT seats need the district). Seat category and optional horizontal quota checked
    against `state_reservation_rules`. State registration number alphanumeric and unique.
-4. **Approval** — Principal (`admission.approve`). The database requires `admission_date` and the
+4. **Approval** — Principal (`admission.approve`). Needed documents must be verified: marksheet always; caste, EWS and
+   disability certificates when the seat or student needs them; residence certificate for Bihar counselling. The
+   Principal may approve earlier with a reason, which is kept in the history. Aadhaar is never compulsory. The database requires `admission_date` and the
    reviewer for APPROVED. Every status change goes to `admission_status_history`.
    An approved applicant who never joins is cancelled by the Principal, which frees the seat, the ITICAT
    roll number and the state registration number. Birth date and qualification can be corrected later only
@@ -49,7 +53,8 @@ flowchart TD
 7. **Cut-off** — after `prn_cutoff_date`, enrollments without PRN become DEACTIVATED. They keep the seat until
    withdrawn, because a late PRN can still activate them.
 8. **End states** — completion, withdrawal, cancellation, transfer (new enrollment with
-   `transferred_from_enrollment_id`; the trainee's record and documents move to the receiving ITI). Withdrawal while admissions are open releases the seat.
+   `transferred_from_enrollment_id`; the trainee's record and documents move to the receiving ITI). Withdrawal while admissions are open releases the seat,
+   unless the trainee already has a PRN.
    The admission in the receiving ITI is created by someone with `admission.view` in both ITIs, usually the
    organization administrator.
 

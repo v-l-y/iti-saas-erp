@@ -26,7 +26,7 @@ export function masterRoutes(app: FastifyInstance) {
     requireUser(request);
     const trades = await app.db
       .selectFrom('cts_trades')
-      .select(['id', 'dgt_trade_code', 'name', 'name_hi', 'sector', 'trade_type', 'duration_months', 'course_years', 'min_qualification', 'min_age_years', 'seats_per_unit', 'curriculum_version', 'nsqf_level'])
+      .select(['id', 'dgt_trade_code', 'name', 'name_hi', 'sector', 'trade_type', 'duration_months', 'course_years', 'min_qualification', 'tenth_subject_rule', 'min_age_years', 'seats_per_unit', 'curriculum_version', 'nsqf_level'])
       .where('status', '=', 'ACTIVE')
       .orderBy('name')
       .execute();

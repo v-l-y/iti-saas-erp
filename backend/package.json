@@ -15,6 +15,7 @@
     "test": "vitest run",
     "create-platform-admin": "tsx src/cli/create-platform-admin.ts",
     "db:setup": "node scripts/db-setup.mjs",
+    "db:migrate": "node scripts/db-migrate.mjs",
     "docs:openapi": "tsx scripts/gen-openapi.ts",
     "docs:openapi:check": "tsx scripts/gen-openapi.ts && node scripts/validate-openapi.mjs",
     "ops": "tsx src/cli/ops.ts",

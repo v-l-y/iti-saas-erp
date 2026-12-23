@@ -2,7 +2,18 @@
 
 ## 2026-12-23 (second review)
 
-Existing databases: apply `database/migrations/0003_reuse_cancelled_admission_numbers.sql`.
+Existing databases: `npm run backup`, then `npm run db:migrate` in `backend/` **before** starting the new version
+(migrations `0003` and `0004`).
+
+### Added: admission rules of DGT and Bihar
+Sources are in `docs/REGULATORY_COMPLIANCE.md`.
+- Class 10 with Science and Mathematics (or a vocational subject) for the trades that need it. The trade master holds
+  the rule and the student holds the subjects. The old "science required" setting wrongly asked for class 12.
+- Admission only to units in the seat matrix of the session. Before, a missing matrix meant the size of the batch.
+- The seat of a trainee with a PRN is not given to someone else.
+- ITICAT seats in Bihar only for permanent residents.
+- A document checklist on every admission. The Principal can approve with documents pending only with a reason.
+- `npm run db:migrate` applies missing migrations.
 
 ### Added
 - Renew a subscription from the customer list. Before this, a customer stayed read-only after the trial.

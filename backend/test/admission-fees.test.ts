@@ -47,8 +47,9 @@ async function makeInstitute(orgId: number, admin: string, seats = 5, ownership:
   const unit = await ok('POST', `${base}/trade-units`, admin, {
     cts_trade_id: w.m.trade2y, shift_id: shiftId, sidh_shift_no: 1, unit_no: 1, affiliation_body: 'NCVT', training_mode: 'REGULAR', sanctioned_seats: 20,
   });
+  await ok('PUT', `${base}/seat-matrix`, admin, { academic_session_id: sessionId, rows: [{ trade_unit_id: unit.tradeUnitId, seats_in_matrix: seats, mapped_instructors: 1 }] });
   const { batchId } = await ok('POST', `${base}/batches`, admin, { trade_unit_id: unit.tradeUnitId, academic_intake_id: intakeId, seat_capacity: seats });
-  return { instId, base, batchId: batchId as number };
+  return { instId, base, batchId: batchId as number, unitId: unit.tradeUnitId as number };
 }
 
 async function makeSchool(seats = 5) {
@@ -80,7 +81,7 @@ async function addApproved(s: { orgId: number; base: string; batchId: number; in
   const sid = studentId ?? await addStudent(s);
   const admissionId = await addDraft(s, sid);
   await ok('POST', `${s.base}/admissions/${admissionId}/submit`, s.admin);
-  await ok('POST', `${s.base}/admissions/${admissionId}/approve`, s.admin, { admission_date: ADMISSION_DATE });
+  await ok('POST', `${s.base}/admissions/${admissionId}/approve`, s.admin, { admission_date: ADMISSION_DATE, missing_documents_reason: 'Originals seen' });
   return { studentId: sid, admissionId };
 }
 
@@ -120,7 +121,7 @@ describe('admission workflow', () => {
 
     const noMedical = await w.inject('POST', `${url}/approve`, s.principal.token, { admission_date: ADMISSION_DATE });
     expect(noMedical.json().error.code).toBe('MEDICAL_FITNESS_REQUIRED');
-    await ok('POST', `${url}/approve`, s.principal.token, { admission_date: ADMISSION_DATE, medical_fit_on: ADMISSION_DATE });
+    await ok('POST', `${url}/approve`, s.principal.token, { admission_date: ADMISSION_DATE, medical_fit_on: ADMISSION_DATE, missing_documents_reason: 'Originals seen' });
 
     const e = await ok('POST', `${s.base}/enrollments`, s.clerk.token, { admission_id: draft.admissionId });
     expect(e.feeAccountId).toBeNull();
@@ -704,5 +705,103 @@ describe('review fixes of 23 December 2026', () => {
     const studentId = await addStudent(s);
     for (const id of [studentId, 99999999]) expect((await w.inject('GET', `/orgs/${s.orgId}/students/${id}`, null)).statusCode).toBe(401);
     expect((await w.inject('GET', '/no-such-page', null)).statusCode).toBe(404);
+  });
+});
+
+describe('DGT and Bihar admission rules', () => {
+  const code = (res: { json: () => { error?: { code: string } } }) => res.json().error?.code;
+  const submit = (s: School, id: number) => w.inject('POST', `${s.base}/admissions/${id}/submit`, s.clerk.token);
+  const patchStudent = (s: School, id: number, body: object) => w.inject('PATCH', `/orgs/${s.orgId}/students/${id}`, s.clerk.token, body);
+
+  it('asks for Science and Mathematics in class 10 where the trade needs them', async () => {
+    const s = await makeSchool();
+    const setRule = (tenth_subject_rule: string) => ok('PATCH', `/platform/trades/${w.m.trade2y}`, w.platformToken, { tenth_subject_rule });
+    const old = await addApproved(s); // approved before the rule was known
+    await setRule('SCIENCE_MATHS_OR_VOCATIONAL');
+    try {
+      const studentId = await addStudent(s);
+      const id = await addDraft(s, studentId);
+      expect(code(await submit(s, id))).toBe('TENTH_SUBJECTS_REQUIRED');
+      await patchStudent(s, studentId, { tenth_subjects: 'OTHER' });
+      expect(code(await submit(s, id))).toBe('NOT_ELIGIBLE_SCIENCE');
+      await patchStudent(s, studentId, { tenth_subjects: 'VOCATIONAL' });
+      await setRule('SCIENCE_MATHS');
+      expect(code(await submit(s, id))).toBe('NOT_ELIGIBLE_SCIENCE');
+      await patchStudent(s, studentId, { tenth_subjects: 'SCIENCE_MATHS' });
+      expect((await submit(s, id)).statusCode).toBe(200);
+      expect(code(await patchStudent(s, studentId, { tenth_subjects: 'OTHER' }))).toBe('NOT_ELIGIBLE_SCIENCE');
+      // An older admission can still be corrected and completed.
+      expect((await patchStudent(s, old.studentId, { date_of_birth: '2008-02-01' })).statusCode).toBe(200);
+      expect((await patchStudent(s, old.studentId, { tenth_subjects: 'OTHER' })).statusCode).toBe(200);
+    } finally {
+      await setRule('ANY');
+    }
+  });
+
+  it('admits only to units in the seat matrix of the session', async () => {
+    const s = await makeSchool();
+    const id = await addDraft(s, await addStudent(s));
+    const matrix = (rows: object[]) => ok('PUT', `${s.base}/seat-matrix`, s.admin, { academic_session_id: sessionId, rows });
+    await matrix([]);
+    expect(code(await submit(s, id))).toBe('SEAT_MATRIX_REQUIRED');
+    await matrix([{ trade_unit_id: s.unitId, seats_in_matrix: 0, mapped_instructors: 0 }]);
+    expect(code(await submit(s, id))).toBe('SEATS_FULL');
+    await matrix([{ trade_unit_id: s.unitId, seats_in_matrix: 1, mapped_instructors: 1 }]);
+    expect((await submit(s, id)).statusCode).toBe(200);
+  });
+
+  it('keeps the seat of a trainee who leaves after the PRN was issued', async () => {
+    const s = await makeSchool(1);
+    const e = await enroll(s);
+    await ok('POST', `${s.base}/enrollments/${e.enrollmentId}/verification`, s.clerk.token, { method: 'AADHAAR', consent_collected_at: ADMISSION_DATE, prn_issued: `PRN${uniq()}` });
+    const withdraw = (body: object) => w.inject('POST', `${s.base}/enrollments/${e.enrollmentId}/withdraw`, s.clerk.token, { reason: 'Left', ...body });
+    expect(code(await withdraw({ release_seat: true }))).toBe('SEAT_HELD_BY_PRN');
+    expect((await withdraw({})).statusCode).toBe(200);
+    expect((await ok('GET', `${s.base}/enrollments/${e.enrollmentId}`, s.clerk.token)).enrollment.seat_released).toBe(0);
+    expect(code(await submit(s, await addDraft(s, await addStudent(s))))).toBe('SEATS_FULL');
+  });
+
+  it('gives ITICAT seats in Bihar only to permanent residents', async () => {
+    const s = await makeSchool();
+    const other = await app.db.insertInto('states').values({ code: 'XX', name: 'Another state' }).executeTakeFirstOrThrow();
+    const studentId = await addStudent(s);
+    const id = await addDraft(s, studentId, { admission_mode: 'ITICAT', iticat_roll_number: `R${uniq()}`, counselling_round: 'ONLINE', seat_pool: 'OPEN' });
+    expect(code(await submit(s, id))).toBe('DOMICILE_REQUIRED');
+    await patchStudent(s, studentId, { domicile_state_id: Number(other.insertId) });
+    expect(code(await submit(s, id))).toBe('NOT_DOMICILED');
+    await patchStudent(s, studentId, { domicile_state_id: w.m.stateId });
+    expect((await submit(s, id)).statusCode).toBe(200);
+    expect(code(await patchStudent(s, studentId, { domicile_state_id: null }))).toBe('DOMICILE_REQUIRED');
+    await app.db.deleteFrom('states').where('id', '=', Number(other.insertId)).execute();
+    // A merit admission does not ask for it.
+    expect((await submit(s, await addDraft(s, await addStudent(s)))).statusCode).toBe(200);
+  });
+
+  it('approves with the needed documents verified, or with a recorded reason', async () => {
+    const s = await makeSchool();
+    const sc = Number((await app.db.selectFrom('reservation_categories').select('id').where('state_id', '=', w.m.stateId).where('code', '=', 'SC').executeTakeFirstOrThrow()).id);
+    const studentId = await addStudent(s, { domicile_state_id: w.m.stateId });
+    const id = await addDraft(s, studentId, { seat_category_id: sc, admission_mode: 'ITICAT', iticat_roll_number: `R${uniq()}`, counselling_round: 'ONLINE', seat_pool: 'OPEN' });
+    await submit(s, id);
+    const approve = (body: object = {}) => w.inject('POST', `${s.base}/admissions/${id}/approve`, s.principal.token, { admission_date: ADMISSION_DATE, ...body });
+    const checklist = async () => Object.fromEntries((await ok('GET', `${s.base}/admissions/${id}`, s.clerk.token)).documents.map((d: { doc_type: string; required: boolean; status: string }) => [d.doc_type, `${d.required} ${d.status}`]));
+    const upload = async (doc_type: string, verify = true) => {
+      const { documentId } = await ok('POST', `/orgs/${s.orgId}/students/${studentId}/documents`, s.clerk.token, { doc_type, original_name: 'a.pdf', mime_type: 'application/pdf', content_base64: PDF.toString('base64') });
+      if (verify) await ok('PATCH', `/orgs/${s.orgId}/students/${studentId}/documents/${documentId}`, s.clerk.token, { status: 'VERIFIED' });
+    };
+    await upload('MARKSHEET');
+    await upload('CASTE', false);
+    expect(await checklist()).toEqual({ MARKSHEET: 'true VERIFIED', CASTE: 'true UPLOADED', RESIDENCE: 'true MISSING', PHOTO: 'false MISSING', AADHAAR: 'false MISSING' });
+    expect((await approve()).json().error).toMatchObject({ code: 'DOCUMENTS_PENDING', details: { documents: ['CASTE', 'RESIDENCE'] } });
+    expect((await approve({ missing_documents_reason: 'Originals seen, scan to follow' })).statusCode).toBe(200);
+    const [approved] = (await ok('GET', `${s.base}/admissions/${id}`, s.clerk.token)).statusHistory;
+    expect(approved.remarks).toBe('Documents pending (CASTE, RESIDENCE): Originals seen, scan to follow');
+
+    const plainStudent = await addStudent(s);
+    const plain = await addDraft(s, plainStudent);
+    await submit(s, plain);
+    const { documentId } = await ok('POST', `/orgs/${s.orgId}/students/${plainStudent}/documents`, s.clerk.token, { doc_type: 'MARKSHEET', original_name: 'a.pdf', mime_type: 'application/pdf', content_base64: PDF.toString('base64') });
+    await ok('PATCH', `/orgs/${s.orgId}/students/${plainStudent}/documents/${documentId}`, s.clerk.token, { status: 'VERIFIED' });
+    await ok('POST', `${s.base}/admissions/${plain}/approve`, s.principal.token, { admission_date: ADMISSION_DATE });
   });
 });

@@ -77,6 +77,8 @@ test('platform admin → masters → plans, trades, sessions and exam cycles', a
   await page.getByRole('option', { name: '12 months', exact: true }).click();
   await page.getByTestId('mf-min_qualification').click();
   await page.getByRole('option', { name: '10th pass', exact: true }).click();
+  await page.getByTestId('mf-tenth_subject_rule').click();
+  await page.getByRole('option', { name: 'Any subjects', exact: true }).click();
   await page.getByTestId('mf-seats_per_unit').fill('16');
   await page.screenshot({ path: 'test-results/platform-masters-form.png', fullPage: true });
   await page.getByTestId('master-form').getByRole('button', { name: 'Save' }).click();

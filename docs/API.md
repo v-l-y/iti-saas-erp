@@ -102,7 +102,13 @@ Every error has the same shape:
 | 422 | `NORMATIVE_FEE_EXCEEDED` | A private ITI cannot charge above the applicable normative fee |
 | 422 | `NOT_ELIGIBLE_AGE` | Below the minimum age on the cut-off date |
 | 422 | `NOT_ELIGIBLE_QUALIFICATION` | Below the minimum qualification of the trade |
-| 422 | `NOT_ELIGIBLE_SCIENCE` | This trade requires 12th / science qualification in this state |
+| 422 | `NOT_ELIGIBLE_SCIENCE` | The trade needs Science and Mathematics (or a vocational subject) in class 10 |
+| 422 | `TENTH_SUBJECTS_REQUIRED` | The trade needs class 10 subjects and the student has none entered |
+| 422 | `SEAT_MATRIX_REQUIRED` | The trade unit is not in the seat matrix of the session |
+| 422 | `DOMICILE_REQUIRED` | ITICAT admission in Bihar: the domicile state of the student is not entered |
+| 422 | `NOT_DOMICILED` | ITICAT admission in Bihar for someone who is not a permanent resident |
+| 422 | `DOCUMENTS_PENDING` | Needed documents are not verified and no `missing_documents_reason` was given; `details.documents` lists them |
+| 422 | `SEAT_HELD_BY_PRN` | `release_seat` for a trainee who has a PRN |
 | 422 | `NO_FEE_STRUCTURE` | No active fee structure applies to this enrollment on the admission date |
 | 422 | `OUTSIDE_INTAKE_WINDOW` | Date is outside the admission window |
 | 422 | `OVER_ADJUSTMENT` | Credit adjustment exceeds the charge outstanding |

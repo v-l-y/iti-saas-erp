@@ -155,11 +155,14 @@ async function openEnrollment(enrollment: Enrollment): Promise<void> {
   nonAadhaarReason.value = '';
   failureReason.value = '';
   withdrawReason.value = '';
+  releaseSeat.value = true;
   transferAdmissionId.value = '';
   transferTargets.value = [];
   try {
     const result = await api.getEnrollment(auth.activeOrgId, instituteId.value, enrollment.id);
     detail.value = result.enrollment;
+    // The API keeps the seat once a PRN is issued.
+    releaseSeat.value = result.enrollment.prn === null;
     verifications.value = result.verifications;
     if (canManage.value && ['PROVISIONAL', 'ACTIVE'].includes(result.enrollment.status)) {
       await loadTransferTargets(result.enrollment.student_id);
@@ -450,8 +453,8 @@ watch(
                     <InputText id="wd-reason" v-model="withdrawReason" maxlength="255" fluid />
                   </div>
                   <div class="field col-12 md:col-6 flex align-items-center gap-2">
-                    <Checkbox v-model="releaseSeat" input-id="wd-release" binary />
-                    <label for="wd-release">{{ t('Release seat') }}</label>
+                    <Checkbox v-model="releaseSeat" input-id="wd-release" binary :disabled="detail.prn !== null" />
+                    <label for="wd-release">{{ detail.prn === null ? t('Release seat') : t('Release seat (not possible: a PRN was issued)') }}</label>
                   </div>
                   <div class="col-12">
                     <Button type="submit" severity="danger" :label="t('Withdraw')" :disabled="working" />

@@ -14,5 +14,9 @@ Items no public document answers. None needs a schema change: each is a value or
 | 7 | Bihar RCG (3%): exact definition, and how it is reported on SIDH (seeded provisionally as OBC) | BCECEB / Bihar DET | `reservation_categories` row `RCG` |
 | 8 | Percentages of the disabled (DQ) and land-donor (LDQ) quotas | BCECEB prospectus | `state_reservation_rules` |
 | 10 | For a trainee admitted late or by transfer, do working days count from the start of training or from the joining date? The API counts from the start of training | Bihar DET / SIDH helpdesk | Attendance percentage in the API |
+| 11 | New last date of trainee verification for session 2026-27 (DET notice, scanned) | Read https://det.bihar.gov.in/assets/letter/letter6.pdf by hand | `prn_cutoff_date` of the intake |
+| 12 | Is the 25th-week limit on transfers, with dues cleared, still in force? | Bihar DET | Transfer check in the API |
+| 13 | Exact text of the DGT re-admission order of 24.09.2025 (withdrawal, same trade, dropouts; scanned) | Read the order by hand | Re-admission checks in the API |
+| 14 | After a transfer, may the old seat be filled again if the trainee had a PRN? The API frees it | Bihar DET | `transfer` in the admission API |
 
 Resolved items are moved to `REGULATORY_COMPLIANCE.md` with their source.

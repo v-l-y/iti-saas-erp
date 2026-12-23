@@ -165,8 +165,8 @@ cd /srv/iti/app && sudo -u erp git pull
 cd backend && sudo -u erp npm ci && sudo -u erp npm run build && sudo systemctl restart iti-api iti-worker
 ```
 Schema changes ship as migration scripts in `database/migrations/` (see [../CONTRIBUTING.md](../CONTRIBUTING.md)).
-Take a backup, check `SELECT name FROM schema_migrations`, run the queries in the migration's header
-comment to find rows that would break, then apply each new file in order:
+Take a backup, stop the API, and run `npm run db:migrate` in `backend/`: it applies the missing files in order.
+It stops at a file whose header asks for a check of the existing rows; run those queries, then apply that file by hand:
 `mysql --defaults-extra-file=/srv/iti/.my.cnf iti_erp < database/migrations/NNNN_....sql`.
 
 ## 8. Monitoring

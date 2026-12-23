@@ -67,6 +67,7 @@ const studentRow = {
   is_pwd: 0,
   pwd_category: null,
   sidh_highest_qualification: '10TH',
+  tenth_subjects: null,
   aadhaar_last4: '1234',
   apaar_id: null,
   mobile: '9876543210',
@@ -196,7 +197,7 @@ describe('AdmissionsView', () => {
         return mockResponse(200, { admissions: [admission] });
       }
       if (url === '/api/orgs/1/institutes/10/admissions/21' && (!init?.method || init.method === 'GET')) {
-        return mockResponse(200, { admission, statusHistory: [] });
+        return mockResponse(200, { admission, statusHistory: [], documents: [{ doc_type: 'MARKSHEET', required: true, status: 'UPLOADED' }, { doc_type: 'AADHAAR', required: false, status: 'MISSING' }] });
       }
       if (url === '/api/orgs/1/students/5') {
         return mockResponse(200, {
@@ -219,12 +220,14 @@ describe('AdmissionsView', () => {
     wrapper.findAllComponents(DataTable)[0]!.vm.$emit('row-select', { data: admission });
     await flushPromises();
     await chooseSelect(wrapper, '#adm-act-cert', '71');
+    expect(wrapper.find('[data-testid="document-checklist"]').text()).toContain('MARKSHEET');
+    await wrapper.find('#adm-act-missing').setValue('Originals seen');
     const approveButton = wrapper.findAll('button').find((b) => b.text() === 'Approve');
     await approveButton!.trigger('click');
     await flushPromises();
 
     expect(approveBody).not.toBeNull();
-    expect(approveBody).toMatchObject({ medical_certificate_file_id: 71 });
+    expect(approveBody).toMatchObject({ medical_certificate_file_id: 71, missing_documents_reason: 'Originals seen' });
   });
 });
 
@@ -359,7 +362,7 @@ describe('FeeSetupView', () => {
         return mockResponse(200, {
           trades: [{
             id: 3, dgt_trade_code: 'ELEC', name: 'Electrician', name_hi: null, sector: null, trade_type: 'ENGINEERING',
-            duration_months: 24, course_years: 2, min_qualification: '10TH', min_age_years: 14, seats_per_unit: 20,
+            duration_months: 24, course_years: 2, min_qualification: '10TH', tenth_subject_rule: 'ANY', min_age_years: 14, seats_per_unit: 20,
             curriculum_version: null, nsqf_level: null,
           }],
         });

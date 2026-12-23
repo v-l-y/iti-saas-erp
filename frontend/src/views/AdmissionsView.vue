@@ -10,7 +10,7 @@ import Message from 'primevue/message';
 import Select from 'primevue/select';
 import Tag from 'primevue/tag';
 import { api } from '../api';
-import type { Admission, AdmissionBody, AdmissionMode, AdmissionStatus, AdmissionStatusHistory, Batch, District, ReservationCategory, Student, StudentDocument } from '../api/types';
+import type { Admission, AdmissionBody, AdmissionDocument, AdmissionMode, AdmissionStatus, AdmissionStatusHistory, Batch, District, ReservationCategory, Student, StudentDocument } from '../api/types';
 import { mergeById, searchWhileTyping } from '../api/picker';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
@@ -83,6 +83,9 @@ const studentDocuments = ref<StudentDocument[]>([]);
 const documentOptions = computed(() =>
   studentDocuments.value.map((d) => ({ value: String(d.file_id), label: `${t(d.doc_type.replaceAll('_', ' '))} — ${d.original_name}` })),
 );
+const checklist = ref<AdmissionDocument[]>([]);
+const documentsPending = computed(() => checklist.value.some((d) => d.required && d.status !== 'VERIFIED'));
+const missingReason = ref('');
 const remarks = ref('');
 const reason = ref('');
 const working = ref(false);
@@ -240,6 +243,8 @@ async function openAdmission(admission: Admission): Promise<void> {
   selected.value = admission;
   detail.value = null;
   history.value = [];
+  checklist.value = [];
+  missingReason.value = '';
   detailError.value = null;
   detailLoading.value = true;
   admissionDate.value = '';
@@ -252,6 +257,7 @@ async function openAdmission(admission: Admission): Promise<void> {
     const result = await api.getAdmission(auth.activeOrgId, instituteId.value, admission.id);
     detail.value = result.admission;
     history.value = result.statusHistory;
+    checklist.value = result.documents;
     if (canApprove.value && ['SUBMITTED', 'UNDER_REVIEW'].includes(result.admission.status)) {
       medicalCertificateFileId.value = result.admission.medical_certificate_file_id
         ? String(result.admission.medical_certificate_file_id)
@@ -294,6 +300,7 @@ async function runAction(action: 'submit' | 'review' | 'approve' | 'reject' | 'r
         medical_fit_on: medicalFitOn.value || undefined,
         medical_certificate_file_id: medicalCertificateFileId.value ? Number(medicalCertificateFileId.value) : null,
         remarks: remarks.value.trim() || undefined,
+        missing_documents_reason: (documentsPending.value && missingReason.value.trim()) || undefined,
       });
     } else if (action === 'reject') await api.rejectAdmission(orgId, instId, id, { reason: reason.value.trim() });
     else if (action === 'cancel') await api.cancelAdmission(orgId, instId, id, { reason: reason.value.trim() });
@@ -472,6 +479,18 @@ watch(
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Review remarks') }}:</span> {{ detail.review_remarks ?? '—' }}</div>
               </div>
 
+              <template v-if="['DRAFT', 'RETURNED', 'SUBMITTED', 'UNDER_REVIEW'].includes(detail.status)">
+                <h3 class="m-0">{{ t('Documents') }}</h3>
+                <DataTable :value="checklist" data-testid="document-checklist">
+                  <Column :header="t('Document')"><template #body="{ data }">{{ t(data.doc_type) }}</template></Column>
+                  <Column :header="t('Needed')"><template #body="{ data }">{{ data.required ? t('Yes') : t('Optional') }}</template></Column>
+                  <Column :header="t('Status')">
+                    <template #body="{ data }"><Tag :value="t(data.status)" :severity="data.status === 'VERIFIED' ? 'success' : data.required ? 'warn' : 'secondary'" /></template>
+                  </Column>
+                </DataTable>
+                <p v-if="documentsPending" class="m-0 text-sm">{{ t('Upload and verify documents on the Students page.') }}</p>
+              </template>
+
               <div v-if="canManage && ['DRAFT', 'RETURNED'].includes(detail.status)" class="flex flex-wrap gap-2">
                 <Button :label="t('Submit admission')" :disabled="working" @click="runAction('submit')" />
               </div>
@@ -506,6 +525,10 @@ watch(
                 <div class="field col-12 md:col-4">
                   <label for="adm-act-remarks" class="text-sm">{{ t('Remarks') }}</label>
                   <InputText id="adm-act-remarks" v-model="remarks" maxlength="500" fluid />
+                </div>
+                <div v-if="documentsPending" class="field col-12 md:col-4">
+                  <label for="adm-act-missing" class="text-sm">{{ t('Reason to approve with documents pending') }}</label>
+                  <InputText id="adm-act-missing" v-model="missingReason" maxlength="200" fluid />
                 </div>
                 <div class="field col-12 md:col-4">
                   <label for="adm-act-reason" class="text-sm">{{ t('Reason') }}</label>

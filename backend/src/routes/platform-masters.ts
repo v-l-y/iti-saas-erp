@@ -16,6 +16,7 @@ const tradeFields = {
   trade_type: z.enum(['ENGINEERING', 'NON_ENGINEERING']),
   duration_months: z.union([z.literal(6), z.literal(12), z.literal(24)]),
   min_qualification: z.enum(['8TH', '10TH', '12TH']),
+  tenth_subject_rule: z.enum(['ANY', 'SCIENCE_MATHS', 'SCIENCE_MATHS_OR_VOCATIONAL']).optional(),
   min_age_years: z.number().int().min(14).max(40).optional(),
   curriculum_version: z.string().trim().max(30).nullish(),
   nsqf_level: z.number().int().min(1).max(8).nullish(),

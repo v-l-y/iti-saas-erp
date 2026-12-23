@@ -10,7 +10,7 @@ const platformPassword = process.env.E2E_PLATFORM_PASSWORD ?? 'Platform-pass-202
  * batch and staff `<code>-<role>@e2e.test`. `code` keeps the data of each test apart.
  */
 export async function makeSchool(request: APIRequestContext, code: string, misCode: string, roles: string[]) {
-  async function call(method: 'GET' | 'POST', path: string, token: string | null, data?: object) {
+  async function call(method: 'GET' | 'POST' | 'PUT', path: string, token: string | null, data?: object) {
     const res = await request.fetch(`${apiUrl}${path}`, { method, data, headers: token ? { authorization: `Bearer ${token}` } : {} });
     expect(res.ok(), `${method} ${path}: ${await res.text()}`).toBeTruthy();
     return res.json();
@@ -47,9 +47,10 @@ export async function makeSchool(request: APIRequestContext, code: string, misCo
   const category = (await call('GET', `/masters/reservation-categories?state_id=${bihar.id}`, admin)).categories.find((c: { code: string }) => c.code === 'UR');
   const { shiftId } = await call('POST', `${base}/shifts`, admin, { code: 'S1', name: 'First', start_time: '08:00', end_time: '14:00' });
   const { tradeUnitId } = await call('POST', `${base}/trade-units`, admin, { cts_trade_id: trade.id, shift_id: shiftId, sidh_shift_no: 1, unit_no: 1, affiliation_body: 'NCVT', sanctioned_seats: 20 });
+  await call('PUT', `${base}/seat-matrix`, admin, { academic_session_id: sessionId, rows: [{ trade_unit_id: tradeUnitId, seats_in_matrix: 20, mapped_instructors: 1 }] });
   const { batchId } = await call('POST', `${base}/batches`, admin, { trade_unit_id: tradeUnitId, academic_intake_id: intakeId, seat_capacity: 20 });
 
-  async function enroll(fullName: string, mobile: string): Promise<{ enrollmentId: number; feeAccountId: number | null }> {
+  async function apply(fullName: string, mobile: string): Promise<number> {
     const { studentId } = await call('POST', `${orgPath}/students`, admin, {
       home_institute_id: instituteId, full_name: fullName, father_name: 'Ram Kumar', mother_name: 'Sita Devi', date_of_birth: '2008-01-15', gender: 'FEMALE',
       reservation_category_id: category.id, sidh_highest_qualification: '10TH', mobile, ...place,
@@ -58,8 +59,12 @@ export async function makeSchool(request: APIRequestContext, code: string, misCo
       student_id: studentId, batch_id: batchId, application_date: '2025-08-20', admission_mode: 'MERIT', seat_category_id: category.id, medical_fit_on: '2025-08-20',
     });
     await call('POST', `${base}/admissions/${admissionId}/submit`, admin);
-    await call('POST', `${base}/admissions/${admissionId}/approve`, admin, { admission_date: '2025-08-20' });
+    return admissionId;
+  }
+  async function enroll(fullName: string, mobile: string): Promise<{ enrollmentId: number; feeAccountId: number | null }> {
+    const admissionId = await apply(fullName, mobile);
+    await call('POST', `${base}/admissions/${admissionId}/approve`, admin, { admission_date: '2025-08-20', missing_documents_reason: 'Originals seen' });
     return call('POST', `${base}/enrollments`, admin, { admission_id: admissionId });
   }
-  return { call, platform, admin, orgPath, base, tradeId: trade.id as number, enroll };
+  return { call, platform, admin, orgPath, base, tradeId: trade.id as number, apply, enroll };
 }

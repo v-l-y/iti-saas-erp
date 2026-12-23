@@ -298,6 +298,7 @@ export interface Trade {
   duration_months: number;
   course_years: number;
   min_qualification: string;
+  tenth_subject_rule: 'ANY' | 'SCIENCE_MATHS' | 'SCIENCE_MATHS_OR_VOCATIONAL';
   min_age_years: number;
   seats_per_unit: number;
   curriculum_version: string | null;
@@ -389,6 +390,8 @@ export type Qualification = '8TH' | '10TH' | '12TH' | 'DIPLOMA' | 'GRADUATE_AND_
 export type PwdCategory = 'BLIND' | 'DEAF' | 'MOTOR_DISABILITY' | 'MENTAL_DISABILITY';
 export type DocType = 'PHOTO' | 'SIGNATURE' | 'AADHAAR' | 'CASTE' | 'INCOME' | 'RESIDENCE' | 'EWS' | 'PWD' | 'MARKSHEET' | 'TC' | 'MIGRATION' | 'OTHER';
 
+export type TenthSubjects = 'SCIENCE_MATHS' | 'VOCATIONAL' | 'OTHER';
+
 export interface Student {
   id: number;
   organization_id: number;
@@ -407,6 +410,7 @@ export interface Student {
   is_pwd: number | boolean;
   pwd_category: PwdCategory | null;
   sidh_highest_qualification: Qualification;
+  tenth_subjects: TenthSubjects | null;
   aadhaar_last4: string | null;
   apaar_id: string | null;
   mobile: string;
@@ -450,6 +454,8 @@ export interface StudentBody {
   is_pwd?: boolean;
   pwd_category?: PwdCategory | null;
   sidh_highest_qualification: Qualification;
+  tenth_subjects?: TenthSubjects | null;
+  domicile_state_id?: number | null;
   aadhaar_last4?: string | null;
   apaar_id?: string | null;
   mobile: string;
@@ -503,6 +509,12 @@ export interface BatchBody {
 export type AdmissionMode = 'MERIT' | 'ITICAT' | 'COUNSELLING' | 'DIRECTORATE_ENROLLMENT' | 'DIRECT' | 'MANAGEMENT';
 export type AdmissionStatus = 'DRAFT' | 'SUBMITTED' | 'UNDER_REVIEW' | 'RETURNED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 export type EnrollmentStatus = 'PROVISIONAL' | 'ACTIVE' | 'COMPLETED' | 'WITHDRAWN' | 'CANCELLED' | 'TRANSFERRED_OUT' | 'DEACTIVATED';
+
+export interface AdmissionDocument {
+  doc_type: string;
+  required: boolean;
+  status: 'VERIFIED' | 'UPLOADED' | 'REJECTED' | 'MISSING';
+}
 
 export interface Admission {
   id: number;

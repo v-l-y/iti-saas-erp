@@ -39,6 +39,15 @@ export const TRADE_FIELDS: MasterField[] = [
       { value: '12TH', label: '12th pass' },
     ],
   },
+  {
+    key: 'tenth_subject_rule', label: 'Class 10 subjects needed', type: 'select', required: true,
+    options: [
+      { value: 'ANY', label: 'Any subjects' },
+      { value: 'SCIENCE_MATHS', label: 'Science and Mathematics' },
+      { value: 'SCIENCE_MATHS_OR_VOCATIONAL', label: 'Science and Mathematics, or vocational in the same sector' },
+    ],
+    hint: 'As printed in the DGT trade list, for example for Electrician and Fitter.',
+  },
   { key: 'min_age_years', label: 'Minimum age (years)', type: 'number', required: true, min: 14, max: 40 },
   { key: 'seats_per_unit', label: 'Seats per unit', type: 'number', required: true, min: 1, max: 60 },
   { key: 'nsqf_level', label: 'NSQF level', type: 'number', min: 1, max: 8 },

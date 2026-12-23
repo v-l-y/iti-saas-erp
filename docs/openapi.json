@@ -3958,6 +3958,14 @@
                       "12TH"
                     ]
                   },
+                  "tenth_subject_rule": {
+                    "type": "string",
+                    "enum": [
+                      "ANY",
+                      "SCIENCE_MATHS",
+                      "SCIENCE_MATHS_OR_VOCATIONAL"
+                    ]
+                  },
                   "min_age_years": {
                     "type": "integer",
                     "minimum": 14,
@@ -4169,6 +4177,14 @@
                       "8TH",
                       "10TH",
                       "12TH"
+                    ]
+                  },
+                  "tenth_subject_rule": {
+                    "type": "string",
+                    "enum": [
+                      "ANY",
+                      "SCIENCE_MATHS",
+                      "SCIENCE_MATHS_OR_VOCATIONAL"
                     ]
                   },
                   "min_age_years": {
@@ -5952,6 +5968,21 @@
                       "GRADUATE_AND_ABOVE"
                     ]
                   },
+                  "tenth_subjects": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "SCIENCE_MATHS",
+                          "VOCATIONAL",
+                          "OTHER"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "aadhaar_last4": {
                     "anyOf": [
                       {
@@ -6345,6 +6376,21 @@
                       "12TH",
                       "DIPLOMA",
                       "GRADUATE_AND_ABOVE"
+                    ]
+                  },
+                  "tenth_subjects": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "SCIENCE_MATHS",
+                          "VOCATIONAL",
+                          "OTHER"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "aadhaar_last4": {
@@ -8105,6 +8151,11 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "missing_documents_reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 200
                   }
                 }
               }

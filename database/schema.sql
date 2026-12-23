@@ -232,6 +232,8 @@ CREATE TABLE cts_trades (
   duration_months    TINYINT UNSIGNED NOT NULL,           -- 6, 12, 24
   course_years       TINYINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN duration_months > 12 THEN 2 ELSE 1 END) STORED,
   min_qualification  ENUM('8TH','10TH','12TH') NOT NULL,
+  -- What class 10 must have included; the vocational subject has to be in the same sector as the trade
+  tenth_subject_rule ENUM('ANY','SCIENCE_MATHS','SCIENCE_MATHS_OR_VOCATIONAL') NOT NULL DEFAULT 'ANY',
   min_age_years      TINYINT UNSIGNED NOT NULL DEFAULT 14,
   curriculum_version VARCHAR(30) NULL,                    -- e.g. CTS 2.0 (CTS 2.0 curricula: no grace marks)
   nsqf_level         TINYINT UNSIGNED NULL,
@@ -1050,6 +1052,7 @@ CREATE TABLE students (
   pwd_category       ENUM('BLIND','DEAF','MOTOR_DISABILITY','MENTAL_DISABILITY') NULL,  -- SIDH values
   -- The five values SIDH accepts for highest qualification
   sidh_highest_qualification ENUM('8TH','10TH','12TH','DIPLOMA','GRADUATE_AND_ABOVE') NOT NULL,
+  tenth_subjects     ENUM('SCIENCE_MATHS','VOCATIONAL','OTHER') NULL,  -- class 10 subjects, from the marksheet
   -- Aadhaar is kept only as an encrypted vault reference plus last 4 digits
   aadhaar_vault_ref  VARCHAR(64) NULL,
   aadhaar_last4      CHAR(4) NULL,
@@ -2222,4 +2225,5 @@ GROUP BY a.organization_id, a.institute_id, a.id, a.enrollment_id, a.academic_se
 INSERT INTO schema_migrations (name, applied_at) VALUES
   ('0001_district_belongs_to_state', UTC_TIMESTAMP()),
   ('0002_review_fixes', UTC_TIMESTAMP()),
-  ('0003_reuse_cancelled_admission_numbers', UTC_TIMESTAMP());
+  ('0003_reuse_cancelled_admission_numbers', UTC_TIMESTAMP()),
+  ('0004_admission_eligibility', UTC_TIMESTAMP());

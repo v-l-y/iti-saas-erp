@@ -322,6 +322,7 @@ function tradePayload(): MasterTradeBody {
     trade_type: text('trade_type') as MasterTradeBody['trade_type'],
     duration_months: numberValue('duration_months') as MasterTradeBody['duration_months'],
     min_qualification: text('min_qualification') as MasterTradeBody['min_qualification'],
+    tenth_subject_rule: text('tenth_subject_rule') as MasterTradeBody['tenth_subject_rule'],
     min_age_years: numberValue('min_age_years'),
     nsqf_level: numberOrNull('nsqf_level'),
     seats_per_unit: numberValue('seats_per_unit'),

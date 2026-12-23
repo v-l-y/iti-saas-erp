@@ -12,16 +12,22 @@ Each rule below was read in the listed source (accessed 18–20 December 2026; l
 | **Data** | The values are loaded (seed or table); the code that uses them is not built yet |
 | **Planned** | Not enforced yet; the module that will enforce it is listed in [ROADMAP.md](ROADMAP.md) |
 
-Only institute setup, staff and onboarding are built (Phase 1A). Admission, fee, training, exam and
-compliance APIs do not exist yet, so their API rules are **Planned** even where the schema is ready.
+Institute setup, admission, fees and attendance are built. Exam and compliance APIs do not exist yet, so their API
+rules are **Planned** even where the schema is ready.
 
 ## Admission, trainee data and SIDH
 
 | Rule | Source | Status | Where |
 |---|---|---|---|
-| Minimum age: 14 years completed on the first day of the academic session; no upper limit | [S1], [S2] | Planned (admission API) | `cts_trades.min_age_years`, `academic_intakes.age_cutoff_date` |
-| SIDH 2026 upload validation checks age above 14 on 2026-08-17 (that session's start); the date is data, not code | [S3] | Data | `academic_intakes.age_cutoff_date` |
-| Bihar: minimum age 17 for Mechanic Motor Vehicle and Mechanic Tractor | [S4] | Data (table ready) + Planned | `state_trade_eligibility` |
+| Minimum age: 14 years completed on the first day of the academic session; no upper limit | [S1], [S2] | API | `cts_trades.min_age_years`, `academic_intakes.age_cutoff_date` |
+| SIDH 2026 upload validation checks age above 14 on 2026-08-17 (that session's start); the date is data, not code | [S3] | API (date from the intake) | `academic_intakes.age_cutoff_date` |
+| Bihar: minimum age 17 for Mechanic Motor Vehicle and Mechanic Tractor | [S4] | API (enter the row per trade) | `state_trade_eligibility` |
+| Class 10 with Science and Mathematics, or a vocational subject of the same sector, for about 58 trades (Electrician, Fitter, Mechanic Diesel ...); a few without the vocational alternative | [S23] rows 1–140 | API | `cts_trades.tenth_subject_rule`, `students.tenth_subjects` |
+| Admission only against units in the final seat matrix | [S21] | API | `trade_unit_seat_matrix` |
+| Session 2026-27: admission closed finally on 15.10.2026; no change of ITI or trade for admissions of the extended period | [S21] | API (closing date); change of ITI or trade Planned | `academic_intakes.admission_end_date` |
+| A seat is filled again only if the trainee who left had no PRN, and in the same ITI, trade, shift and unit. Written for session 2026-27 as a one-time measure; the API applies the PRN part always | [S22] | API | `enrollments.prn`, `seat_released` |
+| Transfer to another ITI only up to the 25th week, for reasons such as a parent's transfer, after all dues are paid | [S24] 3.1(iv) | Planned: confirm that this guideline is still in force | `enrollments.transferred_from_enrollment_id` |
+| No regular admission in a trade in which the person already holds a certificate; another trade is allowed | [S24] 3.3; [S25] | Planned: read the 2025 order first | `student_qualifications` |
 | Gender values Male / Female / Others | [S5] Annex II | DB | `students.gender` |
 | Category values General / OBC / SC / ST; EWS is a separate Yes/No | [S5] Annex II | DB | `reservation_categories.sidh_category`, `students.is_ews` |
 | Highest qualification: 8th, 10th, 12th, Diploma, Graduate and Above | [S5] Annex II | DB | `students.sidh_highest_qualification` |
@@ -34,7 +40,7 @@ compliance APIs do not exist yet, so their API rules are **Planned** even where 
 | Shift 1/2/3 (1- and 2-year trades, 6-month session I), 6/7/8 (6-month session II); unit 1–40 | [S3], [S5] Annex II | DB (values, unit range) + API (6/7/8 only on 6-month trades) | `trade_units.sidh_shift_no`, `unit_no` |
 | IsTraineeDualMode Yes only when the unit is affiliated under DST | [S5] Annex II | Data (derived from unit) | `trade_units.training_mode` |
 | Only trainees with a valid PRN are admitted for academic and exam purposes | [S6] | DB (ACTIVE enrollment needs a PRN) | `chk_enr_confirm` |
-| No PRN by the cut-off: record deactivated, no later claims | [S5], [S6] | Data + Planned (job that deactivates) | `academic_intakes.prn_cutoff_date`, enrollment status `DEACTIVATED` |
+| No PRN by the cut-off: record deactivated, no later claims. Update the date whenever DGT or DET extends it | [S5], [S6] | API (worker job) | `academic_intakes.prn_cutoff_date`, enrollment status `DEACTIVATED` |
 | Consent form before Aadhaar e-KYC; refusing APAAR/Aadhaar never blocks verification | [S5] | DB (consent before VERIFIED) | `chk_tv_consent` |
 | Non-Aadhaar trainees are verified at a Nodal ITI | [S5] | DB | `chk_tv_nodal` |
 
@@ -44,10 +50,12 @@ compliance APIs do not exist yet, so their API rules are **Planned** even where 
 |---|---|---|---|
 | Govt ITI admission through ITICAT (BCECEB) | [S4], [S7] | DB (ITICAT needs counselling round and pool) | `chk_adm_counselling` |
 | Private ITI enrollment by the Directorate of Training, then SIDH, e-KYC, PRN | [S4] | Data (admission mode) | `admission_mode = 'DIRECTORATE_ENROLLMENT'` |
+| ITICAT seats are for permanent residents of Bihar | [S7] section 5 | API | `students.domicile_state_id` |
+| Matric certificate and marksheet, caste, residence certificate and Aadhaar with the application | [S7] enclosures | API (checklist at approval; Aadhaar never compulsory, see [S6]) | `student_documents` |
 | 75% district seats, 25% open seats | [S4], [S7] seat tables | DB (district seat needs district) | `chk_adm_district_pool` |
 | Seat split SC 16, ST 1, EBC 18, BC 12, RCG 3, EWS 10, UR 40 (= 100%); ex-servicemen 5% horizontal | [S7] sections 5, 6.1 | Data (seed `002`); one row per category enforced by DB; 100% total and seat counts Planned | `state_reservation_rules` (`uq_reservation_rule`) |
 | Counselling rounds: online, mop-up, spot | [S7] | DB (values) | `admissions.counselling_round` |
-| Admitted only after being declared medically fit | [S4] | Planned | `admissions.medical_fit_on` |
+| Admitted only after being declared medically fit | [S4] | API (government ITIs) | `admissions.medical_fit_on` |
 | Govt ITI fee varies by category (SC/ST ₹20/month; others ₹70–₹50/month), ₹500 refundable caution deposit — undated DET page; confirm current amounts | [S4] | Planned (fee module); schema supports category-wise structures | `fee_structures.reservation_category_id` |
 
 ## Affiliation (Affiliation Norms 2025, [S8])
@@ -130,3 +138,10 @@ All accessed 18–20 December 2026.
 | S18 | DGT, Policy Guidelines for Dual System of Training | https://dgt.gov.in/sites/default/files/2023-12/B_Policy_Guidelines_for_DST.pdf |
 | S19 | DGT, Detailed Schedule for CTS Leftover/Supplementary Examination 2026 (02.12.2026; scanned) | https://dgt.gov.in/sites/default/files/2026-12/Supplementary-2026.pdf |
 | S20 | DGT letter DGE&T-19/19/2012-CD (Pt), 06.04.2022, Normative Training Fee chargeable by Private ITIs (scan supplied by the project owner; listed at https://dgt.gov.in/en/archived-order-circular?page=9) | — |
+| S21 | DGT, Extension of closing date of admission for CTS courses (09.10.2026) | https://dgt.gov.in/sites/default/files/2026-10/Extension%20of%20closing%20date%20of%20admission%20for%20%28CTS%29%20courses.pdf |
+| S22 | DGT, One-time de-activation of SIDH data of migrated trainees who have discontinued, Session 2026-27 (published 13.10.2026) | https://dgt.gov.in/sites/default/files/2026-10/One-time%20de-activation%20of%20SIDH%20data%20of%20migrated%20trainees%20who%20have%20discontinued%2C%20Session%202026-27%20%E2%80%93%20regarding%20with%20annexure.pdf |
+| S23 | DGT, list of CTS trades with minimum qualification | https://dgt.gov.in/en/cts-details |
+| S24 | DGT, Guidelines for Examination in ITIs (undated copy; cites orders up to 2021) | https://ncvtmis.gov.in/Pages/FileDownload.aspx?fileId=1392 |
+| S25 | DGT order on re-admission of CTS trainees, 24.09.2025 — scanned; known here only through a private website's summary | https://itipathshala.com/cts-re-admission-dropout-rules/ |
+
+S21 to S25 were accessed on 23 December 2026.

@@ -49,6 +49,7 @@ const studentFields = {
   is_pwd: z.boolean().optional(),
   pwd_category: z.enum(['BLIND', 'DEAF', 'MOTOR_DISABILITY', 'MENTAL_DISABILITY']).nullish(),
   sidh_highest_qualification: z.enum(['8TH', '10TH', '12TH', 'DIPLOMA', 'GRADUATE_AND_ABOVE']),
+  tenth_subjects: z.enum(['SCIENCE_MATHS', 'VOCATIONAL', 'OTHER']).nullish(),
   aadhaar_last4: z.string().regex(/^[0-9]{4}$/, 'Last 4 digits').nullish(),
   aadhaar_vault_ref: z.string().trim().min(4).max(64).nullish(),
   apaar_id: z.string().trim().max(20).nullish(),
@@ -182,6 +183,8 @@ export const approveBody = z.object({
   remarks: z.string().trim().max(500).optional(),
   medical_fit_on: isoDate.nullish(),
   medical_certificate_file_id: id.nullish(),
+  /** Why the admission is approved before every needed document is verified, e.g. originals seen, scan to follow. */
+  missing_documents_reason: z.string().trim().min(5).max(200).optional(),
 });
 export const rejectBody = z.object({ reason: z.string().trim().min(2).max(500) });
 export const returnBody = z.object({ remarks: z.string().trim().min(2).max(500) });
@@ -219,6 +222,7 @@ interface BatchContext {
   durationMonths: number;
   minQualification: '8TH' | '10TH' | '12TH';
   minAgeYears: number;
+  tenthSubjectRule: 'ANY' | 'SCIENCE_MATHS' | 'SCIENCE_MATHS_OR_VOCATIONAL';
   intakeId: number;
   sessionId: number;
   sessionYear: number;
@@ -245,7 +249,7 @@ async function getBatchContext(db: Database | Tx, orgId: number, instId: number,
     .select([
       'b.id as batchId', 'b.institute_id as instituteId', 'b.trade_unit_id as tradeUnitId', 'b.seat_capacity as batchCapacity',
       't.id as tradeId', 't.name as tradeName', 't.trade_type as tradeType', 't.duration_months as durationMonths',
-      't.min_qualification as minQualification', 't.min_age_years as minAgeYears',
+      't.min_qualification as minQualification', 't.min_age_years as minAgeYears', 't.tenth_subject_rule as tenthSubjectRule',
       'i.id as intakeId', 'i.academic_session_id as sessionId', 'i.admission_start_date as admissionStartDate',
       'i.admission_end_date as admissionEndDate', 'i.age_cutoff_date as ageCutoffDate', 'i.prn_cutoff_date as prnCutoffDate',
       's.session_year as sessionYear', 'inst.state_id as instituteStateId', 'inst.ownership as instituteOwnership',
@@ -285,6 +289,8 @@ function ageOn(dob: string, onDate: string): number {
   return age;
 }
 
+type TenthSubjects = 'SCIENCE_MATHS' | 'VOCATIONAL' | 'OTHER' | null;
+
 type StudentEligibilityRow = {
   date_of_birth: string;
   sidh_highest_qualification: string;
@@ -323,9 +329,66 @@ async function assertAgeAndQualification(db: Database | Tx, batch: BatchContext,
   if ((QUAL_RANK[student.sidh_highest_qualification] ?? 0) < (QUAL_RANK[minQual] ?? 0)) {
     throw new AppError(422, 'NOT_ELIGIBLE_QUALIFICATION', `Minimum qualification is ${minQual}`, { highest_qualification: student.sidh_highest_qualification, min_qualification: minQual });
   }
-  if (override?.science_required && (QUAL_RANK[student.sidh_highest_qualification] ?? 0) < QUAL_RANK['12TH']!) {
-    throw new AppError(422, 'NOT_ELIGIBLE_SCIENCE', 'This trade requires 12th / science qualification in this state');
+}
+
+/** Class 10 subjects the trade needs. A state may ask for Science and Mathematics where DGT does not. */
+async function assertTenthSubjects(db: Database | Tx, batch: BatchContext, subjects: TenthSubjects): Promise<void> {
+  let rule = batch.tenthSubjectRule;
+  if (rule === 'ANY') {
+    const state = await db.selectFrom('state_trade_eligibility').select('science_required').where('state_id', '=', batch.instituteStateId).where('cts_trade_id', '=', batch.tradeId).executeTakeFirst();
+    if (!state?.science_required) return;
+    rule = 'SCIENCE_MATHS';
   }
+  if (subjects === null) throw new AppError(422, 'TENTH_SUBJECTS_REQUIRED', `${batch.tradeName} needs the class 10 subjects: enter them on the student first`);
+  if (subjects === 'SCIENCE_MATHS' || (subjects === 'VOCATIONAL' && rule === 'SCIENCE_MATHS_OR_VOCATIONAL')) return;
+  throw new AppError(422, 'NOT_ELIGIBLE_SCIENCE', `${batch.tradeName} needs class 10 with Science and Mathematics${rule === 'SCIENCE_MATHS' ? '' : ', or a vocational subject of the same sector'}`, { rule });
+}
+
+/** Seats filled through Bihar's ITICAT counselling are for permanent residents of Bihar (prospectus 2026, section 5). */
+function isBiharCounselling(batch: BatchContext, admissionMode: string): boolean {
+  return batch.stateCode === 'BR' && (admissionMode === 'ITICAT' || admissionMode === 'COUNSELLING');
+}
+
+function assertDomicile(batch: BatchContext, admissionMode: string, domicileStateId: number | null): void {
+  if (!isBiharCounselling(batch, admissionMode)) return;
+  if (domicileStateId === null) throw new AppError(422, 'DOMICILE_REQUIRED', 'Enter the domicile state of the student first; ITICAT seats are for permanent residents of Bihar');
+  if (Number(domicileStateId) !== batch.instituteStateId) throw new AppError(422, 'NOT_DOMICILED', 'ITICAT seats are for permanent residents of Bihar');
+}
+
+interface ChecklistRow {
+  doc_type: string;
+  required: boolean;
+  status: 'VERIFIED' | 'UPLOADED' | 'REJECTED' | 'MISSING';
+}
+
+/**
+ * Documents an admission needs, and how far they are. Aadhaar is listed but never required: DGT lets a
+ * trainee refuse it and be verified at a Nodal ITI.
+ */
+async function documentChecklist(
+  db: Database | Tx,
+  batch: BatchContext,
+  admission: { student_id: number; seat_category_id: number; horizontal_quota_id: number | null; admission_mode: string },
+): Promise<ChecklistRow[]> {
+  const student = await db.selectFrom('students').select('is_pwd').where('id', '=', admission.student_id).executeTakeFirstOrThrow();
+  const category = await db.selectFrom('reservation_categories').select(['code', 'sidh_category']).where('id', '=', admission.seat_category_id).executeTakeFirstOrThrow();
+  const quota = admission.horizontal_quota_id === null ? undefined : await db.selectFrom('horizontal_quotas').select('code').where('id', '=', admission.horizontal_quota_id).executeTakeFirst();
+  const needed: [string, boolean][] = [
+    ['MARKSHEET', true],
+    ['CASTE', ['SC', 'ST', 'OBC'].includes(category.sidh_category)],
+    ['EWS', category.code === 'EWS'],
+    ['PWD', Boolean(student.is_pwd) || quota?.code === 'DQ'],
+    ['RESIDENCE', isBiharCounselling(batch, admission.admission_mode)],
+  ];
+  const documents = await db.selectFrom('student_documents').select(['doc_type', 'status']).where('student_id', '=', admission.student_id).execute();
+  const statusOf = (type: string): ChecklistRow['status'] => {
+    const found = documents.filter((d) => d.doc_type === type).map((d) => d.status);
+    return (['VERIFIED', 'UPLOADED', 'REJECTED'] as const).find((s) => found.includes(s)) ?? 'MISSING';
+  };
+  return [
+    ...needed.filter(([, required]) => required).map(([doc_type]) => ({ doc_type, required: true, status: statusOf(doc_type) })),
+    ...['PHOTO', 'AADHAAR'].map((doc_type) => ({ doc_type, required: false, status: statusOf(doc_type) })),
+  ];
 }
 
 async function seatCapacity(db: Database | Tx, batch: BatchContext, lock = false): Promise<number> {
@@ -337,7 +400,10 @@ async function seatCapacity(db: Database | Tx, batch: BatchContext, lock = false
     .where('academic_session_id', '=', batch.sessionId);
   if (lock) q = q.forUpdate();
   const matrix = await q.executeTakeFirst();
-  return matrix ? Number(matrix.seats_in_matrix) : batch.batchCapacity;
+  if (!matrix) {
+    throw new AppError(422, 'SEAT_MATRIX_REQUIRED', 'This trade unit is not in the seat matrix of the session; enter the SIDH seat matrix first', { trade_unit_id: batch.tradeUnitId, academic_session_id: batch.sessionId });
+  }
+  return Number(matrix.seats_in_matrix);
 }
 
 async function countOccupiedSeats(db: Database | Tx, batchId: number): Promise<number> {
@@ -421,18 +487,32 @@ async function assertCanUseStudent(db: Database, userId: number, orgId: number, 
   throw new AppError(403, 'STUDENT_IN_OTHER_INSTITUTE', 'This trainee belongs to another institute; ask an organization administrator to create this admission');
 }
 
-/** A corrected birth date or qualification must still fit every open admission of the student. */
-async function assertStillEligible(tx: Tx, orgId: number, studentId: number, student: StudentEligibilityRow): Promise<void> {
+interface EligibilityDetails extends StudentEligibilityRow {
+  tenth_subjects: TenthSubjects;
+  domicile_state_id: number | null;
+}
+
+/**
+ * Corrected details must still fit every open admission of the student. Only what changed is checked, and
+ * details that were empty until now may always be filled in: older admissions were approved without them.
+ */
+async function assertStillEligible(tx: Tx, orgId: number, studentId: number, before: EligibilityDetails, next: EligibilityDetails): Promise<void> {
+  const ageOrQualification = next.date_of_birth !== before.date_of_birth || next.sidh_highest_qualification !== before.sidh_highest_qualification;
+  const subjects = before.tenth_subjects !== null && next.tenth_subjects !== before.tenth_subjects;
+  const domicile = before.domicile_state_id !== null && Number(next.domicile_state_id) !== Number(before.domicile_state_id);
+  if (!ageOrQualification && !subjects && !domicile) return;
   const open = await tx
     .selectFrom('admissions')
-    .select(['id', 'institute_id', 'batch_id', 'application_date', 'admission_date'])
+    .select(['id', 'institute_id', 'batch_id', 'application_date', 'admission_date', 'admission_mode'])
     .where('organization_id', '=', orgId)
     .where('student_id', '=', studentId)
     .where('status', 'in', ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'])
     .execute();
   for (const a of open) {
     const batch = await getBatchContext(tx, orgId, Number(a.institute_id), Number(a.batch_id));
-    await assertAgeAndQualification(tx, batch, student, a.admission_date ?? a.application_date);
+    if (ageOrQualification) await assertAgeAndQualification(tx, batch, next, a.admission_date ?? a.application_date);
+    if (subjects) await assertTenthSubjects(tx, batch, next.tenth_subjects);
+    if (domicile) assertDomicile(batch, a.admission_mode, next.domicile_state_id);
   }
 }
 
@@ -455,7 +535,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       .select([
         's.id', 's.organization_id', 's.home_institute_id', 's.student_code', 's.full_name', 's.full_name_hi',
         's.father_name', 's.mother_name', 's.date_of_birth', 's.gender', 's.reservation_category_id',
-        's.is_ews', 's.is_pwd', 's.pwd_category', 's.sidh_highest_qualification', 's.aadhaar_last4',
+        's.is_ews', 's.is_pwd', 's.pwd_category', 's.sidh_highest_qualification', 's.tenth_subjects', 's.aadhaar_last4',
         's.apaar_id', 's.mobile', 's.email', 's.village_city', 's.district_id', 's.state_id', 's.domicile_state_id',
         's.created_at', 's.updated_at',
         'e.id as enrollment_id', 'e.status as enrollment_status', 'e.institute_id as enrollment_institute_id',
@@ -560,13 +640,12 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     await inTransaction(app.db, async (tx) => {
       // Submitting and approving lock the same row, so neither can work with the old values meanwhile.
       const current = await loadStudent(tx, orgId, studentId, true);
-      const next = {
+      await assertStillEligible(tx, orgId, studentId, current, {
         date_of_birth: changes.date_of_birth ?? current.date_of_birth,
         sidh_highest_qualification: changes.sidh_highest_qualification ?? current.sidh_highest_qualification,
-      };
-      if (next.date_of_birth !== current.date_of_birth || next.sidh_highest_qualification !== current.sidh_highest_qualification) {
-        await assertStillEligible(tx, orgId, studentId, next);
-      }
+        tenth_subjects: changes.tenth_subjects === undefined ? current.tenth_subjects : changes.tenth_subjects,
+        domicile_state_id: changes.domicile_state_id === undefined ? current.domicile_state_id : changes.domicile_state_id,
+      });
       await tx.updateTable('students').set(patch as never).where('id', '=', studentId).where('organization_id', '=', orgId).execute();
       await audit(tx, request, { organizationId: orgId, instituteId: Number(before.home_institute_id), action: 'STUDENT_UPDATED', entityType: 'student', entityId: studentId, oldData: studentView(before), newData: { ...changes, aadhaar_vault_ref: changes.aadhaar_vault_ref ? '[vault]' : changes.aadhaar_vault_ref } });
     });
@@ -896,7 +975,8 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       .orderBy('changed_at', 'desc')
       .orderBy('id', 'desc')
       .execute();
-    return { admission, statusHistory: history };
+    const documents = await documentChecklist(app.db, await getBatchContext(app.db, orgId, instId, Number(admission.batch_id)), admission);
+    return { admission, statusHistory: history, documents };
   });
 
   app.patch('/orgs/:orgId/institutes/:instId/admissions/:admissionId', async (request) => {
@@ -945,6 +1025,8 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       const student = await loadStudent(tx, orgId, Number(admission.student_id), true);
       const batch = await getBatchContext(tx, orgId, instId, Number(admission.batch_id));
       await assertEligibility(tx, batch, student, admission.application_date);
+      await assertTenthSubjects(tx, batch, student.tenth_subjects);
+      assertDomicile(batch, admission.admission_mode, student.domicile_state_id);
       await assertSeatAvailable(tx, batch, true, true);
       await tx.updateTable('admissions').set({ status: 'SUBMITTED' }).where('id', '=', admissionId).execute();
       await addAdmissionHistory(tx, { orgId, instId, admissionId, from: admission.status, to: 'SUBMITTED', changedBy: user.id });
@@ -983,10 +1065,18 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       const student = await loadStudent(tx, orgId, Number(admission.student_id), true);
       const batch = await getBatchContext(tx, orgId, instId, Number(admission.batch_id), true);
       await assertEligibility(tx, batch, student, admissionDate);
+      await assertTenthSubjects(tx, batch, student.tenth_subjects);
+      assertDomicile(batch, admission.admission_mode, student.domicile_state_id);
       // Bihar Govt ITIs admit only after medical fitness.
       if (batch.instituteOwnership === 'GOVT' && batch.stateCode === 'BR' && !medicalFitOn) {
         throw new AppError(422, 'MEDICAL_FITNESS_REQUIRED', 'Bihar government ITIs need a medical fitness date before approval');
       }
+      const pending = (await documentChecklist(tx, batch, admission)).filter((d) => d.required && d.status !== 'VERIFIED').map((d) => d.doc_type);
+      if (pending.length > 0 && !body.missing_documents_reason) {
+        throw new AppError(422, 'DOCUMENTS_PENDING', `Verify these documents first, or give a reason: ${pending.join(', ')}`, { documents: pending });
+      }
+      const documentsNote = pending.length > 0 ? `Documents pending (${pending.join(', ')}): ${body.missing_documents_reason}` : null;
+      const historyRemarks = [body.remarks, documentsNote].filter(Boolean).join(' | ').slice(0, 500) || null;
       await assertSeatAvailable(tx, batch, false, true);
       await tx
         .updateTable('admissions')
@@ -1001,8 +1091,8 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
         })
         .where('id', '=', admissionId)
         .execute();
-      await addAdmissionHistory(tx, { orgId, instId, admissionId, from: admission.status, to: 'APPROVED', remarks: body.remarks ?? null, changedBy: user.id });
-      await audit(tx, request, { organizationId: orgId, instituteId: instId, action: 'ADMISSION_APPROVED', entityType: 'admission', entityId: admissionId, oldData: { status: admission.status }, newData: { status: 'APPROVED', admission_date: admissionDate, remarks: body.remarks ?? null } });
+      await addAdmissionHistory(tx, { orgId, instId, admissionId, from: admission.status, to: 'APPROVED', remarks: historyRemarks, changedBy: user.id });
+      await audit(tx, request, { organizationId: orgId, instituteId: instId, action: 'ADMISSION_APPROVED', entityType: 'admission', entityId: admissionId, oldData: { status: admission.status }, newData: { status: 'APPROVED', admission_date: admissionDate, remarks: body.remarks ?? null, pending_documents: pending, missing_documents_reason: body.missing_documents_reason ?? null } });
     });
     return { ok: true, status: 'APPROVED' };
   });
@@ -1318,7 +1408,6 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     const { orgId, instId, enrollmentId } = enrollmentParams.parse(request.params);
     const { user } = await authorize(request, orgId, instId, 'admission.manage');
     const body = withdrawBody.parse(request.body);
-    const release = body.release_seat ?? true;
     await inTransaction(app.db, async (tx) => {
       const enrollment = await tx
         .selectFrom('enrollments')
@@ -1333,6 +1422,11 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       if (!['PROVISIONAL', 'ACTIVE', 'DEACTIVATED'].includes(enrollment.status)) {
         throw new AppError(422, 'INVALID_STATUS', 'Only provisional, active or deactivated enrollments can be withdrawn', { status: enrollment.status });
       }
+      // DGT lets a seat be filled again only while the trainee who left has no PRN (letter published 13.10.2026).
+      if (enrollment.prn !== null && body.release_seat) {
+        throw new AppError(422, 'SEAT_HELD_BY_PRN', 'A PRN was issued to this trainee, so the seat cannot be given to someone else');
+      }
+      const release = body.release_seat ?? enrollment.prn === null;
       await tx
         .updateTable('enrollments')
         .set({

@@ -2654,6 +2654,8 @@ export interface paths {
                         duration_months: 6 | 12 | 24;
                         /** @enum {string} */
                         min_qualification: "8TH" | "10TH" | "12TH";
+                        /** @enum {string} */
+                        tenth_subject_rule?: "ANY" | "SCIENCE_MATHS" | "SCIENCE_MATHS_OR_VOCATIONAL";
                         min_age_years?: number;
                         curriculum_version?: string | null;
                         nsqf_level?: number | null;
@@ -2756,6 +2758,8 @@ export interface paths {
                         duration_months?: 6 | 12 | 24;
                         /** @enum {string} */
                         min_qualification?: "8TH" | "10TH" | "12TH";
+                        /** @enum {string} */
+                        tenth_subject_rule?: "ANY" | "SCIENCE_MATHS" | "SCIENCE_MATHS_OR_VOCATIONAL";
                         min_age_years?: number;
                         curriculum_version?: string | null;
                         nsqf_level?: number | null;
@@ -3963,6 +3967,7 @@ export interface paths {
                         pwd_category?: ("BLIND" | "DEAF" | "MOTOR_DISABILITY" | "MENTAL_DISABILITY") | null;
                         /** @enum {string} */
                         sidh_highest_qualification: "8TH" | "10TH" | "12TH" | "DIPLOMA" | "GRADUATE_AND_ABOVE";
+                        tenth_subjects?: ("SCIENCE_MATHS" | "VOCATIONAL" | "OTHER") | null;
                         aadhaar_last4?: string | null;
                         aadhaar_vault_ref?: string | null;
                         apaar_id?: string | null;
@@ -4138,6 +4143,7 @@ export interface paths {
                         pwd_category?: ("BLIND" | "DEAF" | "MOTOR_DISABILITY" | "MENTAL_DISABILITY") | null;
                         /** @enum {string} */
                         sidh_highest_qualification?: "8TH" | "10TH" | "12TH" | "DIPLOMA" | "GRADUATE_AND_ABOVE";
+                        tenth_subjects?: ("SCIENCE_MATHS" | "VOCATIONAL" | "OTHER") | null;
                         aadhaar_last4?: string | null;
                         aadhaar_vault_ref?: string | null;
                         apaar_id?: string | null;
@@ -5216,6 +5222,7 @@ export interface paths {
                         remarks?: string;
                         medical_fit_on?: string | null;
                         medical_certificate_file_id?: number | null;
+                        missing_documents_reason?: string;
                     };
                 };
             };

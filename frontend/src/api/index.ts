@@ -62,6 +62,7 @@ import type {
   TradeUnitUpdateBody,
   Admission,
   AdmissionBody,
+  AdmissionDocument,
   AdmissionStatusHistory,
   Batch,
   BatchBody,
@@ -293,14 +294,14 @@ export const api = {
   createAdmission: (orgId: number, instId: number, body: AdmissionBody) =>
     request<{ admissionId: number }>(`/orgs/${orgId}/institutes/${instId}/admissions`, { method: 'POST', body }),
   getAdmission: (orgId: number, instId: number, admissionId: number) =>
-    request<{ admission: Admission; statusHistory: AdmissionStatusHistory[] }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}`),
+    request<{ admission: Admission; statusHistory: AdmissionStatusHistory[]; documents: AdmissionDocument[] }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}`),
   updateAdmission: (orgId: number, instId: number, admissionId: number, body: Partial<AdmissionBody>) =>
     request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}`, { method: 'PATCH', body }),
   submitAdmission: (orgId: number, instId: number, admissionId: number) =>
     request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}/submit`, { method: 'POST' }),
   reviewAdmission: (orgId: number, instId: number, admissionId: number) =>
     request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}/review`, { method: 'POST' }),
-  approveAdmission: (orgId: number, instId: number, admissionId: number, body: { admission_date?: string; remarks?: string; medical_fit_on?: string | null; medical_certificate_file_id?: number | null }) =>
+  approveAdmission: (orgId: number, instId: number, admissionId: number, body: { admission_date?: string; remarks?: string; medical_fit_on?: string | null; medical_certificate_file_id?: number | null; missing_documents_reason?: string }) =>
     request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}/approve`, { method: 'POST', body }),
   rejectAdmission: (orgId: number, instId: number, admissionId: number, body: { reason: string }) =>
     request<{ ok: true; status: string }>(`/orgs/${orgId}/institutes/${instId}/admissions/${admissionId}/reject`, { method: 'POST', body }),

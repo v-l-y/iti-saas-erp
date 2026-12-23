@@ -13,7 +13,7 @@ import Select from 'primevue/select';
 import Tag from 'primevue/tag';
 import { api } from '../api';
 import { API_BASE_URL } from '../api/client';
-import type { District, DocType, Gender, PwdCategory, Qualification, ReservationCategory, State, Student, StudentBody, StudentDocument } from '../api/types';
+import type { District, DocType, Gender, PwdCategory, Qualification, ReservationCategory, State, Student, StudentBody, StudentDocument, TenthSubjects } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
 import ListPager from '../components/ListPager.vue';
 import { useAuthStore } from '../stores/auth';
@@ -56,6 +56,8 @@ const form = ref({
   date_of_birth: '',
   gender: 'MALE' as Gender,
   sidh_highest_qualification: '10TH' as Qualification,
+  tenth_subjects: '' as TenthSubjects | '',
+  domicile_state_id: '',
   mobile: '',
   email: '',
   reservation_category_id: '',
@@ -76,8 +78,14 @@ const genderOptions = [
   { value: 'OTHERS', label: 'Others' },
 ];
 const qualificationOptions = ['8TH', '10TH', '12TH', 'DIPLOMA', 'GRADUATE_AND_ABOVE'].map((value) => ({ value, label: value }));
+const tenthOptions: { value: TenthSubjects; label: string }[] = [
+  { value: 'SCIENCE_MATHS', label: t('Science and Mathematics') },
+  { value: 'VOCATIONAL', label: t('Vocational subject') },
+  { value: 'OTHER', label: t('Other subjects') },
+];
 const pwdOptions = ['BLIND', 'DEAF', 'MOTOR_DISABILITY', 'MENTAL_DISABILITY'].map((value) => ({ value, label: t(value.replaceAll('_', ' ')) }));
 const stateOptions = computed(() => states.value.map((s) => ({ value: s.id, label: s.name })));
+const domicileOptions = computed(() => states.value.map((s) => ({ value: String(s.id), label: s.name })));
 const districtOptions = computed(() => districts.value.map((d) => ({ value: d.id, label: d.name })));
 const categoryOptions = computed(() => categories.value.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` })));
 
@@ -157,6 +165,8 @@ function emptyForm() {
     date_of_birth: '',
     gender: 'MALE' as Gender,
     sidh_highest_qualification: '10TH' as Qualification,
+    tenth_subjects: '' as TenthSubjects | '',
+    domicile_state_id: '',
     mobile: '',
     email: '',
     reservation_category_id: '',
@@ -213,6 +223,8 @@ async function openEdit(): Promise<void> {
       date_of_birth: s.date_of_birth.slice(0, 10),
       gender: s.gender,
       sidh_highest_qualification: s.sidh_highest_qualification,
+      tenth_subjects: s.tenth_subjects ?? '',
+      domicile_state_id: s.domicile_state_id ? String(s.domicile_state_id) : '',
       mobile: s.mobile,
       email: s.email ?? '',
       reservation_category_id: String(s.reservation_category_id),
@@ -261,6 +273,8 @@ async function save(): Promise<void> {
       is_pwd: f.is_pwd,
       pwd_category: f.is_pwd ? (f.pwd_category as PwdCategory) : null,
       sidh_highest_qualification: f.sidh_highest_qualification,
+      tenth_subjects: f.tenth_subjects || null,
+      domicile_state_id: f.domicile_state_id ? Number(f.domicile_state_id) : null,
       mobile: f.mobile.trim(),
       email: f.email.trim() || null,
       address_line: f.address_line.trim(),
@@ -456,6 +470,16 @@ watch(
                 <Select v-model="form.sidh_highest_qualification" input-id="stu-qual" :options="qualificationOptions" option-label="label" option-value="value" />
               </div>
               <div class="field col-12 md:col-4">
+                <label for="stu-tenth">{{ t('Class 10 subjects') }}</label>
+                <Select v-model="form.tenth_subjects" input-id="stu-tenth" :options="tenthOptions" option-label="label" option-value="value" show-clear :placeholder="t('Not entered')" />
+                <small>{{ t('Needed for trades such as Electrician and Fitter. See the marksheet.') }}</small>
+              </div>
+              <div class="field col-12 md:col-4">
+                <label for="stu-domicile">{{ t('Domicile state') }}</label>
+                <Select v-model="form.domicile_state_id" input-id="stu-domicile" :options="domicileOptions" option-label="label" option-value="value" show-clear :placeholder="t('Not entered')" />
+                <small>{{ t('Needed for ITICAT admissions.') }}</small>
+              </div>
+              <div class="field col-12 md:col-4">
                 <label for="stu-state">{{ t('State *') }}</label>
                 <Select :model-value="form.state_id" input-id="stu-state" :options="stateOptions" option-label="label" option-value="value" :placeholder="t('Select state')" @update:model-value="(v) => { form.state_id = v ? String(v) : ''; void onStateChange(); }" />
               </div>
@@ -559,6 +583,8 @@ watch(
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Email') }}:</span> {{ detail.email ?? '—' }}</div>
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Gender') }}:</span> {{ t(detail.gender) }}</div>
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Highest qualification') }}:</span> {{ detail.sidh_highest_qualification }}</div>
+                <div class="col-12 md:col-4"><span class="text-sm">{{ t('Class 10 subjects') }}:</span> {{ tenthOptions.find((o) => o.value === detail!.tenth_subjects)?.label ?? '—' }}</div>
+                <div class="col-12 md:col-4"><span class="text-sm">{{ t('Domicile state') }}:</span> {{ domicileOptions.find((o) => o.value === String(detail!.domicile_state_id))?.label ?? '—' }}</div>
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Aadhaar last 4 digits') }}:</span> {{ detail.aadhaar_last4 ?? '—' }}</div>
                 <div class="col-12 md:col-8"><span class="text-sm">{{ t('Address') }}:</span> {{ detail.address_line }}, {{ detail.village_city }} ({{ detail.pin_code }})</div>
               </div>

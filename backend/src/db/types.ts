@@ -272,6 +272,7 @@ export interface CtsTrades {
   seats_per_unit: number;
   sector: Generated<string | null>;
   status: Generated<"ACTIVE" | "INACTIVE">;
+  tenth_subject_rule: Generated<"ANY" | "SCIENCE_MATHS" | "SCIENCE_MATHS_OR_VOCATIONAL">;
   trade_type: "ENGINEERING" | "NON_ENGINEERING";
 }
 
@@ -1245,6 +1246,7 @@ export interface Students {
   signature_file_id: Generated<number | null>;
   state_id: number;
   student_code: string;
+  tenth_subjects: Generated<"OTHER" | "SCIENCE_MATHS" | "VOCATIONAL" | null>;
   updated_at: Generated<Date>;
   village_city: string;
 }

@@ -11,3 +11,6 @@ See ../../CONTRIBUTING.md.
 | `0001_district_belongs_to_state.sql` | A district must belong to the state on the same row (organizations, institutes, students, DST MoUs) |
 | `0002_review_fixes.sql` | Session FK on `trade_subjects`, 1–60 seats per trade unit, one reservation % per state/year/category |
 | `0003_reuse_cancelled_admission_numbers.sql` | A rejected or cancelled admission frees its ITICAT roll and state registration numbers |
+| `0004_admission_eligibility.sql` | Class 10 subjects of students and the subject rule of trades. **Apply before starting the new API** |
+
+`npm run db:migrate` in `backend/` applies the missing files, except those whose header asks for a check first.

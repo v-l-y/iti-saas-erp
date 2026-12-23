@@ -7,6 +7,7 @@ import { makeWorld, uniq } from './helpers.js';
 let w: Awaited<ReturnType<typeof makeWorld>>;
 let app: FastifyInstance;
 let intakeId: number;
+let sessionId: number;
 let categoryId: number;
 let cycleId: number;
 let strictCycleId: number;
@@ -17,6 +18,7 @@ beforeAll(async () => {
   app = w.app;
   // A training year that is wholly in the past, so the tests do not depend on the day they run.
   const session = await app.db.insertInto('academic_sessions').values({ session_year: 2025, session_code: 'T2025', label: '2025-27' }).executeTakeFirstOrThrow();
+  sessionId = Number(session.insertId);
   const intake = await app.db.insertInto('academic_intakes').values({
     academic_session_id: Number(session.insertId), training_pattern: 'REGULAR', admission_start_date: '2025-06-01', admission_end_date: '2025-10-15',
     training_start_date: '2025-09-01', training_period_end_date: '2026-08-31', age_cutoff_date: '2025-08-17', source_order_reference: 'Test order', status: 'ACTIVE',
@@ -43,6 +45,7 @@ async function makeClass(size = 2) {
   const base = `/orgs/${orgId}/institutes/${instId}`;
   const { shiftId } = await ok('POST', `${base}/shifts`, admin, { code: 'S1', name: 'First', start_time: '08:00', end_time: '14:00' });
   const unit = await ok('POST', `${base}/trade-units`, admin, { cts_trade_id: w.m.trade2y, shift_id: shiftId, sidh_shift_no: 1, unit_no: 1, affiliation_body: 'NCVT', training_mode: 'REGULAR', sanctioned_seats: 20 });
+  await ok('PUT', `${base}/seat-matrix`, admin, { academic_session_id: sessionId, rows: [{ trade_unit_id: unit.tradeUnitId, seats_in_matrix: 20, mapped_instructors: 1 }] });
   const { batchId } = await ok('POST', `${base}/batches`, admin, { trade_unit_id: unit.tradeUnitId, academic_intake_id: intakeId, seat_capacity: 20 });
   const enrollmentIds: number[] = [];
   for (let i = 0; i < size; i++) {
@@ -53,7 +56,7 @@ async function makeClass(size = 2) {
     });
     const { admissionId } = await ok('POST', `${base}/admissions`, admin, { student_id: studentId, batch_id: batchId, application_date: '2025-08-20', admission_mode: 'MERIT', seat_category_id: categoryId, medical_fit_on: '2025-08-20' });
     await ok('POST', `${base}/admissions/${admissionId}/submit`, admin);
-    await ok('POST', `${base}/admissions/${admissionId}/approve`, admin, { admission_date: '2025-08-20' });
+    await ok('POST', `${base}/admissions/${admissionId}/approve`, admin, { admission_date: '2025-08-20', missing_documents_reason: 'Originals seen' });
     enrollmentIds.push((await ok('POST', `${base}/enrollments`, admin, { admission_id: admissionId })).enrollmentId);
   }
   const instructor = (await w.inviteAndAccept(orgId, admin, 'INSTRUCTOR', instId)).token;
