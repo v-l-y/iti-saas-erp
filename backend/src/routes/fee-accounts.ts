@@ -98,6 +98,35 @@ async function loadEnrollmentContext(db: Database | Tx, orgId: number, instId: n
   };
 }
 
+/** New training dates must still cover the attendance taken; calendar days nobody used are dropped. */
+async function fitAttendance(tx: Tx, instId: number, courseYearId: number, start: string, end: string): Promise<void> {
+  const mark = await tx
+    .selectFrom('trainee_attendance')
+    .select('attendance_date')
+    .where('institute_id', '=', instId)
+    .where('batch_course_year_id', '=', courseYearId)
+    .where((eb) => eb.or([eb('attendance_date', '<', start), eb('attendance_date', '>', end)]))
+    .limit(1)
+    .executeTakeFirst();
+  const total = await tx
+    .selectFrom('trainee_attendance_monthly')
+    .select('month_start')
+    .where('institute_id', '=', instId)
+    .where('batch_course_year_id', '=', courseYearId)
+    .where((eb) => eb.or([eb(sql<string>`LAST_DAY(month_start)`, '<', start), eb('month_start', '>', end)]))
+    .limit(1)
+    .executeTakeFirst();
+  if (mark || total) {
+    throw new AppError(422, 'ATTENDANCE_OUTSIDE_DATES', 'Attendance is already recorded outside these training dates', { date: mark?.attendance_date ?? total?.month_start });
+  }
+  await tx
+    .deleteFrom('batch_working_days')
+    .where('institute_id', '=', instId)
+    .where('batch_course_year_id', '=', courseYearId)
+    .where((eb) => eb.or([eb('work_date', '<', start), eb('work_date', '>', end)]))
+    .execute();
+}
+
 export function registerFeeAccountRoutes(app: FastifyInstance): void {
   app.get('/orgs/:orgId/institutes/:instId/fee-accounts', async (request) => {
     const { orgId, instId } = instParams.parse(request.params);
@@ -483,6 +512,7 @@ export function registerFeeAccountRoutes(app: FastifyInstance): void {
       if (endDate < startDate) {
         throw new AppError(422, 'INVALID_COURSE_YEAR_DATES', 'expected_end_date must be on or after training_start_date', { constraint: 'chk_bcy_dates' });
       }
+      if (courseYearRow.planning_status !== 'PLANNED') await fitAttendance(tx, instId, Number(courseYearRow.id), startDate, endDate);
       if (courseYearRow.planning_status === 'PLANNED') {
         await tx
           .updateTable('batch_course_years')

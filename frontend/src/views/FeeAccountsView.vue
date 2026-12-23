@@ -15,6 +15,7 @@ import { CODE_MESSAGES } from '../api/errors';
 import type { Batch, Enrollment, FeeAccount, FeeAccountDetail, FeeHead, FeeSettlement } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
+import { formatDate } from '../format';
 
 const auth = useAuthStore();
 
@@ -88,10 +89,6 @@ const enrollmentOptions = computed(() =>
     .map((e) => ({ value: String(e.id), label: `${e.student_name} (${e.student_code}) — ${e.batch_code}` })),
 );
 const batchOptions = computed(() => batches.value.map((b) => ({ value: String(b.id), label: `${b.batch_code} — ${b.trade_name}` })));
-
-function formatDate(value: string | null | undefined): string {
-  return value ? value.slice(0, 10) : '—';
-}
 
 async function load(): Promise<void> {
   error.value = null;

@@ -10,6 +10,7 @@ import type { PlatformOrganization } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
 import { t } from '../i18n';
 import { useAuthStore } from '../stores/auth';
+import { formatDate } from '../format';
 
 const auth = useAuthStore();
 
@@ -18,11 +19,6 @@ const loading = ref(false);
 const error = ref<unknown>(null);
 
 const isPlatform = computed(() => auth.user?.userType === 'PLATFORM');
-
-function formatDate(value: string | null): string {
-  if (!value) return '—';
-  return value.slice(0, 10);
-}
 
 async function load(): Promise<void> {
   if (!isPlatform.value) return;

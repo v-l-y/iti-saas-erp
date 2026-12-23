@@ -39,6 +39,7 @@ import FormAlert from '../components/FormAlert.vue';
 import MasterForm from '../components/MasterForm.vue';
 import { t } from '../i18n';
 import { useAuthStore } from '../stores/auth';
+import { formatDate } from '../format';
 import {
   CYCLE_DEFAULTS,
   CYCLE_FIELDS,
@@ -111,10 +112,6 @@ const values = ref<Record<string, string>>({});
 const planFeatures = ref<{ feature_code: string; limit_value: string; is_enabled: boolean }[]>([]);
 const formError = ref<unknown>(null);
 const saving = ref(false);
-
-function formatDate(value: string | null): string {
-  return value ? value.slice(0, 10) : '—';
-}
 
 function formatLimit(value: number | null): string {
   return value === null ? '∞' : String(value);

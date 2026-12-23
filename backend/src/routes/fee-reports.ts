@@ -3,7 +3,8 @@ import { sql } from 'kysely';
 import { z } from 'zod';
 import { authorize } from '../auth/context.js';
 import { centsToMoney, moneyToCents } from '../services/fees.js';
-import { assertDateRange, authorizeFlexible, movementSign, todayUtc } from './fees-shared.js';
+import { indianDate, indianDateOf } from '../dates.js';
+import { assertDateRange, authorizeFlexible, movementSign } from './fees-shared.js';
 import { id, instParams, isoDate } from './params.js';
 
 function rowCents(value: string | number): number {
@@ -26,7 +27,7 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
         payment_method: z.enum(['CASH', 'UPI', 'BANK_TRANSFER', 'CARD', 'CHEQUE', 'DD', 'OTHER']).optional(),
       })
       .parse(request.query);
-    const from = query.date_from ?? query.date_to ?? todayUtc();
+    const from = query.date_from ?? query.date_to ?? indianDate();
     const to = query.date_to ?? from;
     assertDateRange(from, to);
 
@@ -44,8 +45,8 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
       ])
       .where('p.organization_id', '=', orgId)
       .where('p.institute_id', '=', instId)
-      .where(sql<string>`DATE(p.payment_date)`, '>=', from)
-      .where(sql<string>`DATE(p.payment_date)`, '<=', to)
+      .where(indianDateOf('p.payment_date'), '>=', from)
+      .where(indianDateOf('p.payment_date'), '<=', to)
       .orderBy('p.payment_date')
       .orderBy('p.id');
     if (query.payment_method) pq = pq.where('p.payment_method', '=', query.payment_method);
@@ -64,8 +65,8 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
       .where('r.organization_id', '=', orgId)
       .where('r.institute_id', '=', instId)
       .where('r.status', '=', 'PAID')
-      .where(sql<string>`DATE(r.refunded_at)`, '>=', from)
-      .where(sql<string>`DATE(r.refunded_at)`, '<=', to)
+      .where(indianDateOf('r.refunded_at'), '>=', from)
+      .where(indianDateOf('r.refunded_at'), '<=', to)
       .orderBy('r.refunded_at')
       .orderBy('r.id');
     if (query.payment_method) {
@@ -152,8 +153,8 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
     if (query.institute_id) q = q.where('p.institute_id', '=', query.institute_id);
     if (query.session_id) q = q.where('a.academic_session_id', '=', query.session_id);
     if (query.batch_id) q = q.where('a.batch_id', '=', query.batch_id);
-    if (query.date_from) q = q.where(sql<string>`DATE(p.payment_date)`, '>=', query.date_from);
-    if (query.date_to) q = q.where(sql<string>`DATE(p.payment_date)`, '<=', query.date_to);
+    if (query.date_from) q = q.where(indianDateOf('p.payment_date'), '>=', query.date_from);
+    if (query.date_to) q = q.where(indianDateOf('p.payment_date'), '<=', query.date_to);
     const allocations = await q.execute();
 
     const grouped = new Map<string, {
@@ -299,7 +300,7 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
         limit: z.coerce.number().int().min(1).max(2000).optional(),
       })
       .parse(request.query);
-    const asOn = query.as_on ?? todayUtc();
+    const asOn = query.as_on ?? indianDate();
     let q = app.db
       .selectFrom('student_fee_accounts as a')
       .innerJoin('v_fee_account_balances as v', (j) => j.onRef('v.student_fee_account_id', '=', 'a.id').onRef('v.institute_id', '=', 'a.institute_id'))
@@ -378,8 +379,8 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
       .orderBy('d.id', 'desc')
       .limit(500);
     if (query.status) q = q.where('d.status', '=', query.status);
-    if (query.date_from) q = q.where(sql<string>`DATE(d.opened_at)`, '>=', query.date_from);
-    if (query.date_to) q = q.where(sql<string>`DATE(d.opened_at)`, '<=', query.date_to);
+    if (query.date_from) q = q.where(indianDateOf('d.opened_at'), '>=', query.date_from);
+    if (query.date_to) q = q.where(indianDateOf('d.opened_at'), '<=', query.date_to);
     const sessions = await q.execute();
     const sessionIds = sessions.map((s) => Number(s.id));
     const movements = sessionIds.length === 0
@@ -487,8 +488,8 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
         wq = wq.where(sql<boolean>`1 = 0`);
       }
     }
-    if (query.date_from) wq = wq.where(sql<string>`DATE(w.created_at)`, '>=', query.date_from);
-    if (query.date_to) wq = wq.where(sql<string>`DATE(w.created_at)`, '<=', query.date_to);
+    if (query.date_from) wq = wq.where(indianDateOf('w.created_at'), '>=', query.date_from);
+    if (query.date_to) wq = wq.where(indianDateOf('w.created_at'), '<=', query.date_to);
     const waivers = await wq.execute();
 
     let rq = app.db
@@ -517,8 +518,8 @@ export function registerFeeReportRoutes(app: FastifyInstance): void {
         rq = rq.where(sql<boolean>`1 = 0`);
       }
     }
-    if (query.date_from) rq = rq.where(sql<string>`DATE(r.created_at)`, '>=', query.date_from);
-    if (query.date_to) rq = rq.where(sql<string>`DATE(r.created_at)`, '<=', query.date_to);
+    if (query.date_from) rq = rq.where(indianDateOf('r.created_at'), '>=', query.date_from);
+    if (query.date_to) rq = rq.where(indianDateOf('r.created_at'), '<=', query.date_to);
     const refunds = await rq.execute();
 
     const approvedWaiverCents = sumRowsCents(waivers.filter((w) => w.status === 'APPROVED'), (w) => w.amount);

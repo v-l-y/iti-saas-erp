@@ -176,6 +176,16 @@ describe('attendance', () => {
     expect((await ok('POST', `${c.base}/batches/${c.batchId}/course-years/2/confirm`, c.admin, {})).promotedTrainees).toBe(0);
   });
 
+  it('keeps the training dates around the attendance that was taken', async () => {
+    const c = await makeClass(1);
+    await ok('PUT', `${c.year}/days`, c.instructor, { days: ['2025-09-02', '2025-10-01'].map((work_date) => ({ work_date, day_type: 'WORKING' })) });
+    await c.mark('2025-10-01', ['PRESENT']);
+    const confirm = (training_start_date: string) => w.inject('POST', `${c.base}/batches/${c.batchId}/course-years/1/confirm`, c.admin, { training_start_date });
+    expect(code(await confirm('2025-10-05'))).toBe('ATTENDANCE_OUTSIDE_DATES');
+    expect((await confirm('2025-09-15')).statusCode).toBe(201);
+    expect(await c.of(0)).toMatchObject({ working_days: 1, present_days: 1 });
+  });
+
   it('cuts the percentage instead of rounding it up to the limit', () => {
     expect(attendancePct(799.5, 1000)).toBe(79.95);
     expect(attendancePct(1599.5, 2000)).toBe(79.97);

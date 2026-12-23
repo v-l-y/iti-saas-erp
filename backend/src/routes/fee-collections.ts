@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { audit } from '../audit.js';
 import { authorize } from '../auth/context.js';
 import { inTransaction, insertedId, type Database, type Tx } from '../db/index.js';
-import { indianDate } from '../dates.js';
+import { indianDate, indianDateOf } from '../dates.js';
 import { AppError, notFound } from '../errors.js';
 import {
   allocateToCharges,
@@ -175,8 +175,8 @@ export function registerFeeCollectionRoutes(app: FastifyInstance): void {
       .limit(200);
     if (query.status) q = q.where('d.status', '=', query.status);
     if (query.opened_by) q = q.where('d.opened_by', '=', query.opened_by);
-    if (query.date_from) q = q.where(sql<string>`DATE(d.opened_at)`, '>=', query.date_from);
-    if (query.date_to) q = q.where(sql<string>`DATE(d.opened_at)`, '<=', query.date_to);
+    if (query.date_from) q = q.where(indianDateOf('d.opened_at'), '>=', query.date_from);
+    if (query.date_to) q = q.where(indianDateOf('d.opened_at'), '<=', query.date_to);
     const sessions = await q.execute();
     const result = [];
     for (const session of sessions) {
@@ -405,8 +405,8 @@ export function registerFeeCollectionRoutes(app: FastifyInstance): void {
     if (query.student_id) q = q.where('e.student_id', '=', query.student_id);
     if (query.payment_method) q = q.where('p.payment_method', '=', query.payment_method);
     if (query.status) q = q.where('p.status', '=', query.status);
-    if (query.date_from) q = q.where(sql<string>`DATE(p.payment_date)`, '>=', query.date_from);
-    if (query.date_to) q = q.where(sql<string>`DATE(p.payment_date)`, '<=', query.date_to);
+    if (query.date_from) q = q.where(indianDateOf('p.payment_date'), '>=', query.date_from);
+    if (query.date_to) q = q.where(indianDateOf('p.payment_date'), '<=', query.date_to);
     if (query.q) {
       const term = `%${query.q.replace(/[%_]/g, '\\$&')}%`;
       q = q.where((eb) => eb.or([
@@ -479,10 +479,10 @@ export function registerFeeCollectionRoutes(app: FastifyInstance): void {
         });
         const inst = await getInstitute(tx, orgId, instId);
         const paymentDate = toDateTime(body.payment_date) ?? new Date();
-        if (paymentDate.getTime() > Date.now() && paymentDate.toISOString().slice(0, 10) > indianDate()) {
+        if (paymentDate.getTime() > Date.now() && indianDate(paymentDate) > indianDate()) {
           throw new AppError(422, 'PAYMENT_DATE_IN_FUTURE', 'The payment date cannot be in the future');
         }
-        const dateOnly = paymentDate.toISOString().slice(0, 10);
+        const dateOnly = indianDate(paymentDate);
         const paymentNumber = await nextDocumentNumber(tx, {
           orgId, instId, docType: 'PAYMENT', prefix: docPrefix('PAY', inst.mis_code, dateOnly), date: dateOnly,
         });
@@ -685,8 +685,8 @@ export function registerFeeCollectionRoutes(app: FastifyInstance): void {
       .orderBy('r.id', 'desc')
       .limit(query.limit ?? 200);
     if (query.status) q = q.where('r.status', '=', query.status);
-    if (query.date_from) q = q.where(sql<string>`DATE(r.issued_at)`, '>=', query.date_from);
-    if (query.date_to) q = q.where(sql<string>`DATE(r.issued_at)`, '<=', query.date_to);
+    if (query.date_from) q = q.where(indianDateOf('r.issued_at'), '>=', query.date_from);
+    if (query.date_to) q = q.where(indianDateOf('r.issued_at'), '<=', query.date_to);
     if (query.q) {
       const term = `%${query.q.replace(/[%_]/g, '\\$&')}%`;
       q = q.where((eb) => eb.or([

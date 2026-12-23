@@ -14,6 +14,7 @@ import type { CashDrawer, CashDrawerMovement, FeeAccount, FeePayment, FeeReceipt
 import { mergeById, searchWhileTyping } from '../api/picker';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
+import { formatDate } from '../format';
 
 const auth = useAuthStore();
 
@@ -63,10 +64,6 @@ const selectedPayment = ref<FeePayment | null>(null);
 const paymentDetail = ref<{ payment: FeePayment; receipt: FeeReceipt | null; allocations: { head_code: string; head_name: string; allocated_amount: string }[] } | null>(null);
 const detailError = ref<unknown>(null);
 const detailLoading = ref(false);
-
-function formatDate(value: string | null | undefined): string {
-  return value ? value.slice(0, 10) : '—';
-}
 
 function newIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();

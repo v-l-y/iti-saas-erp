@@ -19,6 +19,7 @@ import type { FeeAccount, FeeAdjustment, FeeCharge, FeePayment, FeePaymentRevers
 import { mergeById, searchWhileTyping } from '../api/picker';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
+import { formatDate } from '../format';
 
 const auth = useAuthStore();
 
@@ -115,10 +116,6 @@ const statusFilterOptions = computed(() => {
       : ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'PAID'];
   return [{ value: '', label: t('All statuses') }, ...base.map((s) => ({ value: s, label: t(s) }))];
 });
-
-function formatDate(value: string | null | undefined): string {
-  return value ? value.slice(0, 10) : '—';
-}
 
 function statusSeverity(status: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
   if (status === 'APPROVED' || status === 'PAID' || status === 'EXECUTED') return 'success';

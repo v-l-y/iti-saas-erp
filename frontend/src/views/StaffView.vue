@@ -15,6 +15,7 @@ import type { InviteBody, Member } from '../api/types';
 import { BUILT_IN_ROLES, type Permission } from '../auth/permissions';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
+import { formatDate } from '../format';
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -96,11 +97,6 @@ const inviteLink = computed(() => {
 function nullableText(value: string): string | null {
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
-}
-
-function formatDate(value: string | null): string {
-  if (!value) return '—';
-  return value.slice(0, 10);
 }
 
 function ensureFilter(): void {

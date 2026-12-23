@@ -18,7 +18,9 @@
 - After a transfer, the receiving ITI could not open the trainee's record and documents.
 - The day book listed all refunds when filtered by card or demand draft.
 - A payment could be dated in the future.
-- "Today" was yesterday's date between midnight and 05:30 in new students and admissions.
+- Between midnight and 05:30 the previous day's date was used: in admissions, receipts, the day book,
+  date filters, and dates on the screens. All of them now follow Indian time.
+- Training dates of a batch year can no longer be changed so that recorded attendance falls outside them.
 
 ### Security
 - Uploads accept only PDF, JPEG, PNG and WEBP, checked by content, so a web page cannot be stored as a document.

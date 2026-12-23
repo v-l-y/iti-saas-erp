@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { audit } from '../audit.js';
 import { authorize } from '../auth/context.js';
 import { inTransaction, insertedId, type Database, type Tx } from '../db/index.js';
+import { indianDate, indianDateOf } from '../dates.js';
 import { AppError, notFound } from '../errors.js';
 import {
   allocateToCharges,
@@ -25,7 +26,6 @@ import {
   loadFeeAccount,
   moneyString,
   positiveAmount,
-  todayUtc,
 } from './fees-shared.js';
 import { id, instParams, isoDate } from './params.js';
 
@@ -138,8 +138,8 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
     if (query.status) q = q.where('w.status', '=', query.status);
     if (query.account_id) q = q.where('w.student_fee_account_id', '=', query.account_id);
     if (query.student_id) q = q.where('e.student_id', '=', query.student_id);
-    if (query.date_from) q = q.where(sql<string>`DATE(w.created_at)`, '>=', query.date_from);
-    if (query.date_to) q = q.where(sql<string>`DATE(w.created_at)`, '<=', query.date_to);
+    if (query.date_from) q = q.where(indianDateOf('w.created_at'), '>=', query.date_from);
+    if (query.date_to) q = q.where(indianDateOf('w.created_at'), '<=', query.date_to);
     if (query.q) {
       const term = `%${query.q.replace(/[%_]/g, '\\$&')}%`;
       q = q.where((eb) => eb.or([
@@ -214,7 +214,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
         });
       }
       const inst = await getInstitute(tx, orgId, instId);
-      const date = todayUtc();
+      const date = indianDate();
       const waiverNumber = await nextDocumentNumber(tx, {
         orgId, instId, docType: 'WAIVER', prefix: docPrefix('WVR', inst.mis_code, date), date,
       });
@@ -416,8 +416,8 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
     if (query.status) q = q.where('adj.status', '=', query.status);
     if (query.charge_id) q = q.where('adj.student_fee_charge_id', '=', query.charge_id);
     if (query.account_id) q = q.where('c.student_fee_account_id', '=', query.account_id);
-    if (query.date_from) q = q.where(sql<string>`DATE(adj.created_at)`, '>=', query.date_from);
-    if (query.date_to) q = q.where(sql<string>`DATE(adj.created_at)`, '<=', query.date_to);
+    if (query.date_from) q = q.where(indianDateOf('adj.created_at'), '>=', query.date_from);
+    if (query.date_to) q = q.where(indianDateOf('adj.created_at'), '<=', query.date_to);
     return { feeAdjustments: await q.execute() };
   });
 
@@ -458,7 +458,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
       if (!charge) throw new AppError(422, 'UNKNOWN_CHARGE', 'Charge not found in this institute');
       await loadFeeAccount(tx, orgId, instId, Number(charge.student_fee_account_id));
       const inst = await getInstitute(tx, orgId, instId);
-      const date = todayUtc();
+      const date = indianDate();
       const adjustmentNumber = await nextDocumentNumber(tx, {
         orgId, instId, docType: 'ADJUSTMENT', prefix: docPrefix('ADJ', inst.mis_code, date), date,
       });
@@ -628,8 +628,8 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
     if (query.account_id) q = q.where('r.student_fee_account_id', '=', query.account_id);
     if (query.student_id) q = q.where('e.student_id', '=', query.student_id);
     if (query.refund_method) q = q.where('r.refund_method', '=', query.refund_method);
-    if (query.date_from) q = q.where(sql<string>`DATE(r.created_at)`, '>=', query.date_from);
-    if (query.date_to) q = q.where(sql<string>`DATE(r.created_at)`, '<=', query.date_to);
+    if (query.date_from) q = q.where(indianDateOf('r.created_at'), '>=', query.date_from);
+    if (query.date_to) q = q.where(indianDateOf('r.created_at'), '<=', query.date_to);
     if (query.q) {
       const term = `%${query.q.replace(/[%_]/g, '\\$&')}%`;
       q = q.where((eb) => eb.or([
@@ -695,7 +695,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
         });
       }
       const inst = await getInstitute(tx, orgId, instId);
-      const date = todayUtc();
+      const date = indianDate();
       const refundNumber = await nextDocumentNumber(tx, {
         orgId, instId, docType: 'REFUND', prefix: docPrefix('RFD', inst.mis_code, date), date,
       });
@@ -995,8 +995,8 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
       .limit(query.limit ?? 200);
     if (query.status) q = q.where('rv.status', '=', query.status);
     if (query.payment_id) q = q.where('rv.original_payment_id', '=', query.payment_id);
-    if (query.date_from) q = q.where(sql<string>`DATE(rv.created_at)`, '>=', query.date_from);
-    if (query.date_to) q = q.where(sql<string>`DATE(rv.created_at)`, '<=', query.date_to);
+    if (query.date_from) q = q.where(indianDateOf('rv.created_at'), '>=', query.date_from);
+    if (query.date_to) q = q.where(indianDateOf('rv.created_at'), '<=', query.date_to);
     return { feePaymentReversals: await q.execute() };
   });
 
@@ -1049,7 +1049,7 @@ export function registerFeeApprovalRoutes(app: FastifyInstance): void {
           throw new AppError(422, 'PAYMENT_NOT_POSTED', 'Only a posted payment can be reversed', { status: payment.status });
         }
         const inst = await getInstitute(tx, orgId, instId);
-        const date = todayUtc();
+        const date = indianDate();
         const reversalNumber = await nextDocumentNumber(tx, {
           orgId, instId, docType: 'REVERSAL', prefix: docPrefix('REV', inst.mis_code, date), date,
         });

@@ -14,6 +14,7 @@ import { api } from '../api';
 import type { Admission, Enrollment, EnrollmentStatus, StudentDocument, TraineeVerification } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
+import { formatDate } from '../format';
 
 const auth = useAuthStore();
 
@@ -74,10 +75,6 @@ const transferAdmissionId = ref('');
 const transferTargets = ref<{ value: string; label: string }[]>([]);
 const methodOptions = ['AADHAAR', 'APAAR', 'NON_AADHAAR'].map((value) => ({ value, label: t(value.replaceAll('_', ' ')) }));
 const verifyStatusOptions = ['VERIFIED', 'PENDING', 'FAILED', 'CANCELLED'].map((value) => ({ value, label: t(value) }));
-
-function formatDate(value: string | null | undefined): string {
-  return value ? value.slice(0, 10) : '—';
-}
 
 function statusSeverity(status: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
   if (status === 'ACTIVE') return 'success';

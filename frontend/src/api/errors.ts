@@ -157,6 +157,7 @@ export const CODE_MESSAGES: Record<string, string> = {
   TRAINEE_HAS_LEFT: 'This trainee had already left',
   CORRECTION_REASON_REQUIRED: 'Give a reason to change attendance after the day',
   MAKEUP_NOT_ALLOWED: 'This exam cycle does not allow makeup of attendance',
+  ATTENDANCE_OUTSIDE_DATES: 'Attendance is already recorded outside these training dates',
   ATTENDANCE_INCOMPLETE: 'Mark every working day of this trainee first',
   ATTENDANCE_NOT_IN_MAKEUP_RANGE: 'Makeup is only for attendance between the makeup limit and the minimum',
   MAKEUP_NOT_FINISHED: 'The makeup classes have not ended yet',

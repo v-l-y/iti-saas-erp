@@ -14,6 +14,7 @@ import { api } from '../api';
 import type { FeeHead, FeeHeadBody, FeeHeadUpdateBody, FeeStructure, FeeStructureBody, NormativeFeeCap, ReservationCategory, Trade } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
+import { formatDate } from '../format';
 
 const auth = useAuthStore();
 
@@ -83,10 +84,6 @@ const yearOptions = [
   { value: '1', label: t('Year {n}', { n: 1 }) },
   { value: '2', label: t('Year {n}', { n: 2 }) },
 ];
-
-function formatDate(value: string | null | undefined): string {
-  return value ? value.slice(0, 10) : '—';
-}
 
 function structureItemsLocal(s: FeeStructure): { head_code: string; course_year: number; amount: string }[] {
   const withItems = s as FeeStructure & { items?: { head_code: string; course_year: number; amount: string }[] };

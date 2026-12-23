@@ -25,6 +25,7 @@ import type {
 } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
+import { formatDate } from '../format';
 
 const auth = useAuthStore();
 const instituteId = computed(() => auth.activeInstituteId);
@@ -73,10 +74,6 @@ const outstanding = ref<FeeReportOutstanding | null>(null);
 const defaulters = ref<FeeReportDefaulters | null>(null);
 const reconciliation = ref<FeeReportDrawerReconciliation | null>(null);
 const register = ref<FeeReportWaiverRefundRegister | null>(null);
-
-function formatDate(value: string | null | undefined): string {
-  return value ? value.slice(0, 10) : '—';
-}
 
 function resetResult(): void {
   dayBook.value = null;

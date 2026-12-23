@@ -11,7 +11,7 @@ async function open(page: Page, email: string) {
 }
 
 test('the instructor marks attendance and the principal approves makeup', async ({ page, request, browser }) => {
-  const { call, platform, enroll } = await makeSchool(request, 'attendance', 'GR10008888', ['PRINCIPAL', 'INSTRUCTOR']);
+  const { call, platform, enroll } = await makeSchool(request, 'attendance', 'GR10006666', ['PRINCIPAL', 'INSTRUCTOR']);
   await call('POST', '/platform/exam-cycles', platform, {
     code: 'E2E-ATT-MAINS', name: 'E2E Mains 2026', cycle_type: 'MAINS', eligibility_entry_start: '2026-06-01', eligibility_entry_end: '2026-06-30',
     min_attendance_pct: 80, min_makeup_attendance_pct: 50, source_order_reference: 'E2E order',

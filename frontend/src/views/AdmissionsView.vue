@@ -14,6 +14,7 @@ import type { Admission, AdmissionBody, AdmissionMode, AdmissionStatus, Admissio
 import { mergeById, searchWhileTyping } from '../api/picker';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
+import { formatDate } from '../format';
 
 const auth = useAuthStore();
 
@@ -85,10 +86,6 @@ const documentOptions = computed(() =>
 const remarks = ref('');
 const reason = ref('');
 const working = ref(false);
-
-function formatDate(value: string | null | undefined): string {
-  return value ? value.slice(0, 10) : '—';
-}
 
 function statusSeverity(status: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
   if (status === 'APPROVED') return 'success';

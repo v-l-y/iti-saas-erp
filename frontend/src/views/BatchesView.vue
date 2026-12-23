@@ -13,6 +13,7 @@ import { api } from '../api';
 import type { Batch, Intake, TradeUnit } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
+import { formatDate } from '../format';
 
 const auth = useAuthStore();
 
@@ -41,10 +42,6 @@ const tradeUnitOptions = computed(() =>
 const intakeOptions = computed(() =>
   intakes.value.map((i) => ({ value: String(i.id), label: `${i.session_label} · ${i.training_pattern}` })),
 );
-
-function formatDate(value: string | null | undefined): string {
-  return value ? value.slice(0, 10) : '—';
-}
 
 async function load(): Promise<void> {
   error.value = null;

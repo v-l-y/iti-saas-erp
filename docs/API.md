@@ -128,6 +128,7 @@ Every error has the same shape:
 | 422 | `INVALID_WORKING_DAYS` | The month has fewer days than that |
 | 422 | `PRESENT_ABOVE_WORKING_DAYS` | Days present cannot be more than the working days |
 | 422 | `MAKEUP_NOT_ALLOWED` | This exam cycle does not allow makeup of attendance |
+| 422 | `ATTENDANCE_OUTSIDE_DATES` | Attendance is already recorded outside these training dates |
 | 422 | `ATTENDANCE_INCOMPLETE` | Mark every working day of this trainee first |
 | 422 | `ATTENDANCE_NOT_IN_MAKEUP_RANGE` | Makeup is only for attendance between the makeup limit and the minimum |
 | 422 | `MAKEUP_NOT_FINISHED` | The makeup classes have not ended yet |

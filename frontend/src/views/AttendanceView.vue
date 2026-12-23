@@ -18,6 +18,7 @@ import Tag from 'primevue/tag';
 import { api } from '../api';
 import type { AttendanceCourseYear, AttendanceDailyRow, AttendanceDayType, AttendanceMark, AttendanceMakeup, AttendanceMonthlyRow, AttendanceSummary, AttendanceSummaryRow, ExamCycle, WorkingDay } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
+import { indianToday } from '../format';
 import { useAuthStore } from '../stores/auth';
 
 const auth = useAuthStore();
@@ -26,8 +27,7 @@ const canView = computed(() => instituteId.value !== null && auth.canInInstitute
 const canMark = computed(() => instituteId.value !== null && auth.canInInstitute('training.manage', instituteId.value));
 const canApproveMakeup = computed(() => instituteId.value !== null && auth.canInInstitute('exam.manage', instituteId.value));
 
-/** Today in India, whatever the clock zone of this computer is. */
-const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+const today = indianToday();
 
 const courseYears = ref<AttendanceCourseYear[]>([]);
 const courseYearId = ref<number | null>(null);

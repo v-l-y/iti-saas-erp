@@ -4,11 +4,12 @@ import { z } from 'zod';
 import { audit } from '../audit.js';
 import { authorize } from '../auth/context.js';
 import { inTransaction, insertedId, type Database, type Tx } from '../db/index.js';
+import { indianDate } from '../dates.js';
 import { AppError } from '../errors.js';
 import { applyAdvance, centsToMoney, chargeBalances, moneyToCents, postLedger } from '../services/fees.js';
 import { docPrefix, nextDocumentNumber } from '../services/sequences.js';
 import { accountCreditCents } from './fee-approvals.js';
-import { addDueUpdate, getInstitute, loadFeeAccount, todayUtc } from './fees-shared.js';
+import { addDueUpdate, getInstitute, loadFeeAccount } from './fees-shared.js';
 import { id } from './params.js';
 
 export const settlementBody = z.object({
@@ -164,7 +165,7 @@ export function registerFeeSettlementRoutes(app: FastifyInstance): void {
       if (plan.blocked) throw blockedErrors[plan.blocked]();
 
       const inst = await getInstitute(tx, orgId, instId);
-      const date = todayUtc();
+      const date = indianDate();
       const ruleText = plan.rule === 'FULL' ? 'left before training started' : 'refundable fee head';
       for (const line of plan.lines) {
         const amount = centsToMoney(line.creditCents);

@@ -1254,4 +1254,5 @@ export const hi: Record<string, string> = {
   'Cancel admission and free the seat': 'प्रवेश रद्द करें और सीट खाली करें',
   'Nothing has changed.': 'कुछ नहीं बदला।',
   'Confirming Year 2 also moves the trainees of the batch into Year 2.': 'वर्ष 2 की पुष्टि करने पर बैच के प्रशिक्षु भी वर्ष 2 में चले जाते हैं।',
+  'Attendance is already recorded outside these training dates': 'इन प्रशिक्षण तिथियों के बाहर की उपस्थिति पहले से दर्ज है',
 };

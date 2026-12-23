@@ -16,6 +16,7 @@ import { API_BASE_URL } from '../api/client';
 import type { District, DocType, Gender, PwdCategory, Qualification, ReservationCategory, State, Student, StudentBody, StudentDocument } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
+import { formatDate } from '../format';
 
 const auth = useAuthStore();
 
@@ -86,11 +87,6 @@ const docFile = ref<File | null>(null);
 const docUploading = ref(false);
 const docTypes: DocType[] = ['PHOTO', 'SIGNATURE', 'AADHAAR', 'CASTE', 'INCOME', 'RESIDENCE', 'EWS', 'PWD', 'MARKSHEET', 'TC', 'MIGRATION', 'OTHER'];
 const docTypeOptions = docTypes.map((value) => ({ value, label: value }));
-
-function formatDate(value: string | null | undefined): string {
-  if (!value) return '—';
-  return value.slice(0, 10);
-}
 
 async function load(): Promise<void> {
   error.value = null;

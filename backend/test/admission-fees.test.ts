@@ -359,6 +359,16 @@ describe('fees', () => {
     expect((await pay(s, e.accountId, 1)).json().error.code).toBe('ACCOUNT_CLOSED');
   });
 
+  it('puts an early-morning payment on its Indian date', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const e = await enroll(s);
+    // 01:00 on 11 November in India is still 10 November in UTC.
+    await pay(s, e.accountId, 100, { payment_date: '2026-11-10T19:30:00Z' });
+    const book = async (day: string) => (await ok('GET', `${s.base}/fee-reports/day-book?date_from=${day}&date_to=${day}`, s.accountant.token)).payments.length;
+    expect([await book('2026-11-10'), await book('2026-11-11')]).toEqual([0, 1]);
+  });
+
   it('refuses a payment dated tomorrow', async () => {
     const s = await makeSchool();
     await addStructure(s);

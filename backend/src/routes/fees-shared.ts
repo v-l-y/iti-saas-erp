@@ -32,10 +32,6 @@ export function toDateTime(value: string | null | undefined): Date | null {
   return new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
 }
 
-export function todayUtc(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export function moneyString(value: number | string | Money): string {
   return centsToMoney(moneyToCents(value));
 }
