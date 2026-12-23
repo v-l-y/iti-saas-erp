@@ -11,3 +11,15 @@ export function formatDate(value: string | null | undefined): string {
   const at = value.length > 10 ? new Date(value).getTime() : NaN;
   return Number.isNaN(at) ? value.slice(0, 10) : new Date(at + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
+
+/** YYYY-MM-DD HH:MM in India, of a UTC timestamp from the API. */
+export function formatDateTime(value: string | null | undefined): string {
+  const at = value ? new Date(value).getTime() : NaN;
+  return Number.isNaN(at) ? '—' : new Date(at + IST_OFFSET_MS).toISOString().slice(0, 16).replace('T', ' ');
+}
+
+/** STUDENT_UPDATED -> Student updated: the English key of a code that comes from the API. */
+export function codeLabel(code: string): string {
+  const text = code.replaceAll('_', ' ').toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

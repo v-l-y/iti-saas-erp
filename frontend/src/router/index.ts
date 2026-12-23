@@ -9,6 +9,7 @@ import AcceptInvitationView from '../views/AcceptInvitationView.vue';
 import AdmissionsView from '../views/AdmissionsView.vue';
 import AssessmentView from '../views/AssessmentView.vue';
 import AttendanceView from '../views/AttendanceView.vue';
+import AuditLogView from '../views/AuditLogView.vue';
 import BatchesView from '../views/BatchesView.vue';
 import ComplianceView from '../views/ComplianceView.vue';
 import DashboardView from '../views/DashboardView.vue';
@@ -233,7 +234,13 @@ export const router = createRouter({
           path: 'fee-reports',
           name: 'fee-reports',
           component: FeeReportsView,
-          meta: { title: 'Fee reports', permission: 'fees.view' },
+          meta: { title: 'Fee reports', permission: 'reports.view' },
+        },
+        {
+          path: 'audit-log',
+          name: 'audit-log',
+          component: AuditLogView,
+          meta: { title: 'Audit log', permission: 'audit.view' },
         },
         {
           path: 'organization/invoices/:invoiceId',

@@ -6,13 +6,15 @@ import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import Tag from 'primevue/tag';
 import { api } from '../api';
-import type { Dashboard, DashboardFigures } from '../api/types';
+import type { CalendarDate, Dashboard, DashboardFigures } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
+import { codeLabel, formatDate } from '../format';
 import { t } from '../i18n';
 import { useAuthStore } from '../stores/auth';
 
 const auth = useAuthStore();
 const data = ref<Dashboard | null>(null);
+const dates = ref<CalendarDate[]>([]);
 const error = ref<unknown>(null);
 const loading = ref(false);
 
@@ -23,8 +25,11 @@ async function load(): Promise<void> {
   error.value = null;
   loading.value = true;
   try {
-    const result = await api.dashboard(auth.activeOrgId);
-    if (ticket === latest) data.value = result;
+    const [result, calendar] = await Promise.all([api.dashboard(auth.activeOrgId), api.calendar()]);
+    if (ticket === latest) {
+      data.value = result;
+      dates.value = calendar.dates;
+    }
   } catch (err) {
     if (ticket === latest) {
       data.value = null;
@@ -116,6 +121,21 @@ watch(() => auth.activeOrgId, () => void load());
                 </Button>
               </template>
             </Column>
+          </DataTable>
+        </template>
+      </Card>
+      <Card v-if="dates.length > 0">
+        <template #title>{{ t('Dates from DGT and the State, next four months') }}</template>
+        <template #content>
+          <DataTable :value="dates" data-testid="dashboard-dates" scrollable :rows="10" :paginator="dates.length > 10">
+            <Column :header="t('Date')"><template #body="{ data: row }"><span class="white-space-nowrap">{{ formatDate(row.start_date) }}<template v-if="row.end_date"> – {{ formatDate(row.end_date) }}</template></span></template></Column>
+            <Column :header="t('What')"><template #body="{ data: row }"><span class="font-semibold">{{ t(codeLabel(row.kind)) }}</span></template></Column>
+            <Column :header="t('For')">
+              <template #body="{ data: row }">
+                {{ row.title }}<template v-if="row.training_pattern !== 'ALL'"> · {{ t(row.training_pattern.replaceAll('_', ' ')) }}</template><template v-if="row.course_year"> · {{ t('Year {n}', { n: row.course_year }) }}</template>
+              </template>
+            </Column>
+            <Column :header="t('Source order reference')"><template #body="{ data: row }"><span class="text-sm">{{ row.source_order_reference ?? '—' }}</span></template></Column>
           </DataTable>
         </template>
       </Card>

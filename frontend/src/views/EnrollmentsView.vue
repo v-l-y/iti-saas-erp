@@ -13,6 +13,7 @@ import Tag from 'primevue/tag';
 import { api } from '../api';
 import type { Admission, Enrollment, EnrollmentStatus, StudentDocument, TraineeVerification } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
+import SidhTraineesPanel from '../components/SidhTraineesPanel.vue';
 import { useAuthStore } from '../stores/auth';
 import { formatDate } from '../format';
 
@@ -495,6 +496,8 @@ watch(
           </div>
         </template>
       </Card>
+
+      <SidhTraineesPanel v-if="canManage && auth.activeOrgId && instituteId !== null" :org-id="auth.activeOrgId" :institute-id="instituteId" />
     </template>
   </section>
 </template>

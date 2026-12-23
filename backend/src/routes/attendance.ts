@@ -156,13 +156,19 @@ export function registerAttendanceRoutes(app: FastifyInstance): void {
       if (body.to_date < body.from_date) throw new AppError(422, 'INVALID_DATE_RANGE', 'The end date is before the start date');
       assertInTraining(year, body.from_date);
       assertInTraining(year, body.to_date);
+      const holidays = await tx.selectFrom('academic_calendar_events as v')
+        .innerJoin('batches as b', 'b.academic_intake_id', 'v.academic_intake_id')
+        .select(['v.title', 'v.start_date', 'v.end_date'])
+        .where('b.id', '=', year.batchId).where('v.event_type', '=', 'HOLIDAY').where((eb) => eb.or([eb('v.course_year', 'is', null), eb('v.course_year', '=', year.courseYear)]))
+        .execute();
       const days = [];
       for (let t = Date.parse(`${body.from_date}T00:00:00Z`); t <= Date.parse(`${body.to_date}T00:00:00Z`); t += 86_400_000) {
         const date = new Date(t);
-        const isOff = off.has(date.getUTCDay());
+        const day = date.toISOString().slice(0, 10);
+        const reason = off.has(date.getUTCDay()) ? 'Weekly off' : holidays.find((h) => h.start_date <= day && day <= (h.end_date ?? h.start_date))?.title ?? null;
         days.push({
-          organization_id: orgId, institute_id: instId, batch_course_year_id: year.id, work_date: date.toISOString().slice(0, 10),
-          day_type: isOff ? 'HOLIDAY' as const : 'WORKING' as const, remarks: isOff ? 'Weekly off' : null,
+          organization_id: orgId, institute_id: instId, batch_course_year_id: year.id, work_date: day,
+          day_type: reason ? 'HOLIDAY' as const : 'WORKING' as const, remarks: reason,
         });
       }
       const known = new Set((await tx.selectFrom('batch_working_days').select('work_date').where('institute_id', '=', instId).where('batch_course_year_id', '=', year.id).execute()).map((d) => d.work_date));

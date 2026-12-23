@@ -25,6 +25,8 @@ const showTraining = computed(() => auth.canAnywhere('training.view'));
 const showExam = computed(() => auth.canAnywhere('exam.view'));
 const showCompliance = computed(() => auth.canAnywhere('compliance.view'));
 const showFees = computed(() => auth.canAnywhere('fees.view'));
+const showReports = computed(() => auth.canAnywhere('reports.view'));
+const showAudit = computed(() => auth.canAnywhere('audit.view'));
 const showPlatform = computed(() => auth.user?.userType === 'PLATFORM');
 const hasNav = computed(() => auth.memberships.length > 0 || showPlatform.value);
 
@@ -159,8 +161,9 @@ async function onLogout(): Promise<void> {
                 <Button as="router-link" :to="{ name: 'fee-accounts' }" variant="text" size="small" :label="t('Fee accounts')" />
                 <Button as="router-link" :to="{ name: 'fee-collection' }" variant="text" size="small" :label="t('Fee collection')" />
                 <Button as="router-link" :to="{ name: 'fee-approvals' }" variant="text" size="small" :label="t('Fee approvals')" />
-                <Button as="router-link" :to="{ name: 'fee-reports' }" variant="text" size="small" :label="t('Fee reports')" />
               </template>
+              <Button v-if="showReports" as="router-link" :to="{ name: 'fee-reports' }" variant="text" size="small" :label="t('Fee reports')" />
+              <Button v-if="showAudit" as="router-link" :to="{ name: 'audit-log' }" variant="text" size="small" :label="t('Audit log')" />
             </nav>
           </div>
         </template>

@@ -10,7 +10,9 @@ import { AppError, errorHandler } from './errors.js';
 import { admissionRoutes } from './routes/admissions.js';
 import { registerAssessmentRoutes } from './routes/assessment.js';
 import { registerAttendanceRoutes } from './routes/attendance.js';
+import { registerAuditLogRoutes } from './routes/audit-log.js';
 import { registerBillingRoutes } from './routes/billing.js';
+import { registerCalendarRoutes } from './routes/calendar.js';
 import { registerCertificateRoutes } from './routes/certificates.js';
 import { registerComplianceRoutes } from './routes/compliance.js';
 import { registerDashboardRoutes } from './routes/dashboard.js';
@@ -31,6 +33,7 @@ import { platformMasterRoutes } from './routes/platform-masters.js';
 import { registerPrivacyRoutes } from './routes/privacy.js';
 import { registerResultRoutes } from './routes/results.js';
 import { roleRoutes } from './routes/roles.js';
+import { registerSidhTraineeRoutes } from './routes/sidh-trainees.js';
 import { setupRoutes } from './routes/setup.js';
 
 export async function buildApp(config: Config, db: Database = createDatabase(config.DATABASE_URL, config.DATABASE_SOCKET)): Promise<FastifyInstance> {
@@ -71,6 +74,7 @@ export async function buildApp(config: Config, db: Database = createDatabase(con
   setupRoutes(app, config);
   roleRoutes(app);
   admissionRoutes(app, config);
+  registerSidhTraineeRoutes(app);
   fileRoutes(app, config);
   registerFeeSetupRoutes(app);
   registerFeeAccountRoutes(app);
@@ -88,6 +92,8 @@ export async function buildApp(config: Config, db: Database = createDatabase(con
   registerDashboardRoutes(app, config);
   registerNotificationRoutes(app, config);
   registerPrivacyRoutes(app, config);
+  registerAuditLogRoutes(app);
+  registerCalendarRoutes(app);
 
   return app;
 }

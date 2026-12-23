@@ -25,11 +25,12 @@ import type {
 } from '../api/types';
 import FormAlert from '../components/FormAlert.vue';
 import { useAuthStore } from '../stores/auth';
-import { formatDate } from '../format';
+import { downloadCsv } from '../csv';
+import { formatDate, indianToday } from '../format';
 
 const auth = useAuthStore();
 const instituteId = computed(() => auth.activeInstituteId);
-const canView = computed(() => auth.canAnywhere('fees.view'));
+const canView = computed(() => auth.canAnywhere('reports.view'));
 
 const activeTab = ref('day-book');
 const loading = ref(false);
@@ -168,6 +169,54 @@ function methodLabel(value: string): string {
   return t(value.replaceAll('_', ' '));
 }
 
+type Row = (string | number | null | undefined)[];
+
+/** The rows of the open report as a table for Excel; null while there is nothing to save. */
+const sheet = computed<Row[] | null>(() => {
+  const student = (r: { student_name?: string | null; student_code?: string | null }) => [r.student_name, r.student_code];
+  const rows = ((): Row[] => {
+    if (dayBook.value) {
+      return [
+        [t('Type'), t('Number'), t('Student'), t('Student code'), t('Amount'), t('Method'), t('Date')],
+        ...dayBook.value.payments.map((p) => [t('Payment'), p.payment_number, ...student(p), p.amount, methodLabel(p.payment_method), formatDate(p.payment_date)]),
+        ...dayBook.value.refunds.map((r) => [t('Refund'), r.refund_number, ...student(r), r.amount, methodLabel(r.refund_method), formatDate(r.refunded_at)]),
+      ];
+    }
+    if (headWise.value) {
+      return [
+        [t('Institute'), t('MIS code'), t('Fee head'), t('Payments'), t('Collected amount')],
+        ...headWise.value.rows.map((r) => [r.institute_name, r.mis_code, r.head_name, r.payment_count, r.collected_amount]),
+      ];
+    }
+    const accounts = outstanding.value?.rows ?? defaulters.value?.defaulters;
+    if (accounts) {
+      return [
+        [t('Student'), t('Student code'), t('Mobile'), t('Batch'), t('Trade'), t('Balance'), t('Next due')],
+        ...accounts.map((r) => [...student(r), r.mobile, r.batch_code, r.trade_name, r.balance, formatDate(r.next_due_date)]),
+      ];
+    }
+    if (reconciliation.value) {
+      return [
+        [t('Opened by'), t('Opened at'), t('Cash in'), t('Cash out'), t('Expected balance'), t('Actual balance'), t('Difference'), t('Status')],
+        ...reconciliation.value.drawers.map((d) => [d.opened_by_name, formatDate(d.opened_at), d.cash_in, d.cash_out, d.expected_closing_balance, d.actual_closing_balance, d.difference_amount, t(d.status)]),
+      ];
+    }
+    if (register.value) {
+      return [
+        [t('Type'), t('Number'), t('Institute'), t('Student'), t('Student code'), t('Amount'), t('Status'), t('Date')],
+        ...register.value.waivers.map((r) => [t('Waiver'), r.waiver_number, r.institute_name, ...student(r), r.amount, t(r.status), formatDate(r.created_at)]),
+        ...register.value.refunds.map((r) => [t('Refund'), r.refund_number, r.institute_name, ...student(r), r.amount, t(r.status), formatDate(r.created_at)]),
+      ];
+    }
+    return [];
+  })();
+  return rows.length > 1 ? rows : null;
+});
+
+function saveCsv(): void {
+  if (sheet.value) downloadCsv(`${activeTab.value}-${indianToday()}.csv`, sheet.value);
+}
+
 onMounted(async () => {
   await loadOptions();
   await load();
@@ -193,6 +242,7 @@ watch(
         <h1 class="m-0">{{ t('Fee reports') }}</h1>
         <p class="m-0 mt-1">{{ auth.activeInstitute?.official_name ?? t('No institute selected') }}</p>
       </div>
+      <Button v-if="sheet" severity="secondary" :label="t('Download CSV')" @click="saveCsv" />
     </div>
 
     <Card v-if="!canView">

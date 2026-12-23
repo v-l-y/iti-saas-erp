@@ -14,6 +14,11 @@ import type {
   WorkingDay,
   AttemptResult,
   AffiliationEvent,
+  AuditLogEntry,
+  CalendarDate,
+  CalendarEvent,
+  CalendarEventBody,
+  SidhTrainee,
   CertificateTrainee,
   ComplianceOverview,
   ComplianceRecord,
@@ -186,6 +191,15 @@ export const api = {
   saveReservationRules: (body: ReservationRulesBody) => request<{ ok: true }>('/platform/reservation-rules', { method: 'PUT', body }),
   seatReservation: (orgId: number, instId: number, sessionId: number) => request<SeatReservation>(`/orgs/${orgId}/institutes/${instId}/seat-reservation?session_id=${sessionId}`),
   dashboard: (orgId: number) => request<Dashboard>(`/orgs/${orgId}/dashboard`),
+  calendar: () => request<{ from: string; to: string; dates: CalendarDate[] }>('/masters/calendar'),
+  listCalendarEvents: () => request<{ events: CalendarEvent[] }>('/platform/calendar-events'),
+  createCalendarEvent: (body: CalendarEventBody) => request<{ eventId: number }>('/platform/calendar-events', { method: 'POST', body }),
+  updateCalendarEvent: (eventId: number, body: CalendarEventBody) => request<{ ok: true }>(`/platform/calendar-events/${eventId}`, { method: 'PUT', body }),
+  deleteCalendarEvent: (eventId: number) => request<{ ok: true }>(`/platform/calendar-events/${eventId}`, { method: 'DELETE' }),
+  listAuditLogs: (orgId: number, query: Record<string, string | number | null | undefined>) =>
+    request<{ entries: AuditLogEntry[]; total: number }>(`/orgs/${orgId}/audit-logs${queryString(query)}`),
+  listSidhTrainees: (orgId: number, instId: number, all: boolean) =>
+    request<{ trainees: SidhTrainee[] }>(`/orgs/${orgId}/institutes/${instId}/sidh-trainees${queryString({ without_prn: !all })}`),
   notifications: (orgId: number, instId: number) => request<NotificationOverview>(`/orgs/${orgId}/institutes/${instId}/notifications`),
   saveNotificationRule: (orgId: number, instId: number, ruleCode: string, body: { is_enabled: boolean; channel: string; language: string; every_days: number }) =>
     request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/notifications/rules/${ruleCode}`, { method: 'PUT', body }),

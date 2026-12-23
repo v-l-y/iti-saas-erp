@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CODE_MESSAGES, CONSTRAINT_MESSAGES, KEY_MESSAGES } from '../src/api/errors';
+import { codeLabel } from '../src/format';
 import { missingHindi, setLocale, t } from '../src/i18n';
 
 function files(dir: string): string[] {
@@ -37,6 +38,13 @@ describe('Hindi translation', () => {
       [...readFileSync(file, 'utf8').matchAll(/AppError\(\d+, '[A-Z_]+',\s*'((?:[^'\\]|\\.)*)'/g)].map((m) => m[1]!.replace(/\\'/g, "'")));
     expect(messages.length).toBeGreaterThan(200);
     expect(missingHindi(messages)).toEqual([]);
+  });
+
+  it('has a Hindi entry for every action and record of the audit log', () => {
+    const source = files(join(import.meta.dirname, '..', '..', 'backend', 'src')).map((file) => readFileSync(file, 'utf8')).join('\n');
+    const codes = [...source.matchAll(/(?:action: |action: [^,`']+\? '[A-Z_]+' : )'([A-Z_]+)'|entityType: '([a-z_]+)'/g)].map((m) => m[1] ?? m[2]!);
+    expect(codes.length).toBeGreaterThan(200);
+    expect(missingHindi(codes.map(codeLabel))).toEqual([]);
   });
 
   it('switches language and fills placeholders', () => {
