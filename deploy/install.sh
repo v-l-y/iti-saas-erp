@@ -16,6 +16,8 @@ APP=$HOME_DIR/app
 grep -q 'VERSION_ID="24.04"' /etc/os-release || { echo "This script is for Ubuntu 24.04."; exit 2; }
 step() { printf '\n== %s\n' "$*"; }
 as_erp() { sudo -u erp -H "$@"; }
+# npm sometimes gives up on a slow network; the second try takes from its cache what is already there.
+build() { as_erp npm ci --no-fund --no-audit || as_erp npm ci --no-fund --no-audit; as_erp npm run build; }
 
 step "Packages"
 export DEBIAN_FRONTEND=noninteractive
@@ -79,8 +81,8 @@ ENV
 fi
 
 step "Build"
-(cd $APP/backend && as_erp npm ci --no-fund --no-audit && as_erp npm run build)
-(cd $APP/frontend && as_erp npm ci --no-fund --no-audit && as_erp npm run build)
+(cd $APP/backend && build)
+(cd $APP/frontend && build)
 tables=$(mysql -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'iti_erp'")
 if [ "$tables" = 0 ]; then (cd $APP/backend && as_erp npm run db:setup); fi
 

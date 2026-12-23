@@ -8,6 +8,8 @@ umask 022
 APP=/srv/iti/app
 [ "$(id -u)" = 0 ] || { echo "Run it with sudo."; exit 2; }
 as_erp() { sudo -u erp -H "$@"; }
+# npm sometimes gives up on a slow network; the second try takes from its cache what is already there.
+build() { as_erp npm ci --no-fund --no-audit || as_erp npm ci --no-fund --no-audit; as_erp npm run build; }
 # Everything is inside a function, because the pull replaces this file while it runs.
 main() {
   cd $APP
@@ -29,8 +31,8 @@ main() {
   trap 'echo "UPDATE FAILED. The earlier version was $before. See docs/RUNBOOK.md section 7."' ERR
   as_erp bash $APP/deploy/backup.sh
   as_erp git merge -q --ff-only origin/main
-  (cd backend && as_erp npm ci --no-fund --no-audit && as_erp npm run build)
-  (cd frontend && as_erp npm ci --no-fund --no-audit && as_erp npm run build)
+  (cd backend && build)
+  (cd frontend && build)
   local worker=no
   systemctl is-active -q iti-worker && worker=yes
   if [ ${#pending[@]} -gt 0 ]; then
