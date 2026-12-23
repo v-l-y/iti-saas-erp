@@ -44,6 +44,7 @@ export async function createTestContext(
       { path: '/institutes/:id/edit', name: 'institute-edit', component: Stub },
       { path: '/organization', name: 'organization', component: Stub },
       { path: '/staff', name: 'staff', component: Stub },
+      { path: '/fee-collection/:paymentId/receipt', name: 'fee-receipt', component: Stub },
       { path: '/shifts', name: 'shifts', component: Stub },
       { path: '/trade-units', name: 'trade-units', component: Stub },
       { path: '/seat-matrix', name: 'seat-matrix', component: Stub },

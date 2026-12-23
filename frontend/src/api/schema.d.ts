@@ -15004,6 +15004,102 @@ export interface paths {
         };
         trace?: never;
     };
+    "/orgs/{orgId}/institutes/{instId}/batches/{batchId}/fee-due-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: number;
+                instId: number;
+                batchId: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The same due date for every open account of the batch that still has dues */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orgId: number;
+                    instId: number;
+                    batchId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        next_due_date: string | null;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The same due date for every open account of the batch that still has dues */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Error (UNAUTHORIZED) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (FORBIDDEN, ORGANIZATION_READ_ONLY) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (NOT_FOUND) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (DUPLICATE) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error (VALIDATION, RULE_VIOLATION, INVALID_REFERENCE, INVALID_VALUE, TOO_LONG) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/institutes/{instId}/fee-accounts/{accountId}/settlement": {
         parameters: {
             query?: never;

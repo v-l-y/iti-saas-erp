@@ -18,6 +18,7 @@ import ExamsView from '../views/ExamsView.vue';
 import FeeAccountsView from '../views/FeeAccountsView.vue';
 import FeeApprovalsView from '../views/FeeApprovalsView.vue';
 import FeeCollectionView from '../views/FeeCollectionView.vue';
+import FeeReceiptView from '../views/FeeReceiptView.vue';
 import FeeReportsView from '../views/FeeReportsView.vue';
 import ForgotPasswordView from '../views/ForgotPasswordView.vue';
 import ResetPasswordView from '../views/ResetPasswordView.vue';
@@ -223,6 +224,12 @@ export const router = createRouter({
           name: 'fee-collection',
           component: FeeCollectionView,
           meta: { title: 'Fee collection', permission: 'fees.view' },
+        },
+        {
+          path: 'fee-collection/:paymentId/receipt',
+          name: 'fee-receipt',
+          component: FeeReceiptView,
+          meta: { title: 'Fee receipt', permission: 'fees.view' },
         },
         {
           path: 'fee-approvals',

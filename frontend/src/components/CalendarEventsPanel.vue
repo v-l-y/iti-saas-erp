@@ -119,7 +119,7 @@ onMounted(load);
           </div>
         </form>
         <p v-if="events.length === 0" class="m-0">{{ t('No entries found.') }}</p>
-        <DataTable v-else :value="events" scrollable>
+        <DataTable v-else :value="events" paginator :rows="15" :always-show-paginator="false" scrollable>
           <Column :header="t('Date')"><template #body="{ data }">{{ formatDate(data.start_date) }}<template v-if="data.end_date"> – {{ formatDate(data.end_date) }}</template></template></Column>
           <Column :header="t('Type')"><template #body="{ data }">{{ t(codeLabel(data.event_type)) }}</template></Column>
           <Column :header="t('Title')"><template #body="{ data }">{{ data.title }}</template></Column>

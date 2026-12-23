@@ -558,7 +558,7 @@ watch(
               </Card>
               <p v-if="loading && waivers.length === 0" class="m-0">{{ t('Loading…') }}</p>
               <p v-else-if="waivers.length === 0" class="m-0">{{ t('No waiver requests found.') }}</p>
-              <DataTable v-else :value="waivers">
+              <DataTable v-else :value="waivers" paginator :rows="15" :always-show-paginator="false">
                 <Column :header="t('Number')"><template #body="{ data }"><code>{{ data.waiver_number }}</code></template></Column>
                 <Column :header="t('Student')"><template #body="{ data }">{{ data.student_name }} ({{ data.student_code }})</template></Column>
                 <Column :header="t('Type')"><template #body="{ data }">{{ t(data.waiver_type) }}</template></Column>
@@ -628,7 +628,7 @@ watch(
               </Card>
               <p v-if="loading && adjustments.length === 0" class="m-0">{{ t('Loading…') }}</p>
               <p v-else-if="adjustments.length === 0" class="m-0">{{ t('No adjustment requests found.') }}</p>
-              <DataTable v-else :value="adjustments">
+              <DataTable v-else :value="adjustments" paginator :rows="15" :always-show-paginator="false">
                 <Column :header="t('Number')"><template #body="{ data }"><code>{{ data.adjustment_number }}</code></template></Column>
                 <Column :header="t('Charge')"><template #body="{ data }">{{ data.head_code }} — {{ data.charge_description }}</template></Column>
                 <Column :header="t('Type')"><template #body="{ data }">{{ t(data.adjustment_type) }}</template></Column>
@@ -699,7 +699,7 @@ watch(
               </Card>
               <p v-if="loading && refunds.length === 0" class="m-0">{{ t('Loading…') }}</p>
               <p v-else-if="refunds.length === 0" class="m-0">{{ t('No refund requests found.') }}</p>
-              <DataTable v-else :value="refunds">
+              <DataTable v-else :value="refunds" paginator :rows="15" :always-show-paginator="false">
                 <Column :header="t('Number')"><template #body="{ data }"><code>{{ data.refund_number }}</code></template></Column>
                 <Column :header="t('Student')"><template #body="{ data }">{{ data.student_name ?? '—' }} ({{ data.student_code ?? '—' }})</template></Column>
                 <Column :header="t('Amount')"><template #body="{ data }">{{ data.amount }}</template></Column>
@@ -757,7 +757,7 @@ watch(
               </Card>
               <p v-if="loading && reversals.length === 0" class="m-0">{{ t('Loading…') }}</p>
               <p v-else-if="reversals.length === 0" class="m-0">{{ t('No payment reversals found.') }}</p>
-              <DataTable v-else :value="reversals">
+              <DataTable v-else :value="reversals" paginator :rows="15" :always-show-paginator="false">
                 <Column :header="t('Number')"><template #body="{ data }"><code>{{ data.reversal_number }}</code></template></Column>
                 <Column :header="t('Payment')">
                   <template #body="{ data }">

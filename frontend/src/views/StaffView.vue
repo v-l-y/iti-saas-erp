@@ -414,7 +414,7 @@ watch(
             <p v-if="loading && members.length === 0" class="m-0">{{ t('Loading staff…') }}</p>
             <p v-else-if="members.length === 0" class="m-0">{{ t('No staff found.') }}</p>
 
-            <DataTable v-else :value="members">
+            <DataTable v-else :value="members" paginator :rows="25" :always-show-paginator="false">
               <Column :header="t('Name')">
                 <template #body="{ data }"><span class="font-semibold">{{ data.name }}</span></template>
               </Column>

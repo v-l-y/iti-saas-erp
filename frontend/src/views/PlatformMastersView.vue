@@ -724,7 +724,7 @@ onMounted(() => {
             </div>
           </template>
           <template #content>
-            <DataTable :value="trades" data-testid="master-trades">
+            <DataTable :value="trades" paginator :rows="15" :always-show-paginator="false" data-testid="master-trades">
               <Column :header="t('Code')">
                 <template #body="{ data }"><code>{{ data.dgt_trade_code }}</code></template>
               </Column>

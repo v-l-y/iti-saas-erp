@@ -799,10 +799,21 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       .innerJoin('academic_intakes as i', 'i.id', 'b.academic_intake_id')
       .innerJoin('academic_sessions as s', 's.id', 'i.academic_session_id')
       .select([
-        'b.id', 'b.institute_id', 'b.trade_unit_id', 'b.academic_intake_id', 'b.batch_code', 'b.seat_capacity', 'b.status', 'b.created_at',
+        'b.id', 'b.institute_id', 'b.trade_unit_id', 'b.academic_intake_id', 'b.batch_code', 'b.seat_capacity', 'b.created_at',
         't.name as trade_name', 't.duration_months', 'u.unit_no', 'u.sidh_shift_no',
         'i.training_pattern', 'i.admission_start_date', 'i.admission_end_date', 'i.training_start_date', 'i.training_period_end_date', 's.label as session_label',
       ])
+      // Nobody sets a batch running or finished by hand: it follows from its trainees and the day training starts.
+      .select((eb) => {
+        const trainees = (statuses: ('PROVISIONAL' | 'ACTIVE' | 'COMPLETED')[]) => eb.exists(
+          eb.selectFrom('enrollments as e').select('e.id').whereRef('e.institute_id', '=', 'b.institute_id').whereRef('e.batch_id', '=', 'b.id').where('e.status', 'in', statuses),
+        );
+        return eb.case()
+          .when('b.status', '=', 'CANCELLED').then('CANCELLED')
+          .when(eb.and([trainees(['PROVISIONAL', 'ACTIVE']), eb('i.training_start_date', '<=', indianDate())])).then('ACTIVE')
+          .when(eb.and([trainees(['COMPLETED']), eb.not(trainees(['PROVISIONAL', 'ACTIVE']))])).then('COMPLETED')
+          .else('PLANNED').end().as('status');
+      })
       .where('b.institute_id', '=', instId)
       .where('b.organization_id', '=', orgId)
       .orderBy('s.session_year', 'desc')
@@ -893,13 +904,15 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       .selectFrom('admissions as a')
       .innerJoin('students as s', (j) => j.onRef('s.id', '=', 'a.student_id').onRef('s.organization_id', '=', 'a.organization_id'))
       .innerJoin('batches as b', (j) => j.onRef('b.id', '=', 'a.batch_id').onRef('b.institute_id', '=', 'a.institute_id'))
+      .innerJoin('trade_units as u', 'u.id', 'b.trade_unit_id')
+      .innerJoin('cts_trades as t', 't.id', 'u.cts_trade_id')
       .leftJoin('enrollments as e', (j) => j.onRef('e.admission_id', '=', 'a.id').onRef('e.institute_id', '=', 'a.institute_id'))
       .select([
         'a.id', 'a.institute_id', 'a.student_id', 'a.batch_id', 'a.application_number', 'a.state_reg_number', 'a.trainee_type',
         'a.application_date', 'a.admission_date', 'a.admission_mode', 'a.iticat_roll_number', 'a.merit_rank',
         'a.seat_category_id', 'a.horizontal_quota_id', 'a.seat_pool', 'a.counselling_round', 'a.status',
         'a.reviewed_at', 'a.review_remarks', 'a.created_at', 'a.updated_at',
-        's.student_code', 's.full_name as student_name', 's.mobile', 'b.batch_code',
+        's.student_code', 's.full_name as student_name', 's.mobile', 'b.batch_code', 't.name as trade_name',
         'e.id as enrollment_id', 'e.status as enrollment_status',
       ])
       .where('a.organization_id', '=', orgId)
@@ -1254,12 +1267,14 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
       .innerJoin('students as s', (j) => j.onRef('s.id', '=', 'e.student_id').onRef('s.organization_id', '=', 'e.organization_id'))
       .innerJoin('admissions as a', (j) => j.onRef('a.id', '=', 'e.admission_id').onRef('a.institute_id', '=', 'e.institute_id'))
       .innerJoin('batches as b', (j) => j.onRef('b.id', '=', 'e.batch_id').onRef('b.institute_id', '=', 'e.institute_id'))
+      .innerJoin('trade_units as u', 'u.id', 'b.trade_unit_id')
+      .innerJoin('cts_trades as t', 't.id', 'u.cts_trade_id')
       .leftJoin('student_fee_accounts as fa', (j) => j.onRef('fa.enrollment_id', '=', 'e.id').onRef('fa.institute_id', '=', 'e.institute_id'))
       .select([
         'e.id', 'e.institute_id', 'e.admission_id', 'e.student_id', 'e.batch_id', 'e.current_course_year', 'e.prn',
         'e.status', 'e.enrolled_at', 'e.confirmed_at', 'e.ended_at', 'e.ended_reason', 'e.seat_released',
         'e.transferred_from_enrollment_id', 'e.aitt_registration_expires_on',
-        's.student_code', 's.full_name as student_name', 'b.batch_code', 'a.application_number',
+        's.student_code', 's.full_name as student_name', 's.mobile', 'b.batch_code', 't.name as trade_name', 'a.application_number',
         'fa.id as fee_account_id',
       ])
       .where('e.organization_id', '=', orgId)

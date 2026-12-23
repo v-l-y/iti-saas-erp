@@ -677,11 +677,12 @@ Automatic messages are off until an institute switches them on. Rules: `docs/mod
 | POST | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/charges` | `fees.manage` | Add a miscellaneous charge or late fine |
 | POST | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/year2-charges` | `fees.manage` | Post Year 2 charges for one account |
 | PATCH | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/due-date` | `fees.manage` | Change the next due date |
+| POST | `/orgs/:orgId/institutes/:instId/batches/:batchId/fee-due-date` | `fees.manage` | The same due date for every open account of the batch that still has dues |
 | GET | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement` | `fees.view` | What the refund rule gives back when training has ended |
 | POST | `/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement` | `fees.approve` | Settle the account: credit the refundable charges and approve the refund |
 | POST | `/orgs/:orgId/institutes/:instId/batches/:batchId/course-years/:courseYear/confirm` | `fees.manage` | Confirm a course year and post its charges for the batch; Year 2 also moves its trainees into Year 2 |
 | GET | `/orgs/:orgId/institutes/:instId/cash-drawers` | `fees.view` | List cash drawers |
-| GET | `/orgs/:orgId/institutes/:instId/cash-drawers/current` | `fees.collect` | The caller's open drawer |
+| GET | `/orgs/:orgId/institutes/:instId/cash-drawers/current` | `fees.collect` | The caller's open drawer with its movements, or `null` |
 | POST | `/orgs/:orgId/institutes/:instId/cash-drawers` | `fees.collect` | Open a cash drawer |
 | GET | `/orgs/:orgId/institutes/:instId/cash-drawers/:drawerId` | `fees.view` | One cash drawer with details |
 | POST | `/orgs/:orgId/institutes/:instId/cash-drawers/:drawerId/movements` | `fees.collect` | Record a cash adjustment or bank deposit |

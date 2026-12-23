@@ -295,7 +295,7 @@ watch(
                   </DataTable>
                   <h3 class="m-0">{{ t('Payments') }}</h3>
                   <p v-if="dayBook.payments.length === 0" class="m-0">{{ t('No payments in this period.') }}</p>
-                  <DataTable v-else :value="dayBook.payments">
+                  <DataTable v-else :value="dayBook.payments" paginator :rows="25" :always-show-paginator="false">
                     <Column :header="t('Payment number')"><template #body="{ data }"><code>{{ data.payment_number }}</code></template></Column>
                     <Column :header="t('Student')"><template #body="{ data }">{{ data.student_name }} ({{ data.student_code }})</template></Column>
                     <Column :header="t('Amount')"><template #body="{ data }">{{ data.amount }}</template></Column>
@@ -305,7 +305,7 @@ watch(
                   </DataTable>
                   <h3 class="m-0">{{ t('Refunds') }}</h3>
                   <p v-if="dayBook.refunds.length === 0" class="m-0">{{ t('No refunds in this period.') }}</p>
-                  <DataTable v-else :value="dayBook.refunds">
+                  <DataTable v-else :value="dayBook.refunds" paginator :rows="25" :always-show-paginator="false">
                     <Column :header="t('Refund number')"><template #body="{ data }"><code>{{ data.refund_number }}</code></template></Column>
                     <Column :header="t('Student')"><template #body="{ data }">{{ data.student_name ?? '—' }}</template></Column>
                     <Column :header="t('Amount')"><template #body="{ data }">{{ data.amount }}</template></Column>
@@ -333,7 +333,7 @@ watch(
               <template v-if="headWise">
                 <p class="m-0"><span class="text-sm">{{ t('Total collected') }}:</span> <span class="font-semibold">{{ headWise.totalCollected }}</span></p>
                 <p v-if="headWise.rows.length === 0" class="m-0">{{ t('No collection in this period.') }}</p>
-                <DataTable v-else :value="headWise.rows">
+                <DataTable v-else :value="headWise.rows" paginator :rows="25" :always-show-paginator="false">
                   <Column :header="t('Institute')"><template #body="{ data }">{{ data.institute_name }} ({{ data.mis_code }})</template></Column>
                   <Column :header="t('Fee head')"><template #body="{ data }">{{ data.head_code }} — {{ data.head_name }}</template></Column>
                   <Column :header="t('Payments')"><template #body="{ data }">{{ data.payment_count }}</template></Column>
@@ -378,7 +378,7 @@ watch(
                   </DataTable>
                   <h3 class="m-0">{{ t('Fee accounts') }}</h3>
                   <p v-if="outstanding.rows.length === 0" class="m-0">{{ t('No outstanding fee accounts.') }}</p>
-                  <DataTable v-else :value="outstanding.rows">
+                  <DataTable v-else :value="outstanding.rows" paginator :rows="25" :always-show-paginator="false">
                     <Column :header="t('Student')"><template #body="{ data }">{{ data.student_name }} ({{ data.student_code }})</template></Column>
                     <Column :header="t('Batch')"><template #body="{ data }">{{ data.batch_code }}</template></Column>
                     <Column :header="t('Trade')"><template #body="{ data }">{{ data.trade_name }}</template></Column>
@@ -419,7 +419,7 @@ watch(
                     · <span class="text-sm">{{ t('Total outstanding') }}:</span> <span class="font-semibold">{{ defaulters.totalOutstanding }}</span>
                   </p>
                   <p v-if="defaulters.defaulters.length === 0" class="m-0">{{ t('No defaulters found.') }}</p>
-                  <DataTable v-else :value="defaulters.defaulters">
+                  <DataTable v-else :value="defaulters.defaulters" paginator :rows="25" :always-show-paginator="false">
                     <Column :header="t('Student')"><template #body="{ data }">{{ data.student_name }} ({{ data.student_code }})</template></Column>
                     <Column :header="t('Mobile')"><template #body="{ data }">{{ data.mobile }}</template></Column>
                     <Column :header="t('Batch')"><template #body="{ data }">{{ data.batch_code }}</template></Column>
@@ -459,7 +459,7 @@ watch(
                     <div class="col-12 md:col-3"><span class="text-sm">{{ t('Difference') }}:</span> {{ reconciliation.totals.difference_amount }}</div>
                   </div>
                   <p v-if="reconciliation.drawers.length === 0" class="m-0">{{ t('No cash drawer sessions found.') }}</p>
-                  <DataTable v-else :value="reconciliation.drawers">
+                  <DataTable v-else :value="reconciliation.drawers" paginator :rows="25" :always-show-paginator="false">
                     <Column :header="t('Opened by')"><template #body="{ data }">{{ data.opened_by_name }}</template></Column>
                     <Column :header="t('Opened at')"><template #body="{ data }">{{ formatDate(data.opened_at) }}</template></Column>
                     <Column :header="t('Cash in')"><template #body="{ data }">{{ data.cash_in }}</template></Column>
@@ -498,7 +498,7 @@ watch(
                 </div>
                 <h3 class="m-0">{{ t('Waivers') }}</h3>
                 <p v-if="register.waivers.length === 0" class="m-0">{{ t('No waivers found.') }}</p>
-                <DataTable v-else :value="register.waivers">
+                <DataTable v-else :value="register.waivers" paginator :rows="25" :always-show-paginator="false">
                   <Column :header="t('Number')"><template #body="{ data }"><code>{{ data.waiver_number }}</code></template></Column>
                   <Column :header="t('Institute')"><template #body="{ data }">{{ data.institute_name ?? '—' }}</template></Column>
                   <Column :header="t('Student')"><template #body="{ data }">{{ data.student_name }} ({{ data.student_code }})</template></Column>
@@ -508,7 +508,7 @@ watch(
                 </DataTable>
                 <h3 class="m-0">{{ t('Refunds') }}</h3>
                 <p v-if="register.refunds.length === 0" class="m-0">{{ t('No refunds found.') }}</p>
-                <DataTable v-else :value="register.refunds">
+                <DataTable v-else :value="register.refunds" paginator :rows="25" :always-show-paginator="false">
                   <Column :header="t('Number')"><template #body="{ data }"><code>{{ data.refund_number }}</code></template></Column>
                   <Column :header="t('Institute')"><template #body="{ data }">{{ data.institute_name ?? '—' }}</template></Column>
                   <Column :header="t('Student')"><template #body="{ data }">{{ data.student_name }} ({{ data.student_code }})</template></Column>

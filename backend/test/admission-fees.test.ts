@@ -240,6 +240,20 @@ describe('admission workflow', () => {
 });
 
 describe('fees', () => {
+  it('sets one due date for everyone in the batch who still owes', async () => {
+    const s = await makeSchool();
+    await addStructure(s);
+    const owes = await enroll(s);
+    const url = `${s.base}/batches/${s.batchId}/fee-due-date`;
+    const body = { next_due_date: '2026-01-31', reason: 'Second instalment' };
+    expect((await w.inject('POST', url, s.clerk.token, body)).statusCode).toBe(403);
+    expect(await ok('POST', url, s.accountant.token, body)).toEqual({ updated: 1 });
+    expect((await account(s, owes.accountId)).account.next_due_date).toBe('2026-01-31');
+    expect(await ok('POST', url, s.accountant.token, body)).toEqual({ updated: 0 });
+    const list = await ok('GET', `${s.base}/fee-reports/defaulters`, s.accountant.token);
+    expect(JSON.stringify(list)).toContain('2026-01-31');
+  });
+
   it('opens the account with Year 1 charges and splits a payment over them with a receipt', async () => {
     const s = await makeSchool();
     await addStructure(s);
@@ -249,6 +263,11 @@ describe('fees', () => {
     const paid = await pay(s, e.accountId, 5500.5);
     expect(paid.statusCode).toBe(201);
     expect(paid.json().receiptNumber).toMatch(/000001$/);
+    const receiptUrl = `${s.base}/fee-payments/${paid.json().paymentId}/receipt`;
+    const paper = await ok('GET', receiptUrl, s.accountant.token);
+    expect(paper.receipt).toMatchObject({ received_amount: '5500.50', print_count: 0 });
+    expect(paper.institute).toMatchObject({ state_name: 'Bihar', organization_name: expect.any(String), mis_code: expect.any(String) });
+    expect((await ok('POST', `${receiptUrl}/print`, s.accountant.token)).receipt.print_count).toBe(1);
     const after = await account(s, e.accountId);
     expect(after.balance.balance).toBe('499.50');
     expect(after.charges.map((c: { outstanding_amount: string }) => c.outstanding_amount)).toEqual(['0.00', '499.50']);
@@ -299,6 +318,9 @@ describe('fees', () => {
     expect((await pay(s, e.accountId, 1000, cash)).json().error.code).toBe('CASH_DRAWER_REQUIRED');
     const { drawerId } = await ok('POST', `${s.base}/cash-drawers`, s.accountant.token, { opening_balance: 200 });
     expect((await pay(s, e.accountId, 1000, cash)).statusCode).toBe(201);
+    await ok('POST', `${s.base}/cash-drawers/${drawerId}/movements`, s.accountant.token, { movement_type: 'BANK_DEPOSIT_OUT', amount: 0.5, reason: 'Bank' });
+    await ok('POST', `${s.base}/cash-drawers/${drawerId}/movements`, s.accountant.token, { movement_type: 'ADJUSTMENT_IN', amount: 0.5, reason: 'Found' });
+    expect((await ok('GET', `${s.base}/cash-drawers/current`, s.accountant.token)).drawer.movements.length).toBeGreaterThanOrEqual(2);
     const close = `${s.base}/cash-drawers/${drawerId}/close`;
     expect((await w.inject('POST', close, s.accountant.token, { actual_closing_balance: 1100 })).json().error.code).toBe('CLOSING_NOTE_REQUIRED');
     expect(await ok('POST', close, s.accountant.token, { actual_closing_balance: 1200 })).toMatchObject({ expected_closing_balance: '1200.00', difference_amount: '0.00' });

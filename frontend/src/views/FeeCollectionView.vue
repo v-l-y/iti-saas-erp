@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vReveal } from '../reveal';
 import { t } from '../i18n';
 import { computed, onMounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
@@ -24,6 +25,8 @@ const canCollect = computed(() => instituteId.value !== null && auth.canInInstit
 
 const error = ref<unknown>(null);
 const success = ref('');
+const paymentSearch = ref('');
+const paidId = ref<number | null>(null);
 const working = ref(false);
 
 // —— Drawers ——
@@ -140,7 +143,7 @@ async function loadPayments(): Promise<void> {
   paymentsLoading.value = true;
   try {
     const [paymentResult, receiptResult] = await Promise.all([
-      api.listFeePayments(auth.activeOrgId, instituteId.value),
+      api.listFeePayments(auth.activeOrgId, instituteId.value, { q: paymentSearch.value.trim() || undefined }),
       api.listFeeReceipts(auth.activeOrgId, instituteId.value),
     ]);
     payments.value = paymentResult.payments;
@@ -160,6 +163,7 @@ async function openDrawer(): Promise<void> {
     await api.openCashDrawer(auth.activeOrgId, instituteId.value, {
       opening_balance: openingBalance.value.trim() ? Number(openingBalance.value) : 0,
     });
+    paidId.value = null;
     success.value = t('Cash drawer opened.');
     await loadCurrentDrawer();
     await loadDrawers();
@@ -184,6 +188,7 @@ async function addMovement(): Promise<void> {
       amount: Number(movementAmount.value),
       reason: movementReason.value.trim(),
     });
+    paidId.value = null;
     success.value = t('Cash drawer movement recorded.');
     movementAmount.value = '';
     movementReason.value = '';
@@ -209,6 +214,7 @@ async function closeDrawer(): Promise<void> {
       actual_closing_balance: Number(closingBalance.value),
       closing_note: closingNote.value.trim() || undefined,
     });
+    paidId.value = null;
     success.value = t('Cash drawer closed. Difference: {amount}', { amount: result.difference_amount });
     closingBalance.value = '';
     closingNote.value = '';
@@ -258,6 +264,7 @@ async function savePayment(): Promise<void> {
       idempotency_key: idempotencyKey.value,
     });
     success.value = t('Payment received. Receipt: {number}', { number: result.receiptNumber ?? '—' });
+    paidId.value = result.paymentId;
     showPayment.value = false;
     await Promise.all([loadPayments(), loadAccounts(), loadCurrentDrawer()]);
   } catch (err) {
@@ -283,23 +290,6 @@ async function openPayment(payment: FeePayment): Promise<void> {
   }
 }
 
-async function printReceipt(payment: FeePayment): Promise<void> {
-  if (!auth.activeOrgId || instituteId.value === null) return;
-  detailError.value = null;
-  working.value = true;
-  try {
-    const result = await api.printPaymentReceipt(auth.activeOrgId, instituteId.value, payment.id);
-    detailError.value = null;
-    success.value = t('Receipt {number} printed (count {n}).', { number: result.receipt.receipt_number, n: result.receipt.print_count });
-    await loadPayments();
-    await openPayment(payment);
-  } catch (err) {
-    detailError.value = err;
-  } finally {
-    working.value = false;
-  }
-}
-
 onMounted(() => {
   void loadCurrentDrawer();
   void loadDrawers();
@@ -309,6 +299,7 @@ onMounted(() => {
 watch(
   () => [auth.activeOrgId, auth.activeInstituteId],
   () => {
+    paidId.value = null;
     success.value = '';
     showPayment.value = false;
     selectedPayment.value = null;
@@ -343,7 +334,12 @@ watch(
     </Card>
 
     <template v-else>
-      <Message v-if="success" severity="success" :closable="false" role="status">{{ success }}</Message>
+      <Message v-if="success" severity="success" :closable="false" role="status">
+        <div class="flex flex-wrap align-items-center gap-3">
+          <span>{{ success }}</span>
+          <Button v-if="paidId !== null" as="router-link" size="small" :to="{ name: 'fee-receipt', params: { paymentId: paidId } }" :label="t('View and print receipt')" />
+        </div>
+      </Message>
       <FormAlert :error="error" />
 
       <Card v-if="showPayment && canCollect">
@@ -436,7 +432,7 @@ watch(
 
                 <h3 class="m-0">{{ t('Movements') }}</h3>
                 <p v-if="currentDrawer.movements.length === 0" class="m-0">{{ t('No movements yet.') }}</p>
-                <DataTable v-else :value="currentDrawer.movements">
+                <DataTable v-else :value="currentDrawer.movements" paginator :rows="15" :always-show-paginator="false">
                   <Column :header="t('Type')"><template #body="{ data }">{{ t(data.movement_type.replaceAll('_', ' ')) }}</template></Column>
                   <Column :header="t('Amount')"><template #body="{ data }">{{ data.amount }}</template></Column>
                   <Column :header="t('Reason')"><template #body="{ data }">{{ data.reason ?? '—' }}</template></Column>
@@ -460,9 +456,16 @@ watch(
         <template #content>
           <div class="flex flex-column gap-3">
             <FormAlert :error="paymentError" />
+            <form class="flex flex-wrap align-items-end gap-2" @submit.prevent="loadPayments">
+              <div class="field m-0">
+                <label for="pay-search" class="text-sm">{{ t('Search') }}</label>
+                <InputText id="pay-search" v-model="paymentSearch" :placeholder="t('Student, code, payment or reference number')" class="w-20rem max-w-full" />
+              </div>
+              <Button type="submit" severity="secondary" :label="t('Search')" :disabled="paymentsLoading" />
+            </form>
             <p v-if="paymentsLoading && payments.length === 0" class="m-0">{{ t('Loading…') }}</p>
             <p v-else-if="payments.length === 0" class="m-0">{{ t('No payments yet.') }}</p>
-            <DataTable v-else :value="payments" selectionMode="single" :metaKeySelection="false" @row-select="(e) => openPayment(e.data)">
+            <DataTable v-else :value="payments" paginator :rows="15" :always-show-paginator="false" selectionMode="single" :metaKeySelection="false" @row-select="(e) => openPayment(e.data)">
               <Column :header="t('Payment number')"><template #body="{ data }"><code>{{ data.payment_number }}</code></template></Column>
               <Column :header="t('Student')"><template #body="{ data }">{{ data.student_name }} ({{ data.student_code }})</template></Column>
               <Column :header="t('Amount')"><template #body="{ data }">{{ data.amount }}</template></Column>
@@ -476,7 +479,7 @@ watch(
         </template>
       </Card>
 
-      <Card v-if="selectedPayment">
+      <Card v-if="selectedPayment" v-reveal="selectedPayment.id">
         <template #title>
           <div class="flex flex-wrap align-items-center justify-content-between gap-2">
             <span>{{ t('Payment') }} {{ paymentDetail?.payment.payment_number ?? selectedPayment.payment_number }}</span>
@@ -495,13 +498,7 @@ watch(
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Receipt number') }}:</span> {{ paymentDetail.receipt?.receipt_number ?? '—' }}</div>
                 <div class="col-12 md:col-4"><span class="text-sm">{{ t('Receipt status') }}:</span> {{ paymentDetail.receipt ? t(paymentDetail.receipt.status) : '—' }}</div>
                 <div class="col-12 md:col-4">
-                  <Button
-                    v-if="paymentDetail.receipt"
-                    size="small"
-                    :label="t('Print receipt')"
-                    :disabled="working || paymentDetail.receipt.status === 'VOID'"
-                    @click="printReceipt(paymentDetail.payment)"
-                  />
+                  <Button v-if="paymentDetail.receipt" as="router-link" size="small" :to="{ name: 'fee-receipt', params: { paymentId: paymentDetail.payment.id } }" :label="t('View and print receipt')" />
                 </div>
               </div>
               <h3 class="m-0">{{ t('Allocations') }}</h3>
@@ -520,7 +517,7 @@ watch(
         <template #content>
           <div class="flex flex-column gap-3">
             <p v-if="drawers.length === 0" class="m-0">{{ t('No cash drawer sessions yet.') }}</p>
-            <DataTable v-else :value="drawers" selection-mode="single" :meta-key-selection="false" @row-select="viewDrawer($event.data)">
+            <DataTable v-else :value="drawers" paginator :rows="15" :always-show-paginator="false" selection-mode="single" :meta-key-selection="false" @row-select="viewDrawer($event.data)">
               <Column :header="t('Opened by')"><template #body="{ data }">{{ data.opened_by_name }}</template></Column>
               <Column :header="t('Opened at')"><template #body="{ data }">{{ formatDate(data.opened_at) }}</template></Column>
               <Column :header="t('Opening balance')"><template #body="{ data }">{{ data.opening_balance }}</template></Column>
@@ -541,7 +538,7 @@ watch(
                 <span>{{ t('Difference') }}: {{ drawerDetail.summary.difference_amount ?? '—' }}</span>
               </div>
               <p v-if="drawerDetail.movements.length === 0" class="m-0">{{ t('No movements in this drawer session.') }}</p>
-              <DataTable v-else :value="drawerDetail.movements">
+              <DataTable v-else :value="drawerDetail.movements" paginator :rows="15" :always-show-paginator="false">
                 <Column :header="t('Type')"><template #body="{ data }">{{ t(data.movement_type.replaceAll('_', ' ')) }}</template></Column>
                 <Column :header="t('Amount')"><template #body="{ data }">{{ data.amount }}</template></Column>
                 <Column :header="t('Reason')"><template #body="{ data }">{{ data.reason ?? '—' }}</template></Column>
@@ -558,7 +555,7 @@ watch(
         <template #content>
           <div class="flex flex-column gap-3">
             <p v-if="receipts.length === 0" class="m-0">{{ t('No receipts yet.') }}</p>
-            <DataTable v-else :value="receipts">
+            <DataTable v-else :value="receipts" paginator :rows="15" :always-show-paginator="false">
               <Column :header="t('Receipt number')"><template #body="{ data }"><code>{{ data.receipt_number }}</code></template></Column>
               <Column :header="t('Student')"><template #body="{ data }">{{ data.student_name_snapshot }}</template></Column>
               <Column :header="t('Amount')"><template #body="{ data }">{{ data.received_amount }}</template></Column>
@@ -566,6 +563,9 @@ watch(
               <Column :header="t('Status')"><template #body="{ data }"><Tag :value="t(data.status)" :severity="data.status === 'ISSUED' ? 'success' : 'danger'" /></template></Column>
               <Column :header="t('Issued at')"><template #body="{ data }">{{ formatDate(data.issued_at) }}</template></Column>
               <Column :header="t('Print count')"><template #body="{ data }">{{ data.print_count }}</template></Column>
+              <Column>
+                <template #body="{ data }"><Button as="router-link" variant="text" size="small" :to="{ name: 'fee-receipt', params: { paymentId: data.fee_payment_id } }" :label="t('View')" /></template>
+              </Column>
             </DataTable>
           </div>
         </template>

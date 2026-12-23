@@ -129,7 +129,7 @@ watch([() => auth.activeOrgId, instituteId], () => {
         <template #title>{{ t('Last 100 messages') }}</template>
         <template #content>
           <p v-if="data.messages.length === 0" class="m-0">{{ t('No messages yet.') }}</p>
-          <DataTable v-else :value="data.messages" data-testid="notification-messages">
+          <DataTable v-else :value="data.messages" paginator :rows="15" :always-show-paginator="false" data-testid="notification-messages">
             <Column :header="t('Date')"><template #body="{ data: m }">{{ formatDate(m.created_at) }}</template></Column>
             <Column :header="t('Message')"><template #body="{ data: m }">{{ t(RULE_TEXT[m.template_code as 'FEE_DUE'].name) }}</template></Column>
             <Column :header="t('Send by')"><template #body="{ data: m }">{{ t(CHANNEL_TEXT[m.channel as 'SMS']) }}</template></Column>

@@ -113,6 +113,7 @@ import type {
   FeePayment,
   FeePaymentReversal,
   FeeReceipt,
+  ReceiptDetail,
   FeeRefund,
   FeeReportDayBook,
   FeeReportDefaulters,
@@ -548,6 +549,8 @@ export const api = {
     request<{ chargeId: number }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}/charges`, { method: 'POST', body }),
   postYear2Charges: (orgId: number, instId: number, accountId: number) =>
     request<{ posted: number; chargedAmount: string }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}/year2-charges`, { method: 'POST' }),
+  updateBatchFeeDueDate: (orgId: number, instId: number, batchId: number, body: { next_due_date: string | null; reason: string }) =>
+    request<{ updated: number }>(`/orgs/${orgId}/institutes/${instId}/batches/${batchId}/fee-due-date`, { method: 'POST', body }),
   updateFeeDueDate: (orgId: number, instId: number, accountId: number, body: { next_due_date: string | null; reason: string }) =>
     request<{ ok: true }>(`/orgs/${orgId}/institutes/${instId}/fee-accounts/${accountId}/due-date`, { method: 'PATCH', body }),
   confirmBatchCourseYear: (orgId: number, instId: number, batchId: number, courseYear: number, body: { training_start_date?: string; expected_end_date?: string }) =>
@@ -576,7 +579,7 @@ export const api = {
   getFeePayment: (orgId: number, instId: number, paymentId: number) =>
     request<{ payment: FeePayment; receipt: FeeReceipt | null; allocations: PaymentResult['allocations']; reversals: FeePaymentReversal[] }>(`/orgs/${orgId}/institutes/${instId}/fee-payments/${paymentId}`),
   getPaymentReceipt: (orgId: number, instId: number, paymentId: number) =>
-    request<{ receipt: FeeReceipt; payment: FeePayment; allocations: PaymentResult['allocations'] }>(`/orgs/${orgId}/institutes/${instId}/fee-payments/${paymentId}/receipt`),
+    request<ReceiptDetail>(`/orgs/${orgId}/institutes/${instId}/fee-payments/${paymentId}/receipt`),
   printPaymentReceipt: (orgId: number, instId: number, paymentId: number) =>
     request<{ receipt: FeeReceipt }>(`/orgs/${orgId}/institutes/${instId}/fee-payments/${paymentId}/receipt/print`, { method: 'POST' }),
   listFeeReceipts: (orgId: number, instId: number, params: Record<string, string | number | undefined> = {}) =>

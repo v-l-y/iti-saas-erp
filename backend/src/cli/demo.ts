@@ -123,7 +123,7 @@ async function makeDemo(platform: string) {
     const { studentId } = await call(clerk, 'POST', `${org}/students`, {
       home_institute_id: instituteId, full_name: `${FIRST[n % FIRST.length]} ${female ? 'Kumari' : MIDDLE[(n >> 1) % 2 * 2]} Demo`, father_name: `${FIRST[(n * 6 + 2) % 12 * 2]} Demo`, mother_name: `${FIRST[(n * 4 + 1) % 12 * 2 + 1]} Demo`,
       date_of_birth: `${year - minAge - 2 - (n % 4)}-0${(n % 7) + 1}-1${n % 9}`, gender: female ? 'FEMALE' : 'MALE', reservation_category_id: category(code), is_ews: code === 'EWS',
-      sidh_highest_qualification: n % 5 === 0 && qualification === '10TH' ? '12TH' : qualification, tenth_subjects: qualification === '10TH' ? 'SCIENCE_MATHS' : null, mobile: String(1000000001 + n), domicile_state_id: state, ...place,
+      sidh_highest_qualification: n % 5 === 0 && qualification === '10TH' ? '12TH' : qualification, tenth_subjects: qualification === '10TH' ? 'SCIENCE_MATHS' : null, mobile: String(1000000001 + n), email: n % 10 === 9 ? null : `trainee${n + 1}@iti.example`, domicile_state_id: state, ...place,
     });
     return { studentId: studentId as number, category: category(code), n };
   }
@@ -184,6 +184,8 @@ async function makeDemo(platform: string) {
       if (i === 6) { await cash(t.accountId, 3000); inCash += 3000; }
     }
   }
+  // Those who still owe were asked to pay by the end of November, so the list of defaulters has names in it.
+  for (const [batch] of first) await call(accountant, 'POST', `${iti}/batches/${batch.id}/fee-due-date`, { next_due_date: '2026-11-30', reason: 'Dummy data: second instalment' });
   const [, copaList] = first[2]!;
   const waiver = (accountId: number, amount: number, scheme_name: string) => call(accountant, 'POST', `${iti}/fee-waivers`, { student_fee_account_id: accountId, waiver_type: 'SCHOLARSHIP', scheme_name, amount, reason: 'Dummy data: scholarship order seen' });
   const { feeWaiverId } = await waiver(copaList[3]!.accountId, 5000, 'Demo scholarship');

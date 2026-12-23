@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { vReveal } from '../reveal';
 import { t } from '../i18n';
+import { matches } from '../search';
 import { computed, onMounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
 import Card from 'primevue/card';
@@ -25,6 +27,8 @@ const loading = ref(false);
 const error = ref<unknown>(null);
 const success = ref('');
 const statusFilter = ref('');
+const search = ref('');
+const shown = computed(() => enrollments.value.filter((a) => matches(search.value, a.student_name, a.student_code, a.mobile, a.application_number, a.prn, a.batch_code, a.trade_name)));
 const warning = ref('');
 
 const instituteId = computed(() => auth.activeInstituteId);
@@ -299,6 +303,7 @@ watch(
     selected.value = null;
     detail.value = null;
     statusFilter.value = '';
+    search.value = '';
     void load();
   },
 );
@@ -359,15 +364,21 @@ watch(
         <template #title>{{ t('Institute enrollments') }}</template>
         <template #content>
           <div class="flex flex-column gap-3">
-            <div class="field m-0">
-              <label for="enr-filter" class="text-sm">{{ t('Status') }}</label>
-              <Select :model-value="statusFilter" input-id="enr-filter" :options="statusOptions" :placeholder="statusOptions[0]?.label" option-label="label" option-value="value" @update:model-value="(v) => { statusFilter = v; void load(); }" />
+            <div class="flex flex-wrap gap-3">
+              <div class="field m-0">
+                <label for="enr-search" class="text-sm">{{ t('Search') }}</label>
+                <InputText id="enr-search" v-model="search" :placeholder="t('Name, code, mobile, batch or trade')" class="w-20rem max-w-full" />
+              </div>
+              <div class="field m-0">
+                <label for="enr-filter" class="text-sm">{{ t('Status') }}</label>
+                <Select :model-value="statusFilter" input-id="enr-filter" :options="statusOptions" :placeholder="statusOptions[0]?.label" option-label="label" option-value="value" @update:model-value="(v) => { statusFilter = v; void load(); }" />
+              </div>
             </div>
             <p v-if="loading && enrollments.length === 0" class="m-0">{{ t('Loading…') }}</p>
             <p v-else-if="enrollments.length === 0" class="m-0">{{ t('No enrollments found.') }}</p>
-            <DataTable v-else :value="enrollments" selectionMode="single" :metaKeySelection="false" @row-select="(e) => openEnrollment(e.data)">
+            <DataTable v-else :value="shown" paginator :rows="15" :always-show-paginator="false" selectionMode="single" :metaKeySelection="false" @row-select="(e) => openEnrollment(e.data)">
               <Column :header="t('Student')"><template #body="{ data }">{{ data.student_name }} ({{ data.student_code }})</template></Column>
-              <Column :header="t('Batch')"><template #body="{ data }">{{ data.batch_code }}</template></Column>
+              <Column :header="t('Batch')"><template #body="{ data }">{{ data.batch_code }}<br /><small>{{ data.trade_name }}</small></template></Column>
               <Column :header="t('Year')"><template #body="{ data }">{{ data.current_course_year }}</template></Column>
               <Column :header="t('PRN')"><template #body="{ data }">{{ data.prn ?? '—' }}</template></Column>
               <Column :header="t('Status')"><template #body="{ data }"><Tag :value="t(data.status.replaceAll('_', ' '))" :severity="statusSeverity(data.status)" /></template></Column>
@@ -377,7 +388,7 @@ watch(
         </template>
       </Card>
 
-      <Card v-if="selected">
+      <Card v-if="selected" v-reveal="selected.id">
         <template #title>
           <div class="flex flex-wrap align-items-center justify-content-between gap-2">
             <span>{{ t('Enrollment') }} #{{ detail?.id ?? selected.id }}</span>

@@ -201,7 +201,7 @@ watch(tab, () => { form.value = null; success.value = ''; error.value = null; })
             <p v-if="overview.reminders.length === 0" class="m-0">{{ t('Nothing is due.') }}</p>
             <ul v-else class="list-none p-0 m-0 flex flex-column gap-2">
               <li v-for="(r, i) in overview.reminders" :key="i" class="flex align-items-start gap-2">
-                <Tag :value="r.urgent ? t('Urgent') : t('Open')" :severity="r.urgent ? 'danger' : 'warn'" />
+                <Tag :value="r.urgent ? t('Urgent') : t('To do')" :severity="r.urgent ? 'danger' : 'warn'" />
                 <span>{{ reminderText(r) }}</span>
               </li>
             </ul>
@@ -210,7 +210,7 @@ watch(tab, () => { form.value = null; success.value = ''; error.value = null; })
           <TabPanel value="staff">
             <div class="flex flex-column gap-3 align-items-start">
               <Button v-if="canManage" :label="t('Add staff member')" @click="addStaff" />
-              <DataTable :value="staff" data-key="id" class="w-full">
+              <DataTable :value="staff" paginator :rows="15" :always-show-paginator="false" data-key="id" class="w-full">
                 <template #empty>{{ t('No staff entered yet.') }}</template>
                 <Column :header="t('Name')"><template #body="{ data }">{{ data.full_name }}<br /><small>{{ data.employee_code }} · {{ staffTypeLabels()[data.staff_type as 'OTHER'] }} · {{ data.designation }}</small></template></Column>
                 <Column :header="t('NIMS')">
@@ -249,7 +249,7 @@ watch(tab, () => { form.value = null; success.value = ''; error.value = null; })
           <TabPanel value="dst">
             <div class="flex flex-column gap-3 align-items-start">
               <Button v-if="canManage && unitOptions.length > 0" :label="t('Add MoU')" @click="addMou" />
-              <DataTable :value="mous" data-key="id" class="w-full">
+              <DataTable :value="mous" paginator :rows="15" :always-show-paginator="false" data-key="id" class="w-full">
                 <template #empty>{{ t('No DST MoU entered.') }}</template>
                 <Column :header="t('Trade unit')"><template #body="{ data }">{{ unitName(data) }}</template></Column>
                 <Column :header="t('Company')"><template #body="{ data }">{{ data.industry_name }}<br /><small>{{ t('{n} employees', { n: data.industry_employees ?? '—' }) }}</small></template></Column>
@@ -284,7 +284,7 @@ watch(tab, () => { form.value = null; success.value = ''; error.value = null; })
             <div class="flex flex-column gap-3 align-items-start">
               <p class="m-0">{{ t('Affiliation from {from} until {until}', { from: formatDate(overview.institute.affiliation_granted_on), until: formatDate(overview.institute.affiliation_valid_until) }) }}</p>
               <Button v-if="canManage" :label="t('Add application or order')" @click="addEvent" />
-              <DataTable :value="events" data-key="id" class="w-full">
+              <DataTable :value="events" paginator :rows="15" :always-show-paginator="false" data-key="id" class="w-full">
                 <template #empty>{{ t('No applications entered.') }}</template>
                 <Column :header="t('What')"><template #body="{ data }">{{ eventLabels()[data.event_type as 'OTHER'] }}<br /><small>{{ data.trade_name ? unitName(data) : data.new_value?.official_name ?? data.new_value?.address_line ?? data.remarks }}</small></template></Column>
                 <Column :header="t('Application')"><template #body="{ data }">{{ data.portal_application_no ?? '—' }}<br /><small>{{ formatDate(data.applied_on) }}</small></template></Column>
@@ -307,7 +307,7 @@ watch(tab, () => { form.value = null; success.value = ''; error.value = null; })
           <TabPanel value="records">
             <div class="flex flex-column gap-3 align-items-start">
               <Button v-if="canManage" :label="t('Add record')" @click="addRecord" />
-              <DataTable :value="records" data-key="id" class="w-full">
+              <DataTable :value="records" paginator :rows="15" :always-show-paginator="false" data-key="id" class="w-full">
                 <template #empty>{{ t('No records entered.') }}</template>
                 <Column :header="t('Record')"><template #body="{ data }">{{ recordLabels()[data.record_type as 'OTHER'] }}<br /><small>{{ data.title }}</small></template></Column>
                 <Column :header="t('Date')"><template #body="{ data }">{{ formatDate(data.record_date) }}</template></Column>

@@ -240,6 +240,7 @@ describe('exam eligibility', () => {
     const rules: ExamCycleRules = { id: 1, minAttendancePct: 80, minMakeupPct: 50, minFaPct: 60, faMaxMarks: null, cbtFeeRequired: true, cbtFee: 213, practicalFeeRequired: true, minLearningHours: null, minOjtHours: null };
     const facts: EligibilityFacts = { attendancePct: 80, attendancePctWithMakeup: 80, makeupDays: 0, faPct: 60, faProblem: null, cbtFeePaid: true, practicalFeePaid: true, learningHours: null, ojtHours: null, hasPrn: true, declared: false };
     expect(decideEligibility(rules, facts).status).toBe('ELIGIBLE');
+    expect(decideEligibility(rules, { ...facts, cbtFeePaid: false, passedBefore: true })).toEqual({ status: 'NOT_ELIGIBLE', reasons: ['PASSED'] });
     expect(decideEligibility(rules, { ...facts, attendancePct: 79.99, attendancePctWithMakeup: 79.99 }).reasons).toEqual(['ATTENDANCE']);
     expect(decideEligibility(rules, { ...facts, attendancePct: 50, attendancePctWithMakeup: 80, makeupDays: 6, declared: true }).status).toBe('ELIGIBLE_WITH_MAKEUP');
     expect(decideEligibility(rules, { ...facts, attendancePct: 49.99, attendancePctWithMakeup: 80, makeupDays: 6, declared: true }).reasons).toEqual(['ATTENDANCE']);

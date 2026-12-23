@@ -88,7 +88,7 @@ describe('StudentsView', () => {
     let patchBody: Record<string, unknown> | null = null;
     stubFetch((url, init) => {
       if (url === '/api/masters/states') return mockResponse(200, { states: [{ id: 4, code: 'BR', name: 'Bihar' }] });
-      if (url === '/api/orgs/1/students?institute_id=10&limit=200') return mockResponse(200, { students: [studentRow] });
+      if (url === '/api/orgs/1/students?institute_id=10&limit=25') return mockResponse(200, { students: [studentRow] });
       if (url === '/api/orgs/1/students/5' && (!init?.method || init.method === 'GET')) {
         return mockResponse(200, { student: studentRow, documents: [], qualifications: [] });
       }

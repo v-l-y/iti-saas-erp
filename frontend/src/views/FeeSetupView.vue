@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vReveal } from '../reveal';
 import { t } from '../i18n';
 import { computed, onMounted, ref, watch } from 'vue';
 import Button from 'primevue/button';
@@ -429,7 +430,7 @@ watch(scopeKey, () => {
         </template>
       </Card>
 
-      <Card v-if="showForm && canManageStructures">
+      <Card v-if="showForm && canManageStructures" v-reveal>
         <template #title>{{ editingId === null ? t('Add fee structure') : t('Edit fee structure') }}</template>
         <template #content>
           <div class="flex flex-column gap-3">
@@ -538,7 +539,7 @@ watch(scopeKey, () => {
             <FormAlert :error="structureError" />
             <p v-if="structuresLoading && structures.length === 0" class="m-0">{{ t('Loading…') }}</p>
             <p v-else-if="structures.length === 0" class="m-0">{{ t('No fee structures yet.') }}</p>
-            <DataTable v-else :value="structures">
+            <DataTable v-else :value="structures" paginator :rows="15" :always-show-paginator="false">
               <Column :header="t('Code')">
                 <template #body="{ data }">
                   <code>{{ data.structure_code }}</code>

@@ -67,7 +67,7 @@ async function onLogout(): Promise<void> {
 
 <template>
   <div class="flex flex-column min-h-screen">
-    <header class="sticky top-0 z-5 no-print">
+    <header class="no-print">
       <Toolbar>
         <template #start>
           <div class="flex flex-wrap align-items-center gap-2">

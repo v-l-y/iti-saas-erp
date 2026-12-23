@@ -434,6 +434,7 @@ const routes: [string, string, string, string, z.ZodType?][] = [
   ['post', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/charges', 'Fees', "Add a miscellaneous charge or late fine", feeChargeBody],
   ['post', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/year2-charges', 'Fees', "Post Year 2 charges for one account"],
   ['patch', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/due-date', 'Fees', "Change the next due date", dueDateBody],
+  ['post', '/orgs/:orgId/institutes/:instId/batches/:batchId/fee-due-date', 'Fees', "The same due date for every open account of the batch that still has dues", dueDateBody],
   ['get', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement', 'Fees', "What the refund rule gives back when training has ended"],
   ['post', '/orgs/:orgId/institutes/:instId/fee-accounts/:accountId/settlement', 'Fees', "Settle the account: credit the refundable charges and approve the refund", settlementBody],
   ['post', '/orgs/:orgId/institutes/:instId/batches/:batchId/course-years/:courseYear/confirm', 'Fees', "Confirm a course year and post its charges for the batch", courseYearConfirmBody],
