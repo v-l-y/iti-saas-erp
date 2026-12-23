@@ -4,9 +4,12 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Button from 'primevue/button';
 import Card from 'primevue/card';
+import FileUpload from 'primevue/fileupload';
 import InputText from 'primevue/inputtext';
 import Select from 'primevue/select';
 import { api } from '../api';
+import { API_BASE_URL } from '../api/client';
+import { readAsBase64 } from '../api/upload';
 import type {
   District,
   InstituteCreateBody,
@@ -78,6 +81,9 @@ const loading = ref(false);
 const loadError = ref<unknown>(null);
 const saving = ref(false);
 const saveError = ref<unknown>(null);
+const logoUrl = ref<string | null>(null);
+const logoError = ref<unknown>(null);
+const logoWorking = ref(false);
 
 const ownershipOptions = computed(() => [
   { value: 'GOVT', label: t('Government (GOVT)') },
@@ -124,6 +130,7 @@ async function load(): Promise<void> {
       if (instituteId.value === null) throw new Error(t('Invalid institute id'));
       const result = await api.getInstitute(auth.activeOrgId, instituteId.value);
       const inst = result.institute;
+      logoUrl.value = result.logo_url;
       form.value = {
         official_name: inst.official_name ?? '',
         short_name: inst.short_name ?? '',
@@ -159,6 +166,26 @@ async function onStateChange(value: string | null): Promise<void> {
   form.value.district_id = '';
   await loadDistricts(form.value.state_id);
 }
+
+/** The logo is saved at once: it is not part of the form. */
+async function changeLogo(change: (orgId: number, instId: number) => Promise<unknown>): Promise<void> {
+  if (!auth.activeOrgId || instituteId.value === null) return;
+  logoError.value = null;
+  logoWorking.value = true;
+  try {
+    await change(auth.activeOrgId, instituteId.value);
+    logoUrl.value = (await api.getInstitute(auth.activeOrgId, instituteId.value)).logo_url;
+  } catch (err) {
+    logoError.value = err;
+  } finally {
+    logoWorking.value = false;
+  }
+}
+const uploadLogo = ({ files }: { files: File[] }) => changeLogo(async (orgId, instId) => {
+  const file = files[0];
+  if (file) await api.saveInstituteLogo(orgId, instId, { original_name: file.name, content_base64: await readAsBase64(file) });
+});
+const removeLogo = () => changeLogo((orgId, instId) => api.removeInstituteLogo(orgId, instId));
 
 async function save(): Promise<void> {
   if (!auth.activeOrgId || !canManage.value) return;
@@ -347,6 +374,7 @@ watch(
               <div v-if="!isNew" class="field col-12 md:col-6">
                 <label for="inst-status">{{ t('Status') }}</label>
                 <Select v-model="form.status" input-id="inst-status" :options="statusOptions" option-label="label" option-value="value" />
+                <small>{{ t('An inactive institute takes no new batches or admissions. Its trainees can finish, leave or be transferred.') }}</small>
               </div>
               <div class="col-12 flex flex-wrap gap-2">
                 <Button
@@ -360,6 +388,28 @@ watch(
           </div>
         </template>
       </Card>
+
+      <Card v-if="!isNew && form.official_name" data-testid="institute-logo">
+        <template #title>{{ t('Logo') }}</template>
+        <template #content>
+          <div class="flex flex-column gap-3 align-items-start">
+            <FormAlert :error="logoError" />
+            <img v-if="logoUrl" :src="`${API_BASE_URL}${logoUrl}`" :alt="t('Logo of the institute')" class="institute-logo" />
+            <p class="m-0">{{ t('Printed at the head of fee receipts. JPEG, PNG or WEBP.') }}</p>
+            <div class="flex flex-wrap gap-2">
+              <FileUpload :key="logoUrl ?? 'none'" mode="basic" :auto="false" :show-upload-button="false" :choose-label="logoUrl ? t('Change logo') : t('Choose logo')" :disabled="logoWorking" accept="image/png,image/jpeg,image/webp" @select="uploadLogo" />
+              <Button v-if="logoUrl" severity="danger" variant="outlined" :label="t('Remove')" :disabled="logoWorking" @click="removeLogo" />
+            </div>
+          </div>
+        </template>
+      </Card>
     </template>
   </section>
 </template>
+
+<style scoped>
+.institute-logo {
+  max-width: 12rem;
+  max-height: 6rem;
+}
+</style>

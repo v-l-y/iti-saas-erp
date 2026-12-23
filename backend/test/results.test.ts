@@ -94,12 +94,13 @@ describe('exam results', () => {
     expect(code(await c.save(cycle, [c.line(0, { TT: 151 })], null))).toBe('MARKS_ABOVE_MAX');
     expect(code(await c.save(cycle, [c.line(0, { FA: 90 })], null))).toBe('FORMATIVE_FROM_ELIGIBILITY');
     expect((await c.save(cycle, [c.line(0, { TT: 80 }, { exam_roll_number: 'R-1' })], null)).json().results).toMatchObject([{ attempt_no: 1, result: 'PENDING' }]);
+    await c.post('/results', { exam_cycle_id: cycle, course_year_id: c.courseYearId, cbt_centre_name: 'Govt ITI Digha', practical_centre_name: 'Own ITI', trainees: [c.line(0, {})] }).then((r) => expect(r.statusCode).toBe(200));
     expect(code(await c.save(cycle, [c.line(0, pass)], '2026-07-01'))).toBe('RESULT_DATE_INVALID');
     expect(code(await c.save(cycle, [c.line(0, pass)], '2999-01-01'))).toBe('RESULT_DATE_INVALID');
     expect(code(await w.inject('POST', `${c.base}/exams/results`, c.principal, { exam_cycle_id: cycle, course_year_id: c.courseYearId, result_declared_on: '2026-09-15', trainees: [c.line(0, pass)] }))).toBe('RESULT_REFERENCE_REQUIRED');
     expect((await c.save(cycle, [c.line(0, pass)])).json().results).toMatchObject([{ attempt_no: 1, result: 'PASS' }]);
     // 90 + 30 + 200 + 72.55 of 550, cut to two decimals. The OJT mark is only a grade.
-    expect((await c.of(0, cycle)).attempts).toMatchObject([{ attempt_no: 1, exam_roll_number: 'R-1', result: 'PASS', total_marks: 392.55, max_marks: 550, percentage: 71.37, ojt_grade: 'A' }]);
+    expect((await c.of(0, cycle)).attempts).toMatchObject([{ attempt_no: 1, exam_roll_number: 'R-1', cbt_centre_name: 'Govt ITI Digha', practical_centre_name: 'Own ITI', result: 'PASS', total_marks: 392.55, max_marks: 550, percentage: 71.37, ojt_grade: 'A' }]);
     expect(code(await c.save(cycle, [c.line(0, { TT: 95 })]))).toBe('RESULT_DECLARED');
     expect((await c.save(cycle, [c.line(0, pass)])).statusCode).toBe(200);
     expect(code(await c.save(await newCycle(), [c.line(0, pass)]))).toBe('ALREADY_PASSED');

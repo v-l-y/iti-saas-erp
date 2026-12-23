@@ -242,6 +242,12 @@ Every error has the same shape:
 | 422 | `STRUCTURE_NOT_DRAFT` | Only draft fee structures can be edited; create a new version instead |
 | 422 | `STUDENT_MISMATCH` | Target admission belongs to a different student |
 | 422 | `UNIT_NOT_ACTIVE` | Trade unit must be active |
+| 422 | `UNKNOWN_STAFF` | This person is not on the staff of the institute |
+| 422 | `INSTITUTE_INACTIVE` | This institute is inactive; it takes no new batches or admissions |
+| 422 | `LOGO_NOT_A_PICTURE` | Upload the logo as a JPEG, PNG or WEBP picture |
+| 422 | `QUALIFICATION_RESULT_REQUIRED` | Enter the result as it is on the marksheet |
+| 422 | `PASSING_YEAR_INVALID` | The passing year must be after the year of birth and not in the future |
+| 422 | `UNKNOWN_DOCUMENT` | Choose a document of this trainee |
 | 422 | `UNKNOWN_ADMISSION` | Target admission not found |
 | 422 | `UNKNOWN_CATEGORY` | Reservation category not found |
 | 422 | `UNKNOWN_CHARGE` | Charge not found in this institute |
@@ -378,6 +384,8 @@ permissions you hold yourself** (`403 CANNOT_GRANT`). Removing a permission is a
 | POST | `/orgs/:orgId/institutes` | `institute.manage`, within the plan limit |
 | GET | `/orgs/:orgId/institutes/:instId` | `institute.view` |
 | PATCH | `/orgs/:orgId/institutes/:instId` | `institute.manage` |
+| PUT | `/orgs/:orgId/institutes/:instId/logo` | `institute.manage` |
+| DELETE | `/orgs/:orgId/institutes/:instId/logo` | `institute.manage` |
 
 Create body (`state_id` and `district_id` come from `/masters/states` and `/masters/districts`; the
 district must belong to that state, otherwise `422 INVALID_REFERENCE` with constraint `fk_inst_district`):
@@ -502,7 +510,7 @@ the wrong order (`chk_ec_exam`), a makeup limit above the minimum attendance (`c
 |---|---|---|---|
 | GET | `/orgs/:orgId/students` | `admission.view` | List students |
 | POST | `/orgs/:orgId/students` | `admission.manage` | Add a trainee; the student code is numbered automatically |
-| GET | `/orgs/:orgId/students/:studentId` | `admission.view` | One student with details |
+| GET | `/orgs/:orgId/students/:studentId` | `admission.view` | One student with documents, earlier examinations and short-lived links to photo and signature (the last uploaded picture that is not rejected) |
 | PATCH | `/orgs/:orgId/students/:studentId` | `admission.manage` | Change the student |
 | GET | `/orgs/:orgId/students/:studentId/export` | `org.manage` | Everything stored about one person as JSON, for a request of the person. Needs the password again |
 | POST | `/orgs/:orgId/students/:studentId/erase` | `org.manage` | Erase the personal data of a person who was never enrolled (`reason`). Needs the password again |
@@ -510,6 +518,10 @@ the wrong order (`chk_ec_exam`), a makeup limit above the minimum attendance (`c
 | GET | `/orgs/:orgId/students/:studentId/documents` | `admission.view` | List documents |
 | PATCH | `/orgs/:orgId/students/:studentId/documents/:docId` | `admission.manage` | Change the document |
 | GET | `/orgs/:orgId/students/:studentId/documents/:docId/url` | `admission.view` | Short-lived signed link to the file |
+| POST | `/orgs/:orgId/students/:studentId/qualifications` | `admission.manage` | Add an examination the trainee passed before admission; the percentage is worked out from the marks |
+| PUT | `/orgs/:orgId/students/:studentId/qualifications/:qualificationId` | `admission.manage` | Replace the entry; it has to be verified again |
+| POST | `/orgs/:orgId/students/:studentId/qualifications/:qualificationId/verify` | `admission.manage` | Mark the entry as checked against the marksheet |
+| DELETE | `/orgs/:orgId/students/:studentId/qualifications/:qualificationId` | `admission.manage` | Remove the entry |
 | GET | `/orgs/:orgId/institutes/:instId/batches` | `admission.view` | List batches |
 | POST | `/orgs/:orgId/institutes/:instId/batches` | `admission.manage` | Create a batch |
 | GET | `/orgs/:orgId/institutes/:instId/admissions` | `admission.view` | List admissions |

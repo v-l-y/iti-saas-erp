@@ -6,15 +6,18 @@ import { AppError } from '../errors.js';
 /**
  * Lock a login after too many recent failures. Counting per identifier + IP stops one source from
  * guessing; the higher per-identifier ceiling stops guessing spread over many IPs. A stranger can
- * therefore no longer lock someone out with 5 requests from one address.
+ * therefore no longer lock someone out with 5 requests from one address. A correct sign-in from an
+ * address starts its count again: typing errors of the whole morning do not add up.
  */
 export async function assertNotLocked(db: Database, config: Config, login: string, ip: string): Promise<void> {
   const window = sql<Date>`UTC_TIMESTAMP() - INTERVAL ${config.LOGIN_WINDOW_MINUTES} MINUTE`;
+  const success = await db.selectFrom('login_attempts').select(({ fn }) => fn.max<number>('id').as('id')).where('login_identifier', '=', login).where('ip_address', '=', ip).where('succeeded', '=', 1).where('attempted_at', '>', window).executeTakeFirst();
+  const lastSuccess = Number(success?.id ?? 0);
   const row = await db
     .selectFrom('login_attempts')
     .select(({ fn }) => [
       fn.countAll<number>().as('total'),
-      fn.sum<number>(sql`CASE WHEN ip_address = ${ip} THEN 1 ELSE 0 END`).as('fromIp'),
+      fn.sum<number>(sql`CASE WHEN ip_address = ${ip} AND id > ${lastSuccess} THEN 1 ELSE 0 END`).as('fromIp'),
     ])
     .where('login_identifier', '=', login)
     .where('succeeded', '=', 0)

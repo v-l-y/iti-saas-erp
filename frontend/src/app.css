@@ -38,6 +38,7 @@ header nav a.router-link-active {
 /* The answer to an action further down the page stays in sight. */
 .p-message[role='status'] {
   position: sticky;
+  backdrop-filter: blur(12px);
   top: 0.5rem;
   z-index: 5;
 }

@@ -461,6 +461,7 @@ export interface Student {
   tenth_subjects: TenthSubjects | null;
   aadhaar_last4: string | null;
   apaar_id: string | null;
+  apaar_consent_at?: string | null;
   mobile: string;
   email: string | null;
   address_line?: string;
@@ -506,6 +507,10 @@ export interface StudentBody {
   domicile_state_id?: number | null;
   aadhaar_last4?: string | null;
   apaar_id?: string | null;
+  apaar_consent_at?: string | null;
+  full_name_hi?: string | null;
+  guardian_name?: string | null;
+  guardian_relation?: string | null;
   mobile: string;
   email?: string | null;
   address_line: string;
@@ -514,6 +519,32 @@ export interface StudentBody {
   state_id: number;
   pin_code: string;
 }
+
+/** Marks and percentages come as text with two decimals. */
+export interface StudentQualification {
+  id: number;
+  level: '8TH' | '10TH' | '12TH' | 'ITI' | 'DIPLOMA' | 'GRADUATE' | 'OTHER';
+  board_university: string;
+  institution_name: string | null;
+  passing_year: number;
+  roll_number: string | null;
+  result_type: 'MARKS' | 'CGPA' | 'GRADE';
+  marks_obtained: string | null;
+  max_marks: string | null;
+  cgpa: string | null;
+  grade: string | null;
+  percentage: string | null;
+  certificate_file_id: number | null;
+  verified_at: string | null;
+}
+
+export type QualificationBody = Omit<StudentQualification, 'id' | 'verified_at' | 'marks_obtained' | 'max_marks' | 'cgpa' | 'grade' | 'percentage'> & {
+  marks_obtained?: number | null;
+  max_marks?: number | null;
+  cgpa?: number | null;
+  grade?: string | null;
+  percentage?: number | null;
+};
 
 export interface StudentDocumentBody {
   doc_type: DocType;
@@ -985,6 +1016,7 @@ export interface ReceiptDetail {
   payment: FeePayment;
   allocations: PaymentResult['allocations'];
   institute: {
+    logo_url: string | null;
     official_name: string;
     mis_code: string;
     organization_name: string;
@@ -1203,6 +1235,7 @@ export interface FormativeComponent {
   assessed_by_party: AssessmentParty;
   max_marks: number;
   assessed_on: string | null;
+  assessed_by_staff_id: number | null;
 }
 
 export interface FormativeRow extends AttendanceTrainee {
@@ -1219,6 +1252,7 @@ export interface FormativeSheet {
   is_dst: boolean;
   scheme_max_marks: number | null;
   components: FormativeComponent[];
+  assessors: { id: number; name: string; designation: string }[];
   trainees: FormativeRow[];
 }
 
@@ -1307,6 +1341,8 @@ export interface ExamAttempt {
   exam_cycle_id: number;
   exam_cycle_name: string;
   exam_roll_number: string | null;
+  cbt_centre_name: string | null;
+  practical_centre_name: string | null;
   result: AttemptResult;
   /** Shown instead of "Fail" for the first year of a 2-year trade (admission year 2025 and later). */
   promoted_with_back: boolean;
@@ -1345,6 +1381,8 @@ export interface ResultsSave {
   course_year_id: number;
   result_declared_on?: string;
   source_reference?: string;
+  cbt_centre_name?: string | null;
+  practical_centre_name?: string | null;
   trainees: {
     enrollment_id: number;
     exam_roll_number?: string | null;

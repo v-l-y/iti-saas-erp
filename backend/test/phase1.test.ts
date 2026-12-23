@@ -117,6 +117,22 @@ describe('onboarding and invitations', () => {
     expect(again.statusCode).toBe(404);
   });
 
+  it('refuses an expired invitation, and one sent before the access was revoked', async () => {
+    const { orgId, token } = await onboard('TRIAL');
+    const email = `r-${uniq()}@example.in`;
+    const invite = async () => (await app.inject({ method: 'POST', url: `/orgs/${orgId}/invitations`, headers: auth(token), payload: { email, role_code: 'ORG_VIEWER' } })).json().token as string;
+    const accept = (invitation: string) => app.inject({ method: 'POST', url: '/auth/invitations/accept', payload: { token: invitation, name: 'Viewer', password: PASSWORD } });
+    const [old, used] = [await invite(), await invite()];
+    const { userId } = (await accept(used)).json();
+    const membership = await app.db.selectFrom('memberships').select('id').where('user_id', '=', userId).executeTakeFirstOrThrow();
+    const revoked = await app.inject({ method: 'POST', url: `/orgs/${orgId}/members/${membership.id}/revoke`, headers: auth(token) });
+    expect(revoked.statusCode).toBe(200);
+    expect((await accept(old)).json().error.code).toBe('INVITATION_EXPIRED');
+    // Even with a longer validity it stays older than the revocation.
+    await app.db.updateTable('invitations').set({ created_at: new Date(Date.now() - 3_600_000), expires_at: new Date(Date.now() + 3_600_000) }).where('email', '=', email).where('accepted_at', 'is', null).execute();
+    expect((await accept(old)).json().error.code).toBe('INVITATION_SUPERSEDED');
+  });
+
   it('requires the right scope for each role', async () => {
     const { orgId, token } = await onboard('TRIAL');
     const orgRoleWithInstitute = await app.inject({ method: 'POST', url: `/orgs/${orgId}/invitations`, headers: auth(token), payload: { email: `x-${uniq()}@example.in`, role_code: 'ORG_ADMIN', institute_id: 1 } });

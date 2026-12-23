@@ -13,7 +13,7 @@ Protection Act, 2023 and its rules) reviewed by a qualified professional.
 | Password reset | Single-use hashed token by email/SMS, 60 minutes, 3 an hour; the same answer for unknown logins; ends all sessions |
 | Two people for money | Whoever requests a waiver, adjustment, refund or reversal cannot approve it; whoever does both (settlement) cannot pay it out |
 | Sessions | 32-byte random bearer token; only SHA-256 stored; 12-hour expiry; revoked on logout |
-| Brute force | Locked for 15 minutes after 5 failures from one address or 20 from any addresses for one login; applies to sign-in and to invitation acceptance; every attempt logged (pruned by the worker) |
+| Brute force | Locked for 15 minutes after 5 failures from one address or 20 from any addresses for one login; a correct sign-in from an address starts its count again; applies to sign-in and to invitation acceptance; every attempt logged (pruned by the worker) |
 | Tenant isolation | Composite foreign keys in the schema + `authorize()` on every organization route + tests |
 | Least privilege | Role-based permissions; institute roles limited to their institute; DENY overrides |
 | Invitations | Single-use, hashed token, 72-hour expiry, claimed atomically; refused for suspended organizations and disabled accounts; cannot undo a later revocation (pending invitations expire on revoke) |

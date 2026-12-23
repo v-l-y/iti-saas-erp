@@ -20,6 +20,9 @@ export const resultsBody = z.object({
   /** Leave out to save marks as a draft; with it the result is declared and the marks are fixed. */
   result_declared_on: isoDate.nullish(),
   source_reference: z.string().trim().min(2).max(255).nullish(),
+  /** Where the class sat the exam; left out = unchanged. */
+  cbt_centre_name: z.string().trim().max(200).nullish(),
+  practical_centre_name: z.string().trim().max(200).nullish(),
   trainees: z.array(z.object({
     enrollment_id: id,
     exam_roll_number: z.string().trim().max(40).nullish(),
@@ -115,7 +118,7 @@ export function registerResultRoutes(app: FastifyInstance, config: Config): void
           open_subject_ids: current ? current.subjects.map((s) => s.subjectId) : problem ? [] : openSubjects(attempts, c.subjects).map((s) => s.id),
           formative_marks: Object.fromEntries(eligibility ? c.subjects.filter((s) => s.source === 'ITI_FORMATIVE').map((s) => [s.id, scaled(eligibility, s.maxMarks)]) : []),
           attempts: attempts.map((a, i) => ({
-            id: a.id, attempt_no: a.attemptNo, exam_cycle_id: a.cycleId, exam_cycle_name: a.cycleName, exam_roll_number: a.rollNumber, result: a.result, promoted_with_back: promotedWithBack(a, year.courseYear, c.trade), result_declared_on: a.declaredOn, source_reference: a.sourceReference,
+            id: a.id, attempt_no: a.attemptNo, exam_cycle_id: a.cycleId, exam_cycle_name: a.cycleName, exam_roll_number: a.rollNumber, cbt_centre_name: a.cbtCentre, practical_centre_name: a.practicalCentre, result: a.result, promoted_with_back: promotedWithBack(a, year.courseYear, c.trade), result_declared_on: a.declaredOn, source_reference: a.sourceReference,
             total_marks: a.totalMarks, max_marks: a.maxMarks, percentage: a.percentage, ojt_grade: gradeOf(attempts.slice(0, i + 1)), here: a.instituteId === instId, latest: a === attempts.at(-1),
             subjects: a.subjects.map((s) => ({ trade_subject_id: s.subjectId, marks_obtained: s.marks, max_marks: s.maxMarks, pass_marks: s.passMarks, is_absent: s.absent, marks_source: s.source, result: s.result })),
           })),
@@ -201,6 +204,8 @@ export function registerResultRoutes(app: FastifyInstance, config: Config): void
         if (releases && !declaredOn) throw new AppError(422, 'RESULT_DATE_INVALID', 'Enter the date on which the withheld result was released', at);
         await tx.updateTable('exam_attempts').set({
           ...(t.exam_roll_number === undefined ? {} : { exam_roll_number: t.exam_roll_number || null }),
+          ...(body.cbt_centre_name === undefined ? {} : { cbt_centre_name: body.cbt_centre_name || null }),
+          ...(body.practical_centre_name === undefined ? {} : { practical_centre_name: body.practical_centre_name || null }),
           ...(declares ? { result_declared_on: declaredOn, source_reference: body.source_reference! } : {}),
           entered_by: user.id,
         }).where('id', '=', attempt.id).execute();

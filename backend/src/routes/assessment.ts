@@ -17,6 +17,8 @@ export const formativeMarksBody = z.object({
   assessed_by_party: z.enum(['ITI', 'INDUSTRY']).optional(),
   max_marks: marksNumber.refine((v) => v > 0, 'Must be positive'),
   assessed_on: isoDate.nullish(),
+  /** The instructor who assessed; left out = unchanged. */
+  assessed_by_staff_id: id.nullish(),
   /** marks_obtained null removes the trainee's mark. */
   marks: z.array(z.object({ enrollment_id: id, marks_obtained: marksNumber.nullable() })).min(1).max(200),
 });
@@ -39,7 +41,12 @@ export function registerAssessmentRoutes(app: FastifyInstance): void {
           total_marks: total.marks, total_max: total.max, pct: total.pct, problem: total.problem,
         };
       });
-    return { is_dst: isDst, scheme_max_marks: schemeMax, components: sheet.components, trainees };
+    const staff = await app.db.selectFrom('staff_members').select(['id', 'full_name', 'designation', 'status']).where('institute_id', '=', instId).orderBy('full_name').execute();
+    const used = new Set(sheet.components.map((c) => c.assessed_by_staff_id));
+    return {
+      is_dst: isDst, scheme_max_marks: schemeMax, components: sheet.components, trainees,
+      assessors: staff.filter((s) => s.status === 'ACTIVE' || used.has(Number(s.id))).map((s) => ({ id: Number(s.id), name: s.full_name, designation: s.designation })),
+    };
   });
 
   app.put('/orgs/:orgId/institutes/:instId/assessment/course-years/:courseYearId/marks', async (request) => {
@@ -56,13 +63,16 @@ export function registerAssessmentRoutes(app: FastifyInstance): void {
       }
       const { isDst } = await formativeScheme(tx, instId, year);
       if (party === 'INDUSTRY' && !isDst) throw new AppError(422, 'INDUSTRY_MARKS_DST_ONLY', 'Only a DST batch has marks from the industry partner');
+      if (body.assessed_by_staff_id != null && !(await tx.selectFrom('staff_members').select('id').where('institute_id', '=', instId).where('id', '=', body.assessed_by_staff_id).executeTakeFirst())) {
+        throw new AppError(422, 'UNKNOWN_STAFF', 'This person is not on the staff of the institute');
+      }
       const trainees = new Map((await courseYearTrainees(tx, instId, year)).map((t) => [t.enrollment_id, t]));
       assertKnownTrainees(body.marks, trainees);
 
       // The database compares names without case, so "unit test 1" is the existing "Unit Test 1".
       const existing = await tx
         .selectFrom('formative_assessment_marks')
-        .select(['enrollment_id', 'assessment_component', 'marks_obtained', 'max_marks', 'assessed_on'])
+        .select(['enrollment_id', 'assessment_component', 'marks_obtained', 'max_marks', 'assessed_on', 'assessed_by_staff_id'])
         .where('institute_id', '=', instId)
         .where('batch_course_year_id', '=', year.id)
         .where('assessment_component', '=', body.assessment_component)
@@ -89,7 +99,8 @@ export function registerAssessmentRoutes(app: FastifyInstance): void {
           .insertInto('formative_assessment_marks')
           .values(entered.map((m) => ({
             organization_id: orgId, institute_id: instId, enrollment_id: m.enrollment_id, batch_course_year_id: year.id, assessment_component: component, assessed_by_party: party,
-            max_marks: String(max), marks_obtained: String(m.marks_obtained), assessed_on: body.assessed_on === undefined ? existing[0]?.assessed_on ?? null : body.assessed_on, entered_by: user.id,
+            max_marks: String(max), marks_obtained: String(m.marks_obtained), assessed_on: body.assessed_on === undefined ? existing[0]?.assessed_on ?? null : body.assessed_on,
+            assessed_by_staff_id: body.assessed_by_staff_id === undefined ? existing[0]?.assessed_by_staff_id ?? null : body.assessed_by_staff_id, entered_by: user.id,
           })))
           .onDuplicateKeyUpdate({ max_marks: sql`VALUES(max_marks)`, marks_obtained: sql`VALUES(marks_obtained)`, entered_by: sql`VALUES(entered_by)` })
           .execute();
@@ -102,11 +113,14 @@ export function registerAssessmentRoutes(app: FastifyInstance): void {
       // The date belongs to the component, not to one trainee; it is not part of what SIDH locks.
       const dateChanged = body.assessed_on !== undefined && existing.some((r) => r.assessed_on !== body.assessed_on);
       if (dateChanged) await ofComponent.set({ assessed_on: body.assessed_on }).execute();
-      if (changed.length > 0 || maxChanged || dateChanged) {
+      const staffId = (value: number | bigint | null | undefined) => (value == null ? null : Number(value));
+      const assessorChanged = body.assessed_by_staff_id !== undefined && existing.some((r) => staffId(r.assessed_by_staff_id) !== staffId(body.assessed_by_staff_id));
+      if (assessorChanged) await ofComponent.set({ assessed_by_staff_id: staffId(body.assessed_by_staff_id) }).execute();
+      if (changed.length > 0 || maxChanged || dateChanged || assessorChanged) {
         await audit(tx, request, {
           organizationId: orgId, instituteId: instId, action: 'FORMATIVE_MARKS_SAVED', entityType: 'batch_course_year', entityId: year.id,
           oldData: { max_marks: existing[0] ? Number(existing[0].max_marks) : null, marks: changed.filter((m) => before.has(m.enrollment_id)).map((m) => ({ enrollment_id: m.enrollment_id, marks_obtained: before.get(m.enrollment_id) })) },
-          newData: { assessment_component: component, assessed_by_party: party, max_marks: max, assessed_on: body.assessed_on ?? null, marks: changed },
+          newData: { assessment_component: component, assessed_by_party: party, max_marks: max, assessed_on: body.assessed_on ?? null, assessed_by_staff_id: body.assessed_by_staff_id, marks: changed },
         });
       }
       return { saved: entered.length, removed: removed.length };

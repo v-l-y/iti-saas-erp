@@ -65,6 +65,21 @@ describe('formative assessment', () => {
     expect((await c.sheet()).components).toHaveLength(1);
   });
 
+  it('keeps the instructor who assessed a component, from the staff of this institute', async () => {
+    const c = await makeExamClass();
+    const staff = async (base: string, token: string) => (await ok('POST', `${base}/compliance/staff`, token, { employee_code: 'E1', full_name: 'Sunita Demo', mobile: '9800000001', staff_type: 'TRADE_INSTRUCTOR', designation: 'Instructor', employment_type: 'REGULAR', joining_date: '2020-01-01' })).staffId as number;
+    const own = await staff(c.base, c.admin);
+    const other = await makeExamClass(1);
+    const foreign = await staff(other.base, other.admin);
+    expect(code(await c.putMarks('Test', 30, [20], { assessed_by_staff_id: foreign }))).toBe('UNKNOWN_STAFF');
+    await c.putMarks('Test', 30, [20, 21], { assessed_by_staff_id: own });
+    // Left out: stays as it was.
+    await c.putMarks('Test', 30, [22]);
+    expect(await c.sheet()).toMatchObject({ assessors: [{ id: own, name: 'Sunita Demo' }], components: [{ assessed_by_staff_id: own }] });
+    await c.putMarks('Test', 30, [22], { assessed_by_staff_id: null });
+    expect((await c.sheet()).components).toMatchObject([{ assessed_by_staff_id: null }]);
+  });
+
   it('refuses impossible marks, dates, parties and people', async () => {
     const c = await makeExamClass();
     expect(code(await c.putMarks('Test', 30, [31]))).toBe('FA_MARKS_ABOVE_MAX');

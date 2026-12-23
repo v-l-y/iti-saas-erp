@@ -10,27 +10,12 @@ import type { Admissions, Enrollments } from '../db/types.js';
 import { AppError, forbidden, notFound } from '../errors.js';
 import { assertNotCertified, assertTransfer, comesByTransfer } from '../services/admission-rules.js';
 import { assertDstMou, assertPrivateCandidate } from '../services/compliance.js';
-import { openFeeAccount, type Money } from '../services/fees.js';
+import { openFeeAccount } from '../services/fees.js';
 import { signedFileUrl, storeUpload, uploadBodyLimit } from '../services/files.js';
 import { addMonths, batchTrade, trainingEnd } from '../services/results.js';
-import { docPrefix, nextDocumentNumber, financialYear } from '../services/sequences.js';
+import { docPrefix, nextDocumentNumber } from '../services/sequences.js';
+import { isoDateTime, toDateTime } from './fees-shared.js';
 import { defined, id, instParams, isoDate, mobile, pin } from './params.js';
-
-const dbDateTime = z
-  .string()
-  .trim()
-  .refine((v) => !Number.isNaN(Date.parse(v)), 'Use an ISO date/time');
-
-function toDateTime(value: string | null | undefined): Date | null {
-  if (value === null || value === undefined) return null;
-  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value;
-  return new Date(normalized);
-}
-
-const isoDateTime = z
-  .string()
-  .trim()
-  .regex(/^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/, 'Use an ISO date/time');
 
 // —— Students ——
 const studentFields = {
@@ -62,8 +47,6 @@ const studentFields = {
   state_id: id,
   pin_code: pin,
   domicile_state_id: id.nullish(),
-  photo_file_id: id.nullish(),
-  signature_file_id: id.nullish(),
 };
 export const studentBody = z.object(studentFields);
 export const studentUpdate = z.object(studentFields).omit({ home_institute_id: true, student_code: true }).partial().strict();
@@ -152,7 +135,6 @@ export const batchBody = z.object({
   batch_code: z.string().trim().min(2).max(50).optional(),
   seat_capacity: z.number().int().min(1).max(60).optional(),
 });
-const batchParams = z.object({ orgId: id, instId: id, batchId: id });
 
 // —— Admissions ——
 const admissionFields = {
@@ -240,6 +222,7 @@ interface BatchContext {
   instituteOwnership: 'GOVT' | 'PRIVATE';
   stateCode: string;
   trainingMode: 'REGULAR' | 'DST';
+  unitStatus: 'ACTIVE' | 'SUSPENDED' | 'DE_AFFILIATED';
   /** From state_admission_policies; null: no rule of this State is known. */
   domicileRule: 'NOT_SET' | 'NOT_REQUIRED' | 'CERTIFICATE' | 'COUNSELLING_SEATS' | null;
   medicalRule: 'NOT_SET' | 'NOT_REQUIRED' | 'GOVT_ITI' | 'ALL_ITI' | null;
@@ -264,7 +247,7 @@ async function getBatchContext(db: Database | Tx, orgId: number, instId: number,
       'i.id as intakeId', 'i.academic_session_id as sessionId', 'i.admission_start_date as admissionStartDate',
       'i.admission_end_date as admissionEndDate', 'i.age_cutoff_date as ageCutoffDate', 'i.prn_cutoff_date as prnCutoffDate',
       's.session_year as sessionYear', 'inst.state_id as instituteStateId', 'inst.ownership as instituteOwnership',
-      'inst.mis_code as misCode', 'st.code as stateCode', 'u.training_mode as trainingMode',
+      'inst.mis_code as misCode', 'st.code as stateCode', 'u.training_mode as trainingMode', 'u.status as unitStatus',
       'pol.domicile_rule as domicileRule', 'pol.medical_rule as medicalRule', 'pol.dst_min_age_years as dstMinAgeYears',
     ])
     .where('b.id', '=', batchId)
@@ -448,6 +431,9 @@ async function countOccupiedSeats(db: Database | Tx, batchId: number): Promise<n
 }
 
 async function assertSeatAvailable(db: Database | Tx, batch: BatchContext, incoming: boolean, lock = false): Promise<void> {
+  await assertInstituteActive(db, batch.instituteId);
+  // A unit can be suspended or lose its affiliation after the batch was made.
+  if (batch.unitStatus !== 'ACTIVE') throw new AppError(422, 'UNIT_NOT_ACTIVE', 'Trade unit must be active');
   if (lock) {
     // Lock the batch row so concurrent submissions/approvals for the same batch serialize.
     await db.selectFrom('batches').select('id').where('id', '=', batch.batchId).forUpdate().executeTakeFirst();
@@ -458,6 +444,12 @@ async function assertSeatAvailable(db: Database | Tx, batch: BatchContext, incom
   if (needed > capacity) {
     throw new AppError(409, 'SEATS_FULL', 'No seats are available in this batch', { capacity, occupied });
   }
+}
+
+async function lockAdmission(tx: Tx, orgId: number, instId: number, admissionId: number): Promise<Selectable<Admissions>> {
+  const admission = await tx.selectFrom('admissions').selectAll().where('id', '=', admissionId).where('organization_id', '=', orgId).where('institute_id', '=', instId).forUpdate().executeTakeFirst();
+  if (!admission) throw notFound('Admission');
+  return admission;
 }
 
 async function addAdmissionHistory(
@@ -498,12 +490,28 @@ async function addEnrollmentHistory(
     .execute();
 }
 
-async function loadStudent(db: Database | Tx, orgId: number, studentId: number, lock = false) {
+export async function loadStudent(db: Database | Tx, orgId: number, studentId: number, lock = false) {
   let q = db.selectFrom('students').selectAll().where('id', '=', studentId).where('organization_id', '=', orgId);
   if (lock) q = q.forUpdate();
   const student = await q.executeTakeFirst();
   if (!student) throw notFound('Student');
   return student;
+}
+
+/** A closed institute takes in nobody; its trainees can still finish, leave or move to another institute. */
+async function assertInstituteActive(db: Database | Tx, instId: number): Promise<void> {
+  const inst = await db.selectFrom('institutes').select('status').where('id', '=', instId).executeTakeFirstOrThrow();
+  if (inst.status !== 'ACTIVE') throw new AppError(422, 'INSTITUTE_INACTIVE', 'This institute is inactive; it takes no new batches or admissions');
+}
+
+/** The photo and the signature shown with the student follow the uploaded documents. */
+const STUDENT_PICTURE = { PHOTO: 'photo_file_id', SIGNATURE: 'signature_file_id' } as const;
+async function showPicture(tx: Tx, studentId: number, docType: string, fileId: number, use: boolean): Promise<void> {
+  const column = STUDENT_PICTURE[docType as keyof typeof STUDENT_PICTURE];
+  if (!column) return;
+  let q = tx.updateTable('students').set({ [column]: use ? fileId : null }).where('id', '=', studentId);
+  if (!use) q = q.where(column, '=', fileId);
+  await q.execute();
 }
 
 /**
@@ -636,13 +644,21 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     const documents = await app.db
       .selectFrom('student_documents as d')
       .innerJoin('files as f', (j) => j.onRef('f.id', '=', 'd.file_id').onRef('f.organization_id', '=', 'd.organization_id'))
-      .select(['d.id', 'd.doc_type', 'd.document_number', 'd.issued_by', 'd.issue_date', 'd.status', 'd.remarks', 'd.verified_at', 'd.created_at', 'f.original_name', 'f.mime_type', 'f.size_bytes'])
+      .select(['d.id', 'd.doc_type', 'd.document_number', 'd.issued_by', 'd.issue_date', 'd.status', 'd.remarks', 'd.verified_at', 'd.created_at', 'f.id as file_id', 'f.original_name', 'f.mime_type', 'f.size_bytes'])
       .where('d.organization_id', '=', orgId)
       .where('d.student_id', '=', studentId)
       .orderBy('d.id', 'desc')
       .execute();
-    const qualifications = await app.db.selectFrom('student_qualifications').selectAll().where('organization_id', '=', orgId).where('student_id', '=', studentId).execute();
-    return { student: studentView(student), documents, qualifications };
+    const qualifications = await app.db
+      .selectFrom('student_qualifications')
+      .select(['id', 'level', 'board_university', 'institution_name', 'passing_year', 'roll_number', 'result_type', 'marks_obtained', 'max_marks', 'cgpa', 'grade', 'percentage', 'certificate_file_id', 'verified_at'])
+      .where('organization_id', '=', orgId)
+      .where('student_id', '=', studentId)
+      .orderBy('passing_year')
+      .orderBy('id')
+      .execute();
+    const link = (fileId: number | bigint | null) => (fileId === null ? null : signedFileUrl(Number(fileId), config).url);
+    return { student: studentView(student), documents, qualifications, photo_url: link(student.photo_file_id), signature_url: link(student.signature_file_id) };
   });
 
   app.patch('/orgs/:orgId/students/:studentId', async (request) => {
@@ -723,6 +739,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
           })
           .executeTakeFirstOrThrow(),
       );
+      if (file.mime_type !== 'application/pdf') await showPicture(tx, studentId, body.doc_type, fileId, true);
       await audit(tx, request, { organizationId: orgId, instituteId: Number(student.home_institute_id), action: 'STUDENT_DOCUMENT_UPLOADED', entityType: 'student_document', entityId: newId, newData: { ...body, content_base64: undefined, mime_type: file.mime_type, fileId, sha256: file.sha256 } });
       return newId;
     });
@@ -768,6 +785,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
         })
         .where('id', '=', docId)
         .execute();
+      if (body.status === 'REJECTED') await showPicture(tx, studentId, before.doc_type, Number(before.file_id), false);
       await audit(tx, request, { organizationId: orgId, instituteId: Number(student.home_institute_id), action: 'STUDENT_DOCUMENT_UPDATED', entityType: 'student_document', entityId: docId, oldData: before, newData: body });
     });
     return { ok: true };
@@ -825,8 +843,9 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
 
   app.post('/orgs/:orgId/institutes/:instId/batches', async (request, reply) => {
     const { orgId, instId } = instParams.parse(request.params);
-    const { user } = await authorize(request, orgId, instId, 'admission.manage');
+    await authorize(request, orgId, instId, 'admission.manage');
     const body = batchBody.parse(request.body);
+    await assertInstituteActive(app.db, instId);
     const unit = await app.db
       .selectFrom('trade_units as u')
       .innerJoin('cts_trades as t', 't.id', 'u.cts_trade_id')
@@ -927,6 +946,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     const { orgId, instId } = instParams.parse(request.params);
     const { user } = await authorize(request, orgId, instId, 'admission.manage');
     const body = admissionBody.parse(request.body);
+    await assertInstituteActive(app.db, instId);
     const student = await loadStudent(app.db, orgId, body.student_id);
     await assertCanUseStudent(app.db, user.id, orgId, instId, Number(student.home_institute_id));
     const batch = await getBatchContext(app.db, orgId, instId, body.batch_id);
@@ -1004,15 +1024,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     const changes = defined(admissionUpdate.parse(request.body));
     if (Object.keys(changes).length === 0) throw new AppError(422, 'NOTHING_TO_UPDATE', 'No fields to update');
     await inTransaction(app.db, async (tx) => {
-      const before = await tx
-        .selectFrom('admissions')
-        .selectAll()
-        .where('id', '=', admissionId)
-        .where('organization_id', '=', orgId)
-        .where('institute_id', '=', instId)
-        .forUpdate()
-        .executeTakeFirst();
-      if (!before) throw notFound('Admission');
+      const before = await lockAdmission(tx, orgId, instId, admissionId);
       if (!['DRAFT', 'RETURNED'].includes(before.status)) {
         throw new AppError(422, 'INVALID_STATUS', 'Only draft or returned admissions can be edited', { status: before.status });
       }
@@ -1037,11 +1049,8 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     const { orgId, instId, admissionId } = admissionParams.parse(request.params);
     const { user } = await authorize(request, orgId, instId, 'admission.manage');
     await inTransaction(app.db, async (tx) => {
-      const admission = await tx.selectFrom('admissions').selectAll().where('id', '=', admissionId).where('organization_id', '=', orgId).where('institute_id', '=', instId).forUpdate().executeTakeFirst();
-      if (!admission) throw notFound('Admission');
-      if (!['DRAFT', 'RETURNED'].includes(admission.status)) {
-        throw new AppError(422, 'INVALID_STATUS', 'Only draft or returned admissions can be submitted', { status: admission.status });
-      }
+      const admission = await lockAdmission(tx, orgId, instId, admissionId);
+      if (!['DRAFT', 'RETURNED'].includes(admission.status)) throw new AppError(422, 'INVALID_STATUS', 'Only draft or returned admissions can be submitted', { status: admission.status });
       const student = await loadStudent(tx, orgId, Number(admission.student_id), true);
       const batch = await getBatchContext(tx, orgId, instId, Number(admission.batch_id));
       await assertEligibility(tx, batch, student, admission.application_date, await comesByTransfer(tx, orgId, instId, Number(admission.student_id), batch));
@@ -1061,8 +1070,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     const { orgId, instId, admissionId } = admissionParams.parse(request.params);
     const { user } = await authorize(request, orgId, instId, 'admission.manage');
     await inTransaction(app.db, async (tx) => {
-      const admission = await tx.selectFrom('admissions').selectAll().where('id', '=', admissionId).where('organization_id', '=', orgId).where('institute_id', '=', instId).forUpdate().executeTakeFirst();
-      if (!admission) throw notFound('Admission');
+      const admission = await lockAdmission(tx, orgId, instId, admissionId);
       if (admission.status !== 'SUBMITTED') throw new AppError(422, 'INVALID_STATUS', 'Only submitted admissions can move under review', { status: admission.status });
       await tx.updateTable('admissions').set({ status: 'UNDER_REVIEW' }).where('id', '=', admissionId).execute();
       await addAdmissionHistory(tx, { orgId, instId, admissionId, from: admission.status, to: 'UNDER_REVIEW', changedBy: user.id });
@@ -1076,11 +1084,8 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     const { user } = await authorize(request, orgId, instId, 'admission.approve');
     const body = approveBody.parse(request.body ?? {});
     await inTransaction(app.db, async (tx) => {
-      const admission = await tx.selectFrom('admissions').selectAll().where('id', '=', admissionId).where('organization_id', '=', orgId).where('institute_id', '=', instId).forUpdate().executeTakeFirst();
-      if (!admission) throw notFound('Admission');
-      if (!['SUBMITTED', 'UNDER_REVIEW'].includes(admission.status)) {
-        throw new AppError(422, 'INVALID_STATUS', 'Only submitted or under-review admissions can be approved', { status: admission.status });
-      }
+      const admission = await lockAdmission(tx, orgId, instId, admissionId);
+      if (!['SUBMITTED', 'UNDER_REVIEW'].includes(admission.status)) throw new AppError(422, 'INVALID_STATUS', 'Only submitted or under-review admissions can be approved', { status: admission.status });
       const admissionDate = body.admission_date ?? indianDate();
       const medicalFitOn = body.medical_fit_on === undefined ? admission.medical_fit_on : body.medical_fit_on;
       const medicalFileId = body.medical_certificate_file_id === undefined ? admission.medical_certificate_file_id : body.medical_certificate_file_id;
@@ -1127,11 +1132,8 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     const { user } = await authorize(request, orgId, instId, 'admission.approve');
     const body = rejectBody.parse(request.body);
     await inTransaction(app.db, async (tx) => {
-      const admission = await tx.selectFrom('admissions').selectAll().where('id', '=', admissionId).where('organization_id', '=', orgId).where('institute_id', '=', instId).forUpdate().executeTakeFirst();
-      if (!admission) throw notFound('Admission');
-      if (!['SUBMITTED', 'UNDER_REVIEW'].includes(admission.status)) {
-        throw new AppError(422, 'INVALID_STATUS', 'Only submitted or under-review admissions can be rejected', { status: admission.status });
-      }
+      const admission = await lockAdmission(tx, orgId, instId, admissionId);
+      if (!['SUBMITTED', 'UNDER_REVIEW'].includes(admission.status)) throw new AppError(422, 'INVALID_STATUS', 'Only submitted or under-review admissions can be rejected', { status: admission.status });
       await tx
         .updateTable('admissions')
         .set({ status: 'REJECTED', reviewed_by: user.id, reviewed_at: sql<Date>`UTC_TIMESTAMP()`, review_remarks: body.reason })
@@ -1148,11 +1150,8 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     const { user } = await authorize(request, orgId, instId, 'admission.approve');
     const body = returnBody.parse(request.body);
     await inTransaction(app.db, async (tx) => {
-      const admission = await tx.selectFrom('admissions').selectAll().where('id', '=', admissionId).where('organization_id', '=', orgId).where('institute_id', '=', instId).forUpdate().executeTakeFirst();
-      if (!admission) throw notFound('Admission');
-      if (!['SUBMITTED', 'UNDER_REVIEW'].includes(admission.status)) {
-        throw new AppError(422, 'INVALID_STATUS', 'Only submitted or under-review admissions can be returned', { status: admission.status });
-      }
+      const admission = await lockAdmission(tx, orgId, instId, admissionId);
+      if (!['SUBMITTED', 'UNDER_REVIEW'].includes(admission.status)) throw new AppError(422, 'INVALID_STATUS', 'Only submitted or under-review admissions can be returned', { status: admission.status });
       await tx
         .updateTable('admissions')
         .set({ status: 'RETURNED', reviewed_by: user.id, reviewed_at: sql<Date>`UTC_TIMESTAMP()`, review_remarks: body.remarks })
@@ -1169,8 +1168,7 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     const { user } = await authorize(request, orgId, instId, 'admission.approve');
     const body = rejectBody.parse(request.body);
     await inTransaction(app.db, async (tx) => {
-      const admission = await tx.selectFrom('admissions').selectAll().where('id', '=', admissionId).where('organization_id', '=', orgId).where('institute_id', '=', instId).forUpdate().executeTakeFirst();
-      if (!admission) throw notFound('Admission');
+      const admission = await lockAdmission(tx, orgId, instId, admissionId);
       if (['REJECTED', 'CANCELLED'].includes(admission.status)) {
         throw new AppError(422, 'INVALID_STATUS', 'This admission is already closed', { status: admission.status });
       }
@@ -1620,5 +1618,3 @@ export function admissionRoutes(app: FastifyInstance, config: Config) {
     return { ok: true, status: 'TRANSFERRED_OUT', ...result };
   });
 }
-
-export { studentView, financialYear };

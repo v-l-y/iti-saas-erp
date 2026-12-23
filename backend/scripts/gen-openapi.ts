@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { acceptBody, forgotPasswordBody, loginBody, resetPasswordBody } from '../src/auth/routes.js';
 import { confirmBody, mfaEnableBody, mfaSetupBody } from '../src/auth/second-step.js';
-import { createInstitute, updateInstitute } from '../src/routes/institutes.js';
+import { createInstitute, logoBody, updateInstitute } from '../src/routes/institutes.js';
 import { admissionBody, admissionUpdate, approveBody, batchBody, completeBody, documentBody, documentUpdate, enrollBody, rejectBody, returnBody, studentBody, studentUpdate, transferBody, verificationBody, withdrawBody } from '../src/routes/admissions.js';
 import { feeHeadBody, feeHeadUpdate, feeStructureBody, feeStructureCopyBody, feeStructureUpdate } from '../src/routes/fee-setup.js';
 import { formativeMarksBody } from '../src/routes/assessment.js';
@@ -25,6 +25,7 @@ import { categoryBody, categoryUpdate, districtBody, districtUpdate, quotaBody, 
 import { cycleBody, cycleUpdate, intakeBody, intakeUpdate, normativeCapBody, normativeCapUpdate, normativeYearlyBody, planBody, planUpdate, reservationRulesBody, sessionBody, sessionUpdate, subjectBody, subjectUpdate, tradeBody, tradeUpdate } from '../src/routes/platform-masters.js';
 import { overrideBody, roleBody, roleUpdateBody } from '../src/routes/roles.js';
 import { seatMatrixBody, shiftBody, unitBody, unitUpdate } from '../src/routes/setup.js';
+import { qualificationBody } from '../src/routes/qualifications.js';
 import { attemptRemoveBody, correctionBody, resultsBody } from '../src/routes/results.js';
 import { certificateBody, certificateCancelBody, certificateHandOverBody, certificateReceiveBody } from '../src/routes/certificates.js';
 import { affiliationEventBody, affiliationEventStatusBody, assignmentBody, assignmentUpdate, complianceRecordBody, complianceRemoveBody, gradingBody, mouBody, mouFileBody, mouStatusBody, mouUpdate, nimsBody, relieveBody, staffMemberBody, staffMemberUpdate } from '../src/routes/compliance.js';
@@ -169,6 +170,11 @@ const paths: Json = {
     parameters: [org, inst],
     get: { tags: ['Institutes'], summary: 'One institute', description: 'Permission: institute.view', security: secured, responses: { ...ok('Institute'), ...authErrors, '404': err(['NOT_FOUND']) } },
     patch: { tags: ['Institutes'], summary: 'Edit an institute (MIS code cannot change)', description: 'Permission: institute.manage', security: secured, requestBody: body(updateInstitute), responses: { ...ok('Updated'), ...writeErrors, '404': err(['NOT_FOUND']) } },
+  },
+  '/orgs/{orgId}/institutes/{instId}/logo': {
+    parameters: [org, inst],
+    put: { tags: ['Institutes'], summary: 'Set the logo printed on fee receipts (JPEG, PNG or WEBP, base64)', description: 'Permission: institute.manage', security: secured, requestBody: body(logoBody), responses: { ...ok('Saved'), ...writeErrors } },
+    delete: { tags: ['Institutes'], summary: 'Remove the logo', description: 'Permission: institute.manage', security: secured, responses: { '204': { description: 'Removed' }, ...authErrors } },
   },
   '/orgs/{orgId}/members': {
     parameters: [org],
@@ -359,6 +365,10 @@ const routes: [string, string, string, string, z.ZodType?][] = [
   ['get', '/orgs/:orgId/students/:studentId/documents', 'Admissions', "List documents"],
   ['patch', '/orgs/:orgId/students/:studentId/documents/:docId', 'Admissions', "Change the document", documentUpdate],
   ['get', '/orgs/:orgId/students/:studentId/documents/:docId/url', 'Admissions', "Short-lived signed link to the file"],
+  ['post', '/orgs/:orgId/students/:studentId/qualifications', 'Admissions', 'Add an examination the trainee passed before admission; the percentage is worked out from the marks', qualificationBody],
+  ['put', '/orgs/:orgId/students/:studentId/qualifications/:qualificationId', 'Admissions', 'Replace the entry; it has to be verified again', qualificationBody],
+  ['post', '/orgs/:orgId/students/:studentId/qualifications/:qualificationId/verify', 'Admissions', 'Mark the entry as checked against the marksheet'],
+  ['delete', '/orgs/:orgId/students/:studentId/qualifications/:qualificationId', 'Admissions', 'Remove the entry'],
   ['get', '/orgs/:orgId/institutes/:instId/batches', 'Admissions', "List batches"],
   ['post', '/orgs/:orgId/institutes/:instId/batches', 'Admissions', "Create a batch", batchBody],
   ['get', '/orgs/:orgId/institutes/:instId/admissions', 'Admissions', "List admissions"],

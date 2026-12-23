@@ -1,9 +1,11 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { audit } from '../audit.js';
 import { authorize, loadAccess, requireUser } from '../auth/context.js';
-import { inTransaction, insertedId } from '../db/index.js';
+import { inTransaction, insertedId, type Tx } from '../db/index.js';
 import { AppError, forbidden, notFound } from '../errors.js';
+import type { Config } from '../config.js';
+import { signedFileUrl, storeUpload, uploadBodyLimit } from '../services/files.js';
 import { defined, id, instParams, isoDate, mobile, orgParams, pin } from './params.js';
 
 const fields = {
@@ -27,7 +29,9 @@ export const createInstitute = z.object(fields);
 // The MIS code identifies the institute on SIDH and cannot change; sending it (or any unknown field) is refused.
 export const updateInstitute = z.object({ ...fields, status: z.enum(['ACTIVE', 'INACTIVE']) }).omit({ mis_code: true }).partial().strict();
 
-export function instituteRoutes(app: FastifyInstance) {
+export const logoBody = z.object({ original_name: z.string().trim().min(1).max(255), content_base64: z.string().min(1) }).strict();
+
+export function instituteRoutes(app: FastifyInstance, config: Config) {
   app.get('/orgs/:orgId/institutes', async (request) => {
     const { orgId } = orgParams.parse(request.params);
     // Org-wide members need institute.view; institute members see the institutes where one of their
@@ -92,7 +96,7 @@ export function instituteRoutes(app: FastifyInstance) {
     await authorize(request, orgId, instId, 'institute.view');
     const institute = await app.db.selectFrom('institutes').selectAll().where('id', '=', instId).where('organization_id', '=', orgId).executeTakeFirst();
     if (!institute) throw notFound('Institute');
-    return { institute };
+    return { institute, logo_url: institute.logo_file_id === null ? null : signedFileUrl(Number(institute.logo_file_id), config).url };
   });
 
   app.patch('/orgs/:orgId/institutes/:instId', async (request) => {
@@ -108,4 +112,31 @@ export function instituteRoutes(app: FastifyInstance) {
     });
     return { ok: true };
   });
+
+  /** The logo at the head of printed receipts. */
+  app.put('/orgs/:orgId/institutes/:instId/logo', { bodyLimit: uploadBodyLimit(config) }, async (request) => {
+    const { orgId, instId } = instParams.parse(request.params);
+    const { user } = await authorize(request, orgId, instId, 'institute.manage');
+    const body = logoBody.parse(request.body);
+    const file = await storeUpload(config, `${orgId}/logo`, body.original_name, body.content_base64);
+    if (file.mime_type === 'application/pdf') throw new AppError(422, 'LOGO_NOT_A_PICTURE', 'Upload the logo as a JPEG, PNG or WEBP picture');
+    await setLogo(request, orgId, instId, async (tx) => insertedId(await tx.insertInto('files').values({ organization_id: orgId, institute_id: instId, ...file, uploaded_by: user.id }).executeTakeFirstOrThrow()));
+    return { ok: true };
+  });
+
+  app.delete('/orgs/:orgId/institutes/:instId/logo', async (request, reply) => {
+    const { orgId, instId } = instParams.parse(request.params);
+    await authorize(request, orgId, instId, 'institute.manage');
+    await setLogo(request, orgId, instId, async () => null);
+    return reply.status(204).send();
+  });
+
+  async function setLogo(request: FastifyRequest, orgId: number, instId: number, newFile: (tx: Tx) => Promise<number | null>): Promise<void> {
+    await inTransaction(app.db, async (tx) => {
+      const before = await tx.selectFrom('institutes').select('logo_file_id').where('id', '=', instId).where('organization_id', '=', orgId).forUpdate().executeTakeFirstOrThrow();
+      const fileId = await newFile(tx);
+      await tx.updateTable('institutes').set({ logo_file_id: fileId }).where('id', '=', instId).execute();
+      await audit(tx, request, { organizationId: orgId, instituteId: instId, action: fileId === null ? 'INSTITUTE_LOGO_REMOVED' : 'INSTITUTE_LOGO_CHANGED', entityType: 'institute', entityId: instId, oldData: before, newData: { logo_file_id: fileId } });
+    });
+  }
 }
